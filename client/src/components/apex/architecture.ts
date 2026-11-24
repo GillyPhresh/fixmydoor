@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type Surface = THREE.Material;
-export type SceneView = "entry" | "hardware" | "interior";
+export type { SceneView } from "./motion";
 
 export function buildEntrance(scene: THREE.Scene, redraw: () => void) {
   const loader = new THREE.TextureLoader();
@@ -161,14 +161,36 @@ export function buildEntrance(scene: THREE.Scene, redraw: () => void) {
     bronze
   );
   const pullX = width - 0.215;
-  for (const y of [1.03, 2.2])
-    box(door, pullX, y, 0.124, 0.047, 0.055, 0.123, bronze);
-  const bar = new RoundedBoxGeometry(0.065, 1.39, 0.065, 3, 0.013);
+  // Round mounting roses and a radiused pull catch the light as the leaf turns.
+  // The two milled collars break the reflection at the ends of the grip.
+  const collarMaterial = standard(0xb78950, 0.34, 0.81);
+  function fitting(
+    radius: number,
+    length: number,
+    y: number,
+    z: number,
+    upright: boolean
+  ) {
+    const g = new THREE.CylinderGeometry(radius, radius, length, 28);
+    geometries.push(g);
+    const part = new THREE.Mesh(g, collarMaterial);
+    part.position.set(pullX, y, z);
+    if (!upright) part.rotation.x = Math.PI / 2;
+    part.castShadow = true;
+    door.add(part);
+  }
+  for (const y of [1.03, 2.2]) {
+    fitting(0.057, 0.014, y, 0.074, false);
+    fitting(0.026, 0.113, y, 0.131, false);
+    fitting(0.045, 0.025, y, 0.191, true);
+  }
+  const bar = new RoundedBoxGeometry(0.074, 1.39, 0.071, 4, 0.024);
   geometries.push(bar);
   const handle = new THREE.Mesh(bar, bronze);
   handle.position.set(pullX, 1.615, 0.194);
   handle.castShadow = true;
   door.add(handle);
+  for (const y of [0.94, 2.29]) fitting(0.039, 0.012, y, 0.194, true);
   box(door, pullX, 0.83, 0.072, 0.069, 0.12, 0.018, bronze);
   box(door, pullX, 0.829, 0.083, 0.008, 0.034, 0.003, ink);
   for (const y of [0.3, 1.57, 2.91])

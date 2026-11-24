@@ -10,7 +10,7 @@ import {
 import { resolve, join, dirname } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { chromium } from "@playwright/test";
+import { chromium, webkit } from "@playwright/test";
 import sharp from "sharp";
 
 const base = "http://127.0.0.1:" + (process.env.FMD_APEX_PORT || "4186");
@@ -31,9 +31,9 @@ const screen = {
   desktop: { width: 1440, height: 900 },
   mobile: { width: 390, height: 844 },
 };
-async function context(kind, options = {}) {
+async function context(kind, options = {}, engine = browser) {
   const mobile = kind === "mobile";
-  const c = await browser.newContext({
+  const c = await engine.newContext({
     viewport: screen[kind],
     hasTouch: mobile,
     isMobile: mobile,
@@ -67,14 +67,25 @@ async function pageFor(c) {
 }
 async function settle(p, view, opened) {
   await p.waitForFunction(
-    ([v, angle]) => {
+    ([v, angle, progress]) => {
       const el = document.querySelector(".ax-canvas");
       return (
         el?.dataset.view === v &&
-        Math.abs(Number(el.dataset.angle) - angle) < 0.015
+        Math.abs(Number(el.dataset.angle) - angle) < 0.015 &&
+        Math.abs(Number(el.dataset.progress) - progress) < 0.002
       );
     },
-    [view, opened ? 1.39 : 0.035],
+    [
+      view,
+      opened ? 1.39 : 0.035,
+      view === "interior"
+        ? 1
+        : view === "hardware"
+          ? 0.25
+          : opened
+            ? 64 / 96
+            : 0,
+    ],
     { timeout: 45000 }
   );
 }
@@ -227,10 +238,10 @@ async function record(kind) {
     await settle(p, "entry", false);
     const box = await p.locator(".ax-canvas").boundingBox();
     await p.mouse.move(box.x + box.width * 0.26, box.y + box.height * 0.45, {
-      steps: 14,
+      steps: 4,
     });
     await p.mouse.move(box.x + box.width * 0.76, box.y + box.height * 0.53, {
-      steps: 22,
+      steps: 6,
     });
   }
   await p.screenshot({ path: join(output, kind + "-entrance.png") });
@@ -279,8 +290,56 @@ async function record(kind) {
   await c.close();
   report.checks.push(
     kind +
-      " real 3D opening, camera views, scroll hinge and service-specific booking"
+      " model opening, camera views, scroll hinge and service-specific booking"
   );
+}
+// Native Chromium video preserves elapsed time, including pauses and decode delays.
+// The owner can judge opening speed and reversals independently of the shorter walkthrough.
+async function uncutFilm(kind) {
+  const size =
+    kind === "desktop" ? { width: 1280, height: 800 } : screen.mobile;
+  const c = await context(kind, {
+    viewport: size,
+    recordVideo: { dir: output, size },
+  });
+  const p = await pageFor(c);
+  const video = p.video();
+  await p.locator(".ax-door-button").click();
+  await settle(p, "entry", true);
+  await p.locator(".ax-rail button").nth(1).click();
+  await settle(p, "hardware", false);
+  await p.locator(".ax-rail button").nth(2).click();
+  await settle(p, "interior", true);
+  await p.waitForTimeout(450);
+  const backend = await p.locator(".ax-canvas").getAttribute("data-renderer");
+  await c.close();
+  await video.saveAs(join(output, kind + "-motion.webm"));
+  await video.delete();
+  report.checks.push(
+    kind + " uncut entrance, pull and interior video (" + backend + ")"
+  );
+}
+async function liveModelCheck() {
+  const c = await context("desktop", { viewport: { width: 736, height: 650 } });
+  // Hide the optional renderer-identification extension so software Chromium also exercises
+  // the real rasterizer path. WebGL, textures, shader compilation and input remain real.
+  await c.addInitScript(() => {
+    const get = WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension = function (name) {
+      return name === "WEBGL_debug_renderer_info" ? null : get.call(this, name);
+    };
+  });
+  const p = await pageFor(c);
+  await p.waitForSelector('.ax-canvas[data-renderer="webgl"] canvas');
+  await p.locator(".ax-film-control input").focus();
+  await p.keyboard.press("End");
+  await settle(p, "interior", true);
+  await p.keyboard.press("Home");
+  await settle(p, "entry", false);
+  report.checks.push(
+    "Real WebGL renderer, interior passage and return in Chromium"
+  );
+  await c.close();
 }
 async function accessibility() {
   const c = await context("mobile", { reducedMotion: "reduce" });
@@ -389,6 +448,87 @@ async function accessibility() {
   );
   await noScript.close();
 }
+async function motionChecks() {
+  const c = await context("mobile");
+  let allowRenderer;
+  const hold = new Promise(resolve => {
+    allowRenderer = resolve;
+  });
+  await c.route("**/frameRail-*.js", async route => {
+    await hold;
+    await route.continue();
+  });
+  const p = await pageFor(c);
+  await p.locator(".ax-door-button").evaluate(e => !!e);
+  const box = await p.locator(".ax-canvas").boundingBox();
+  await p.touchscreen.tap(
+    box.x + box.width * 0.415,
+    box.y + box.height * 0.475
+  );
+  assert.equal(
+    await p.locator(".ax-door-button").getAttribute("aria-pressed"),
+    "true",
+    "First tap on the visible leaf works before the motion component loads"
+  );
+  allowRenderer();
+  await settle(p, "entry", true);
+  await p.locator(".ax-door-button").tap();
+  await p.waitForFunction(
+    () => Number(document.querySelector(".ax-canvas").dataset.progress) < 0.47
+  );
+  await p.locator(".ax-door-button").tap();
+  await settle(p, "entry", true);
+  const slider = p.locator(".ax-film-control input");
+  await slider.focus();
+  await p.keyboard.press("End");
+  await settle(p, "interior", true);
+  await p.keyboard.press("Home");
+  await settle(p, "entry", false);
+  await p.locator(".ax-door-button").focus();
+  const timing = p.evaluate(
+    () =>
+      new Promise(resolve => {
+        const values = [];
+        const el = document.querySelector(".ax-canvas");
+        let previous = 0,
+          last = 0,
+          first = 0;
+        function sample(now) {
+          const index = Math.round(Number(el.dataset.progress || 0) * 96);
+          if (index !== previous) {
+            if (last) values.push(now - last);
+            first ||= now;
+            last = now;
+            previous = index;
+            if (index === 64) {
+              values.sort((a, b) => a - b);
+              resolve({
+                profile:
+                  "390×844 Chromium touch emulation, warm assets, door opening",
+                changingFrames: values.length + 1,
+                motionMs: Math.round(now - first),
+                medianFrameIntervalMs: Math.round(
+                  values[Math.floor(values.length / 2)]
+                ),
+                p95FrameIntervalMs: Math.round(
+                  values[Math.floor(values.length * 0.95)]
+                ),
+              });
+              return;
+            }
+          }
+          requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      })
+  );
+  await p.locator(".ax-door-button").tap();
+  report.measurements.push(await timing);
+  report.checks.push(
+    "First tap before renderer load, mid-swing reversal, keyboard scrubbing and phone motion timing"
+  );
+  await c.close();
+}
 async function measure() {
   const c = await context("mobile", { deviceScaleFactor: 2 });
   const p = await c.newPage();
@@ -441,12 +581,112 @@ async function measure() {
   await c.close();
 }
 try {
+  if (mode === "gestures") {
+    const c = await context("mobile");
+    const p = await pageFor(c);
+    const rect = await p.locator(".ax-canvas").boundingBox();
+    const session = await c.newCDPSession(p);
+    async function swipe(dx, dy) {
+      const x = rect.x + rect.width * 0.23,
+        y = rect.y + rect.height * 0.6;
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      for (let i = 1; i <= 8; i++)
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }],
+        });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    }
+    await swipe(rect.width * 0.48, 0);
+    await p.waitForFunction(
+      () => Number(document.querySelector(".ax-canvas").dataset.progress) > 0.5
+    );
+    assert.ok(await p.evaluate(() => scrollY < 8));
+    await swipe(0, -140);
+    await p.waitForFunction(() => scrollY > 30);
+    await c.close();
+    report.checks.push(
+      "Horizontal finger drag controls the scene; vertical swipe scrolls the page"
+    );
+  }
+  if (mode === "webkit") {
+    const safari = await webkit.launch();
+    try {
+      const c = await context("mobile", {}, safari);
+      const p = await pageFor(c);
+      await p.locator(".ax-door-button").tap();
+      await settle(p, "entry", true);
+      await p.locator(".ax-rail button").nth(2).tap();
+      await settle(p, "interior", true);
+      await p.screenshot({ path: join(output, "mobile-webkit-interior.png") });
+      await p.locator("#ax-book").tap();
+      await p.locator("#booking-form input[name=name]").waitFor();
+      report.checks.push(
+        "Mobile WebKit engine opened the door, entered the room and reached booking"
+      );
+      await c.close();
+    } finally {
+      await safari.close();
+    }
+  }
+  if (mode === "review") {
+    for (const kind of ["desktop", "mobile"]) {
+      const c = await context(kind);
+      const p = await c.newPage();
+      assert.equal(
+        (await p.goto(base + "/entrance-motion-review/index.html")).status(),
+        200
+      );
+      for (const video of await p.locator("video").all()) {
+        await video.evaluate(async el => {
+          el.muted = true;
+          await el.play();
+        });
+        await video.evaluate(
+          el =>
+            new Promise(resolve => {
+              const check = () => {
+                if (el.currentTime > 0.18) {
+                  el.pause();
+                  resolve();
+                } else requestAnimationFrame(check);
+              };
+              check();
+            })
+        );
+      }
+      assert.equal(await p.locator("article").count(), 4);
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      );
+      await p.locator("article summary").first().click();
+      await p.locator("article details[open]").waitFor();
+      await p.locator("section h2").scrollIntoViewIfNeeded();
+      await p.screenshot({ path: join(output, kind + "-portal-study.png") });
+      await c.close();
+      report.checks.push(
+        kind + " gallery plays both uncut films and opens the role design study"
+      );
+    }
+  }
+  if (mode === "webgl") await liveModelCheck();
+  if (mode === "films")
+    for (const kind of ["desktop", "mobile"]) await uncutFilm(kind);
   if (mode === "plates") {
     for (const k of Object.keys(screen)) await plates(k);
   } else {
     if (mode === "verify" || mode === "record")
       for (const k of Object.keys(screen)) await record(k);
     if (mode === "verify" || mode === "accessibility") await accessibility();
+    if (mode === "verify" || mode === "motion") await motionChecks();
     if (mode === "verify" || mode === "measure") {
       for (let run = 0; run < 3; run++) await measure();
     }

@@ -301,7 +301,35 @@
   object-fit: cover;
 }
 .ax-canvas {
+  overflow: hidden;
   touch-action: pan-y;
+}
+.ax-film-control {
+  position: absolute;
+  z-index: 3;
+  right: clamp(14px, 2.6vw, 40px);
+  top: 15px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  min-height: 44px;
+  border: 1px solid #a69b874a;
+  border-radius: 3px;
+  background: #272520ed;
+  color: #fff6e4;
+  font-size: 12px;
+}
+.ax-film-control input {
+  width: clamp(64px, 8vw, 110px);
+  height: 44px;
+  margin: 0;
+  cursor: ew-resize;
+  accent-color: #e7ba84;
+}
+.ax-film-control:focus-within {
+  outline: 2px solid #ffe2a8;
+  outline-offset: 3px;
 }
 .ax-scene-label {
   position: absolute;

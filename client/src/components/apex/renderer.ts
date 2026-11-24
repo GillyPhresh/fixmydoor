@@ -1,17 +1,25 @@
 import * as THREE from "three";
-import { buildEntrance, type SceneView } from "./architecture";
-
-export interface EntranceState {
-  open: boolean;
-  view: SceneView;
-  orbit: number;
-  tilt: number;
-  scroll: number;
-}
+import { buildEntrance } from "./architecture";
+import {
+  advance,
+  clamp,
+  destination,
+  poseAt,
+  type EntranceState,
+} from "./motion";
+export type { EntranceState } from "./motion";
 
 // One renderer per mounted study. It runs only while a value is changing.
-export function mountEntrance(host: HTMLElement, lost: () => void) {
+export function mountEntrance(
+  host: HTMLElement,
+  lost: () => void,
+  progress?: (t: number) => void,
+  context?: WebGL2RenderingContext
+) {
   const renderer = new THREE.WebGLRenderer({
+    ...(context
+      ? { canvas: context.canvas as HTMLCanvasElement, context }
+      : {}),
     antialias: true,
     alpha: false,
     powerPreference: "low-power",
@@ -32,22 +40,22 @@ export function mountEntrance(host: HTMLElement, lost: () => void) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x92877a);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.07, 65);
-  const aim = new THREE.Vector3(),
-    desiredAim = new THREE.Vector3(),
-    desiredEye = new THREE.Vector3();
+  const aim = new THREE.Vector3();
+  const motion = { t: 0, velocity: 0 };
   let visible = true,
     disposed = false,
     frame = 0,
     lastTime = 0,
-    slow = 0,
-    first = true;
-  let arrival = mobile() ? 0 : 1;
+    slow = 0;
+  let orbit = 0,
+    tilt = 0;
   let state: EntranceState = {
     open: false,
     view: "entry",
     orbit: 0,
     tilt: 0,
     scroll: 0,
+    scrub: null,
   };
   const model = buildEntrance(scene, invalidate);
   model.sun.shadow.mapSize.setScalar(mobile() ? 512 : 1024);
@@ -77,57 +85,52 @@ export function mountEntrance(host: HTMLElement, lost: () => void) {
   function invalidate() {
     if (!disposed && visible && !frame) frame = requestAnimationFrame(draw);
   }
+  function renderPose(t: number, side: number, up: number) {
+    const pose = poseAt(t, mobile());
+    camera.position.set(
+      pose.eyeX + side * 0.18,
+      pose.eyeY + up * 0.08,
+      pose.eyeZ
+    );
+    aim.set(pose.aimX, pose.aimY, pose.aimZ);
+    camera.lookAt(aim);
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+    if (Math.abs(model.door.rotation.y - pose.angle) > 0.0001)
+      renderer.shadowMap.needsUpdate = true;
+    model.door.rotation.y = pose.angle;
+    renderer.render(scene, camera);
+    host.dataset.angle = pose.angle.toFixed(4);
+    host.dataset.progress = t.toFixed(5);
+    host.dataset.view = state.view;
+    progress?.(t);
+  }
   function draw(now: number) {
     frame = 0;
-    if (disposed || !visible || document.hidden) return;
-    const dt = Math.min((now - lastTime) / 1000, 0.16);
-    const blend = first ? 1 : 1 - Math.exp(-dt * 5.5);
-    if (!first) arrival *= Math.exp(-dt * 3.6);
-    const compact = mobile();
-    if (state.view === "hardware") {
-      desiredEye.set(1.61, 2.03, 2.35);
-      desiredAim.set(0.34, 2.03, 0);
-    } else if (state.view === "interior") {
-      desiredEye.set(0.4, 1.77, 2.72);
-      desiredAim.set(-0.08, 1.62, -2.5);
-    } else {
-      desiredEye.set(compact ? 2.64 : 3.24, 2.17, compact ? 7.2 : 7.8);
-      desiredAim.set(compact ? 0.56 : 0.32, 1.85, -0.05);
-      desiredEye.z -= state.scroll * 0.98;
-      desiredAim.y += state.scroll * 0.1;
-      desiredEye.z += arrival * 0.34;
-      desiredEye.x += arrival * 0.18;
+    if (disposed || !visible || document.hidden) {
+      lastTime = 0;
+      return;
     }
-    desiredEye.x += state.orbit * (compact ? 0.22 : 0.38);
-    desiredEye.y += state.tilt * 0.12;
-    const goal =
-      state.open || state.view === "interior"
-        ? 1.39
-        : 0.035 + (state.view === "entry" ? state.scroll * 0.77 : 0);
-    camera.position.lerp(desiredEye, blend);
-    aim.lerp(desiredAim, blend);
-    camera.lookAt(aim);
-    if (Math.abs(goal - model.door.rotation.y) > 0.001)
-      renderer.shadowMap.needsUpdate = true;
-    // A phone's first tap loads the renderer. Begin that first swing at the closed poster pose.
-    model.door.rotation.y = first ? 0.035 : model.door.rotation.y + (goal - model.door.rotation.y) * blend;
-    renderer.render(scene, camera);
-    host.dataset.angle = model.door.rotation.y.toFixed(3);
-    host.dataset.view = state.view;
+    const dt = lastTime ? (now - lastTime) / 1000 : 1 / 60;
+    const goal = destination(state);
+    if (state.scrub !== null) {
+      motion.t = goal;
+      motion.velocity = 0;
+    } else advance(motion, goal, dt);
+    const blend = 1 - Math.exp(-8 * clamp(dt, 0, 0.1));
+    orbit += (state.orbit - orbit) * blend;
+    tilt += (state.tilt - tilt) * blend;
+    renderPose(motion.t, orbit, tilt);
     const moving =
-      Math.abs(model.door.rotation.y - goal) > 0.002 ||
-      camera.position.distanceToSquared(desiredEye) > 0.00001 ||
-      aim.distanceToSquared(desiredAim) > 0.00001;
-    if (!first && now - lastTime > 80 && now - lastTime < 250 && moving) {
-      if (++slow >= 5 && ratio > 0.73) {
-        ratio = Math.max(0.72, ratio * 0.8);
-        renderer.setPixelRatio(ratio);
-        slow = 0;
-      }
+      motion.t !== goal ||
+      Math.abs(orbit - state.orbit) + Math.abs(tilt - state.tilt) > 0.008;
+    if (moving && lastTime && dt > 0.045 && ++slow >= 4 && ratio > 0.72) {
+      ratio = Math.max(0.72, ratio * 0.8);
+      renderer.setPixelRatio(ratio);
+      slow = 0;
     }
-    lastTime = now;
-    first = false;
-    if (moving || arrival > 0.006) invalidate();
+    lastTime = moving ? now : 0;
+    if (moving) invalidate();
   }
   const wake = () => {
     if (!document.hidden) invalidate();
@@ -136,6 +139,13 @@ export function mountEntrance(host: HTMLElement, lost: () => void) {
   resizeScene();
   const ray = new THREE.Raycaster();
   return {
+    // The offline frame exporter uses the same lights, projection, rail and textures as the live viewer.
+    capturePose(t: number) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      renderPose(clamp(t), 0, 0);
+      return canvas.toDataURL("image/png");
+    },
     hitsDoor(x: number, y: number) {
       ray.setFromCamera(new THREE.Vector2(x, y), camera);
       return ray.intersectObjects(model.door.children, false).length > 0;

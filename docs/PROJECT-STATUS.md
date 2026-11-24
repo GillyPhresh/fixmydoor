@@ -1,5 +1,9 @@
 # Engineering status
 
+## Project Apex · entrance motion review
+
+The local review entry is `http://127.0.0.1:4186/entrance.html`. The camera follows the bronze pull, reveals the swing and passes through the cleared doorway. The mobile renderer and software-rendered desktops use frames from the same model. Touch scrubbing, keyboard inspection and the booking link work independently of live WebGL. The local gallery at `/entrance-motion-review/index.html` pairs real-time recordings with four illustrative portal treatments. The next design decision is the owner's review of the moving entrance before adapting authenticated workflows. See `docs/APEX-PREVIEW.md`.
+
 ## Revenue management · Phase 2B
 
 Staff open **Invoices** and **Overview** at `/admin/commercial`. An accepted quotation is the single billable source for a job, remote consultation or maintenance occurrence. The invoice freezes its CAD-cent totals, recipient and itemized prices. Staff can edit a draft, record verified GST/QST registration and allocations, issue or void an unpaid invoice, or record a referenced offline receipt. The ledger rejects overpayments and duplicate receipt references. A signed seven-day customer link carries its token in a URL fragment. The invoice page removes the fragment, fetches customer-visible fields and supports browser printing.

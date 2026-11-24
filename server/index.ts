@@ -1356,6 +1356,10 @@ async function startServer() {
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     contentSecurityPolicy: {
       directives: {
+        // WebKit upgrades even loopback HTTP assets when this directive is present.
+        ...(process.env.NODE_ENV === "development" && process.env.HOST === "127.0.0.1"
+          ? { upgradeInsecureRequests: null }
+          : {}),
         defaultSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com"],

@@ -26,13 +26,28 @@ Use the built Express application on loopback with a copy of a synthetic SQLite 
 
 - `node scripts/create-entrance-materials.mjs` regenerates the original surface maps.
 - Build the ordinary application first, then run `node scripts/build-entrance-preview.mjs` to emit the local-only preview. Its HTML already contains the service request and responsive scene plate before React hydrates. Ordinary deployment builds omit this preview entry.
-- After scene edits, run `node scripts/verify-entrance-preview.mjs plates` to capture the four fallback views with both camera compositions.
+- After scene or camera edits, run `node scripts/render-entrance-frames.mjs` to render both compositions, four still views per layout and 97 frames per rail. The exporter loads only local materials. Rebuild the optional preview to copy the rendered sheets.
 - `node scripts/verify-entrance-preview.mjs` records the browser journeys and exercises motion, booking links, responsive layout, keyboard, localization and fallbacks. It also measures a cold, throttled mobile session. All browser traffic in the harness is restricted to loopback.
 - The timing sample records observed interaction duration. Field INP and percentile-based Core Web Vitals require representative visitor measurements.
+- Run the browser harness with `films` for native, real-time recordings. Build the viewing page with `node scripts/build-entrance-review.mjs`, then run the harness in `review` and `webgl` modes. The first opens the gallery on both screen sizes and checks video playback. The second exercises actual WebGL even on a machine with software rendering.
 
 Project Apex has a visual acceptance gate. The owner reviews the working local prototype and both recordings before adapting the portals, recruitment and staff workflows to the selected direction.
 
 ## November 24 local review
+
+### Revised entrance and role studies
+
+Open the [interactive entrance](http://127.0.0.1:4186/entrance.html) or the [local motion gallery](http://127.0.0.1:4186/entrance-motion-review/index.html). The two primary films preserve real elapsed time. The additional walkthroughs show the handoff to the existing service request form.
+
+The camera approaches the bronze pull, follows its arc as the walnut leaf swings, then passes the threshold after clearance. Reversing direction preserves the current position and velocity. Horizontal touch movement or the native keyboard slider lets the visitor inspect a particular point. Vertical swipes retain normal page scrolling. Desktop WebGL uses the actual scene. Phones and recognized software rasterizers decode adjacent sheets from the same model on demand. Reduced-motion and data-saver preferences use still views.
+
+The gallery includes four illustrative role samples. Customer work emphasizes the quotation and deposit status, technician work the assigned visit, business work the property and recurring visit, and staff work the dispatch status. These are review samples. Applying the visual identity to authenticated screens requires the owner's design decision.
+
+In the revision's Chromium checks both languages fit nine widths. The booking and remote consultation links, first tap before renderer load, interrupted motion, horizontal and vertical gestures, keyboard inspection, reduced motion and both recording players passed. In a warm phone run, 64 distinct opening frames appeared over 2.27 seconds. Median spacing was 33 ms and the 95th percentile was 50 ms. Three throttled cold runs measured LCP of 1.304, 1.304 and 1.264 seconds, zero layout shift, and maximum observed interaction durations of 48, 80 and 80 ms. These are lab results from emulation. The evidence is in `%USERPROFILE%/.codex/visualizations/2026/11/24/fixmydoor-apex-motion`.
+
+The revision also passed an opening, interior and booking walkthrough in the mobile WebKit engine. This caught WebKit attempting TLS on the local HTTP preview. The development server omits the upgrade directive only when its environment is explicitly `development` and its bind address is `127.0.0.1`. The final loopback HTTP check and WebKit walkthrough passed after restart.
+
+### Earlier prototype baseline
 
 The ordinary build, opt-in preview build, typecheck and 46 regression tests passed. Chromium verified the opening leaf, detail views, scroll-driven hinge, service-specific booking and remote consultation. Both languages passed at widths from 320 to 1680 pixels. The automated WCAG A/AA scan reported zero violations in the prototype. Reduced motion, unavailable WebGL and the pre-hydration booking link were checked separately.
 

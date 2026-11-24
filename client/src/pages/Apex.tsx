@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
 import EntranceViewer from "@/components/apex/EntranceViewer";
+import { DETAIL, OPEN } from "@/components/apex/motion";
 import type { SceneView } from "@/components/apex/architecture";
 import "./apex.css";
 
@@ -68,6 +69,7 @@ export default function Apex() {
   const { language, setLanguage, local } = useDesignLanguage();
   const [view, setView] = useState<SceneView>("entry"),
     [open, setOpen] = useState(false);
+  const [scrub, setScrub] = useState<number | null>(null);
   const [service, setService] = useState(0),
     [menu, setMenu] = useState(false);
   const i = language === "fr" ? 1 : 0;
@@ -107,10 +109,22 @@ export default function Apex() {
     </>
   );
   function toggleDoor() {
+    setScrub(null);
+    setView("entry");
     if (view === "interior") {
-      setView("entry");
       setOpen(false);
-    } else setOpen(!open);
+    } else setOpen(value => !value);
+  }
+  function scrubTo(t: number) {
+    setScrub(t);
+    setOpen(t >= (DETAIL + OPEN) / 2);
+    setView(
+      t > (OPEN + 1) / 2
+        ? "interior"
+        : t >= DETAIL / 2 && t < (DETAIL + OPEN) / 2
+          ? "hardware"
+          : "entry"
+    );
   }
   return (
     <main className="ax" lang={language} data-no-translate>
@@ -174,9 +188,7 @@ export default function Apex() {
           </p>
           <h1 id="ax-title">
             {local("The art of", "L’art du")}
-            <br />
-            {" "}
-            <em>{local("a good fit.", "sur-mesure.")}</em>
+            <br /> <em>{local("a good fit.", "sur-mesure.")}</em>
           </h1>
           <p className="ax-intro">
             {local(
@@ -197,18 +209,15 @@ export default function Apex() {
           <EntranceViewer
             open={open}
             view={view}
+            scrub={scrub}
+            onScrub={scrubTo}
+            controlLabel={local("Explore the entrance", "Explorer l’entrée")}
             onDoor={toggleDoor}
             description={local(
               "Interactive architectural model of a walnut entrance with bronze hardware and a furnished interior",
               "Modèle architectural interactif d’une entrée en noyer avec une poignée en bronze et un intérieur meublé"
             )}
           />
-          <div className="ax-scene-label">
-            <span className="ax-cross" aria-hidden="true">
-              +
-            </span>
-            {local("Interactive entrance", "Entrée interactive")}
-          </div>
           <div className="ax-cinematic-caption">
             <span>{study.finish[i]}</span>
             <button
@@ -237,17 +246,15 @@ export default function Apex() {
             key={s.view}
             aria-pressed={view === s.view}
             onClick={() => {
+              setScrub(null);
               setView(s.view);
               setOpen(s.view === "interior");
-              document
-                .querySelector(".ax-scene-shell")
-                ?.scrollIntoView({
-                  block: "nearest",
-                  behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                    .matches
-                    ? "instant"
-                    : "smooth",
-                });
+              document.querySelector(".ax-scene-shell")?.scrollIntoView({
+                block: "nearest",
+                behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                  ? "instant"
+                  : "smooth",
+              });
             }}
           >
             <span
