@@ -76,3 +76,4 @@ playwright-report
 **/fmd-staging-backup-key
 **/r2-staging.env
 **/.fmd-backup-*
+scripts/manus-design.mjs

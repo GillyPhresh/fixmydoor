@@ -1,5 +1,9 @@
 # Engineering status
 
+## Service directory and Manus development integration
+
+The local expansion directory at `/services` links to eight bilingual activity pages. Existing booking, sourcing and application routes handle requests. Commercial agreements, recurring plans and regional expansion are marked as in development. Local browser evidence is under `%USERPROFILE%/.codex/visualizations/2026/11/24/fixmydoor-divisions`. The official Manus v2 identity check passed. Paid design review is paused by owner decision. See `docs/MANUS-DESIGN.md` for the fixed brief, approval requirement and development CLI.
+
 ## Service landing page · owner review
 
 The opt-in local preview at `/entrance.html` uses FixMyDoor service photographs and a two-field request form. The former motion-review bookmark opens the current design. See `docs/APEX-PREVIEW.md` for the browser checks and release scope.

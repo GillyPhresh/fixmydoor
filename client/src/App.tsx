@@ -19,6 +19,7 @@ const ANALYTICS_DISABLED = import.meta.env.VITE_DISABLE_ANALYTICS === "true";
 
 const RecruitmentReviewPage = lazy(() => import("./pages/Recruitment").then(module => ({ default: module.RecruitmentReviewPage })));
 const TechnicianApplicationPage = lazy(() => import("./pages/Recruitment").then(module => ({ default: module.TechnicianApplicationPage })));
+const ServiceDivisions = lazy(() => import("./pages/ServiceDivisions"));
 const Home = lazy(() => import("./pages/Home"));
 const Admin = lazy(() => import("./pages/Admin"));
 const TrackBooking = lazy(() => import("./pages/TrackBooking"));
@@ -101,6 +102,8 @@ function Router() {
       <GoogleAnalytics />
       <Switch>
         <Route path={"/"} component={HomeRoute} />
+        <Route path="/services"><ServiceDivisions /></Route>
+        <Route path="/services/:slug">{params => <ServiceDivisions slug={params.slug} />}</Route>
         <Route path={"/door-repair"} component={ServicePageRoute} />
         <Route path={"/lock-rekeying"} component={ServicePageRoute} />
         <Route path={"/furniture-repair"} component={ServicePageRoute} />

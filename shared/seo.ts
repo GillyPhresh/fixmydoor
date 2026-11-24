@@ -1,3 +1,4 @@
+import { areas } from "./service-divisions";
 export interface SeoPage {
   path: string;
   title: string;
@@ -301,11 +302,16 @@ export const seoRouteAliases: Record<string, string> = {
   "/furniture-setup": "/furniture-installation",
 };
 
+const directoryPages: SeoPage[] = [
+  {path:"/services", title:"Service directory | FixMyDoor Services", description:"Explore home repairs in Montréal, property enquiries and planned service programs.", keywords:"FixMyDoor service directory", sitemapPriority:"0.8", changeFrequency:"monthly"},
+  ...areas.map(a=>({path:"/services/"+a.slug,title:a.title[0]+" | FixMyDoor Services",description:a.status[0]+". "+a.intro[0],keywords:a.title[0],frenchTitle:a.title[1]+" | FixMyDoor Services",frenchDescription:a.status[1]+". "+a.intro[1],sitemapPriority:"0.6",changeFrequency:"monthly" as const}))
+];
 export const seoPages: Record<string, SeoPage> = {
   [homeSeoPage.path]: homeSeoPage,
   [privacyPolicySeoPage.path]: privacyPolicySeoPage,
   [termsConditionsSeoPage.path]: termsConditionsSeoPage,
   [ghanaBranchSeoPage.path]: ghanaBranchSeoPage,
+  ...Object.fromEntries(directoryPages.map(page=>[page.path,page])),
   ...serviceSeoPages,
 };
 

@@ -2631,7 +2631,7 @@ async function startServer() {
       normalizedPath === ghanaBranchSeoPage.path ||
       normalizedPath === "/404" ||
       normalizedPath.startsWith("/track/") ||
-      Boolean(serviceSeoPages[normalizedPath])
+      resolveSeoPage(normalizedPath).path === normalizedPath
     );
   };
 

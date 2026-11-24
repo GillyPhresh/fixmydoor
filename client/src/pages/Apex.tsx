@@ -58,7 +58,7 @@ export default function Apex() {
           />
         </a>
         <nav aria-label={local("Main navigation", "Navigation principale")}>
-          <a href="#services">{local("Services", "Services")}</a>
+          <a href="/services">{local("Services", "Services")}</a>
           <a href="#about">{local("About us", "À propos")}</a>
           <a href="/portal/login">{local("Client portal", "Espace client")}</a>
         </nav>
