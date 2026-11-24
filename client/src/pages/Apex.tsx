@@ -1,333 +1,232 @@
-import { useEffect, useState } from "react";
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUpRight,
-  ChevronDown,
-  DoorOpen,
-  MapPin,
-  Menu,
-  X,
-} from "lucide-react";
+import { useEffect } from "react";
+import { ArrowDown, ArrowRight, ArrowUpRight, MapPin } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
-import EntranceViewer from "@/components/apex/EntranceViewer";
-import { DETAIL, OPEN } from "@/components/apex/motion";
-import type { SceneView } from "@/components/apex/architecture";
 import "./apex.css";
 
-const studies = [
-  {
-    view: "entry",
-    name: ["Entrance", "Entrée"],
-    finish: ["Walnut & limestone", "Noyer et calcaire"],
-  },
-  {
-    view: "hardware",
-    name: ["Hardware", "Quincaillerie"],
-    finish: ["Brushed bronze pull", "Poignée en bronze brossé"],
-  },
-  {
-    view: "interior",
-    name: ["Interior", "Intérieur"],
-    finish: ["Custom wood joinery", "Menuiserie sur mesure"],
-  },
-] as const;
 const services = [
   {
-    title: ["Door repair & alignment", "Réparation et réglage de portes"],
-    copy: [
-      "A door that rubs, sticks or swings unevenly deserves a closer look. Show us the fit and tell us where it catches.",
-      "Votre porte frotte ou ferme mal? Montrez-nous le point de contact et décrivez le problème.",
+    slug: "door-repair",
+    image: "doors",
+    title: ["Door repairs", "Réparation de portes"],
+    detail: [
+      "Sticking doors, uneven gaps and worn hinges.",
+      "Portes qui frottent, jeux irréguliers et charnières usées.",
     ],
-    route: "door-alignment",
-    image: "entry",
-    material: ["Door alignment", "Réglage de porte"],
   },
   {
-    title: ["Entrance installation", "Installation de portes"],
-    copy: [
-      "Plan a new entrance around the opening, frame and hardware. Send measurements or a photo to start the conversation.",
-      "Planifiez une nouvelle entrée selon l’ouverture, le cadre et la quincaillerie. Transmettez les dimensions ou une photo.",
+    slug: "furniture-repair",
+    image: "furniture",
+    title: ["Furniture repairs", "Réparation de meubles"],
+    detail: [
+      "Loose joints, damaged frames and drawers that catch.",
+      "Assemblages desserrés, cadres abîmés et tiroirs qui coincent.",
     ],
-    route: "entry-door-installation",
-    image: "hardware",
-    material: ["Entry installation", "Installation de porte"],
   },
   {
-    title: ["Furniture & fittings", "Meubles et assemblages"],
-    copy: [
-      "Request a repair or adjustment for furniture, cabinetry and fittings. A photo helps us understand the material and the work involved.",
-      "Demandez une réparation ou un ajustement de meuble ou de quincaillerie. Une photo nous aidera à évaluer le matériau et les travaux.",
+    slug: "furniture-installation",
+    image: "installation",
+    title: ["Assembly & installation", "Montage et installation"],
+    detail: [
+      "Furniture assembly, cabinetry and hardware fitting.",
+      "Montage de meubles, installation d’armoires et pose de quincaillerie.",
     ],
-    route: "furniture-repair",
-    image: "interior",
-    material: ["Furniture repair", "Réparation de meubles"],
   },
 ] as const;
 
 export default function Apex() {
   const { language, setLanguage, local } = useDesignLanguage();
-  const [view, setView] = useState<SceneView>("entry"),
-    [open, setOpen] = useState(false);
-  const [scrub, setScrub] = useState<number | null>(null);
-  const [service, setService] = useState(0),
-    [menu, setMenu] = useState(false);
   const i = language === "fr" ? 1 : 0;
-  const active = services[service];
-  const study = studies.find(s => s.view === view)!;
   useEffect(() => {
-    const oldTitle = document.title,
-      oldLang = document.documentElement.lang;
-    document.title = local(
-      "The entrance | FixMyDoor Services",
-      "L’entrée | FixMyDoor Services"
-    );
-    document.documentElement.lang = language;
-    return () => {
-      document.title = oldTitle;
-      document.documentElement.lang = oldLang;
-    };
+    document.documentElement.lang = language === "fr" ? "fr-CA" : "en-CA";
+    document.title =
+      language === "fr"
+        ? "Réparations à Montréal | FixMyDoor Services"
+        : "Home repairs in Montréal | FixMyDoor Services";
   }, [language]);
-  useEffect(() => {
-    if (!menu) return;
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setMenu(false);
-        document.querySelector<HTMLButtonElement>(".ax-menu-button")?.focus();
-      }
-    };
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
-  }, [menu]);
-  const request = "/#booking-form";
-  const links = (
-    <>
-      <a href="#ax-services" onClick={() => setMenu(false)}>
-        {local("Our services", "Nos services")}
-      </a>
-      <a href="/portal/login">{local("Client portal", "Espace client")}</a>
-    </>
-  );
-  function toggleDoor() {
-    setScrub(null);
-    setView("entry");
-    if (view === "interior") {
-      setOpen(false);
-    } else setOpen(value => !value);
-  }
-  function scrubTo(t: number) {
-    setScrub(t);
-    setOpen(t >= (DETAIL + OPEN) / 2);
-    setView(
-      t > (OPEN + 1) / 2
-        ? "interior"
-        : t >= DETAIL / 2 && t < (DETAIL + OPEN) / 2
-          ? "hardware"
-          : "entry"
-    );
-  }
   return (
-    <main className="ax" lang={language} data-no-translate>
-      <a className="ax-skip" href="#ax-book">
-        {local("Skip to booking", "Passer à la demande")}
+    <div className="repair">
+      <a className="skip" href="#request">
+        {local("Skip to request", "Aller à la demande")}
       </a>
-      <header className="ax-nav">
-        <a
-          className="ax-brand"
-          href="/"
-          aria-label={local("FixMyDoor home", "Accueil FixMyDoor")}
-        >
-          <img src="/img5150-transparent.png" alt="" width="1280" height="698" />
+      <header className="mast wrap">
+        <a href="/" className="logo">
+          <img
+            src="/img5150-transparent.png"
+            alt="FixMyDoor Services"
+            width="1280"
+            height="698"
+          />
         </a>
-        <nav
-          className="ax-mainlinks"
-          aria-label={local("Main navigation", "Navigation principale")}
-        >
-          {links}
+        <nav aria-label={local("Main navigation", "Navigation principale")}>
+          <a href="#services">{local("Services", "Services")}</a>
+          <a href="#about">{local("About us", "À propos")}</a>
+          <a href="/portal/login">{local("Client portal", "Espace client")}</a>
         </nav>
-        <div className="ax-nav-end">
+        <div className="tools">
           <button
-            className="ax-language"
-            onClick={() => setLanguage(language === "en" ? "fr" : "en")}
+            type="button"
+            onClick={() => setLanguage(i ? "en" : "fr")}
+            lang={i ? "en" : "fr"}
             aria-label={local("Français", "English")}
           >
-            {local("FR", "EN")}
+            {i ? "EN" : "FR"}
           </button>
-          <a className="ax-nav-book" href={request}>
-            {local("Request service", "Demander un service")}{" "}
-            <ArrowUpRight size={16} />
+          <a className="contact" href="#request">
+            {local("Get in touch", "Nous joindre")} <ArrowUpRight size={17} />
           </a>
-          <button
-            className="ax-menu-button"
-            aria-label={local("Menu", "Menu")}
-            aria-expanded={menu}
-            aria-controls="ax-mobile-nav"
-            onClick={() => setMenu(!menu)}
-          >
-            {menu ? <X /> : <Menu />}
-          </button>
         </div>
-        {menu && (
-          <nav
-            id="ax-mobile-nav"
-            className="ax-mobile-nav"
-            aria-label={local("Mobile navigation", "Navigation mobile")}
-          >
-            {links}
-          </nav>
-        )}
       </header>
-      <section className="ax-hero" aria-labelledby="ax-title">
-        <div className="ax-copy">
-          <p className="ax-location">
-            <span />
-            Montréal, Québec
-          </p>
-          <h1 id="ax-title">
-            {local("The art of", "L’art du")}
-            <br /> <em>{local("a good fit.", "sur-mesure.")}</em>
-          </h1>
-          <p className="ax-intro">
-            {local(
-              "Door repair, furniture and installation services for the spaces you use every day.",
-              "Réparation de portes, de meubles et services d’installation pour vos espaces de vie."
-            )}
-          </p>
-          <a className="ax-primary" id="ax-book" href={request}>
-            {local("Request a service", "Demander un service")}{" "}
-            <ArrowUpRight size={18} />
-          </a>
-          <a className="ax-explore" href="#ax-services">
-            <ArrowDown size={15} />
-            {local("Explore services", "Explorer les services")}
-          </a>
-        </div>
-        <div className="ax-scene-shell">
-          <EntranceViewer
-            open={open}
-            view={view}
-            scrub={scrub}
-            onScrub={scrubTo}
-            controlLabel={local("Explore the entrance", "Explorer l’entrée")}
-            onDoor={toggleDoor}
-            description={local(
-              "Interactive architectural model of a walnut entrance with bronze hardware and a furnished interior",
-              "Modèle architectural interactif d’une entrée en noyer avec une poignée en bronze et un intérieur meublé"
-            )}
-          />
-          <div className="ax-cinematic-caption">
-            <span>{study.finish[i]}</span>
-            <button
-              className="ax-door-button"
-              aria-pressed={open || view === "interior"}
-              onClick={toggleDoor}
-            >
-              <DoorOpen size={18} />
-              {open || view === "interior"
-                ? local("Close door", "Fermer la porte")
-                : local("Open door", "Ouvrir la porte")}
-            </button>
+      <main>
+        <section className="hero wrap" aria-labelledby="repair-title">
+          <div className="intro">
+            <p className="location">
+              <MapPin size={15} />
+              {local("Montréal, Québec", "Montréal, Québec")}
+            </p>
+            <h1 id="repair-title">
+              {local("Home repairs.", "Réparations à domicile.")}
+              <br />
+              <span>{local("In good hands.", "Entre bonnes mains.")}</span>
+            </h1>
+            <p className="lede">
+              {local(
+                "Door repairs, furniture fixes and careful installations for homes and businesses in Montréal.",
+                "Réparation de portes et de meubles, montage et installation pour les résidences et commerces de Montréal."
+              )}
+            </p>
           </div>
-        </div>
-      </section>
-      <div
-        className="ax-rail"
-        role="group"
-        aria-label={local("Architectural views", "Vues architecturales")}
-      >
-        <span className="ax-rail-title">
-          {local("Explore the model", "Explorer le modèle")}
-        </span>
-        {studies.map((s, index) => (
-          <button
-            key={s.view}
-            aria-pressed={view === s.view}
-            onClick={() => {
-              setScrub(null);
-              setView(s.view);
-              setOpen(s.view === "interior");
-              document.querySelector(".ax-scene-shell")?.scrollIntoView({
-                block: "nearest",
-                behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                  ? "instant"
-                  : "smooth",
-              });
-            }}
-          >
-            <span
-              className={"ax-swatch ax-swatch-" + index}
-              aria-hidden="true"
-            />
-            {s.name[i]}
-            <ArrowUpRight size={16} />
-          </button>
-        ))}
-      </div>
-      <section
-        className="ax-services"
-        id="ax-services"
-        aria-labelledby="ax-services-title"
-      >
-        <div className="ax-service-intro">
-          <p className="ax-location">
-            <MapPin size={14} />
-            {local("Montréal services", "Services à Montréal")}
-          </p>
-          <h2 id="ax-services-title">
-            {local("What needs", "Que faut-il")}{" "}
-            <em>{local("attention?", "réparer?")}</em>
-          </h2>
-        </div>
-        <div className="ax-directory">
-          <div className="ax-list">
-            {services.map((s, index) => (
-              <div key={s.route} className="ax-disclosure">
-                <h3>
-                  <button
-                    aria-expanded={index === service}
-                    aria-controls={"ax-panel-" + index}
-                    onClick={() => setService(index)}
-                  >
-                    {s.title[i]} <ChevronDown size={20} />
-                  </button>
-                </h3>
-                <div id={"ax-panel-" + index} hidden={index !== service}>
-                  <p>{s.copy[i]}</p>
-                  <a href={"/?book=" + s.route + "#booking-form"}>
-                    {local("Request this service", "Demander ce service")}{" "}
-                    <ArrowRight size={16} />
-                  </a>{" "}
-                  <a className="ax-learn" href={"/" + s.route}>
-                    {local("Service details", "Détails du service")}
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-          <figure className="ax-study-photo">
+          <figure className="work-photo">
             <img
-              key={active.image}
-              src={"/apex/" + active.image + ".webp"}
-              alt={active.material[i]}
-              loading="lazy"
+              className="portrait"
+              src="/service-preview/richard.webp"
+              alt={local(
+                "Richard Ampofo adjusting hardware on a wooden front door",
+                "Richard Ampofo ajuste la quincaillerie d’une porte d’entrée en bois"
+              )}
+              fetchPriority="high"
             />
+            <img
+              className="work-detail"
+              src="/service-preview/workshop.webp"
+              alt=""
+            />
+            <figcaption>
+              {local(
+                "Richard Ampofo, FixMyDoor Services",
+                "Richard Ampofo, FixMyDoor Services"
+              )}
+            </figcaption>
           </figure>
-        </div>
-        <a className="ax-remote" href="/?visit=remote#booking-form">
-          {local(
-            "Request a remote consultation",
-            "Demander une consultation à distance"
-          )}{" "}
-          <ArrowUpRight size={17} />
-        </a>
-      </section>
-      <footer className="ax-footer">
-        <span>FixMyDoor Services</span>
-        <a href="/">
-          {local("Visit the full website", "Visiter le site complet")}{" "}
-          <ArrowUpRight size={16} />
+          <form
+            className="request"
+            id="request"
+            action="/#booking-form"
+            method="get"
+            aria-labelledby="request-title"
+          >
+            <h2 id="request-title">
+              {local("Start a repair request", "Demander une réparation")}
+            </h2>
+            <p>
+              {local(
+                "Tell us what you need. Add your details and photos in the next step.",
+                "Choisissez un service. À l’étape suivante, ajoutez vos coordonnées et vos photos."
+              )}
+            </p>
+            <label htmlFor="repair-service">
+              {local("What needs fixing?", "De quel service avez-vous besoin?")}
+            </label>
+            <select id="repair-service" name="book" required defaultValue="">
+              <option value="" disabled>
+                {local("Choose a service", "Choisir un service")}
+              </option>
+              {services.map(s => (
+                <option key={s.slug} value={s.slug}>
+                  {s.title[i]}
+                </option>
+              ))}
+              <option value="entry-door-installation">
+                {local(
+                  "Entry door installation",
+                  "Installation de porte d’entrée"
+                )}
+              </option>
+            </select>
+            <label htmlFor="repair-visit">
+              {local("Appointment type", "Type de rendez-vous")}
+            </label>
+            <select id="repair-visit" name="visit" defaultValue="onsite">
+              <option value="onsite">
+                {local("On-site visit", "Visite sur place")}
+              </option>
+              <option value="remote">
+                {local("Remote consultation", "Consultation à distance")}
+              </option>
+            </select>
+            <button type="submit">
+              {local("Continue request", "Continuer la demande")}
+              <ArrowRight size={19} />
+            </button>
+          </form>
+        </section>
+        <section
+          className="about wrap"
+          id="about"
+          aria-labelledby="about-title"
+        >
+          <h2 id="about-title" className="section-label">
+            {local("About FixMyDoor", "À propos de FixMyDoor")}
+          </h2>
+          <div>
+            <p>
+              {local(
+                "A door that sticks. A drawer that slips. A piece of furniture worth keeping. We help Montréal homeowners and businesses put the things they use every day back in working order.",
+                "Une porte qui frotte. Un tiroir qui coince. Un meuble qu’on tient à garder. Nous aidons les particuliers et les commerces de Montréal à remettre en état ce qui leur sert tous les jours."
+              )}
+            </p>
+            <a className="text-link" href="#services">
+              {local("Explore our services", "Découvrir nos services")}{" "}
+              <ArrowDown size={16} />
+            </a>
+          </div>
+        </section>
+        <section
+          className="catalog"
+          id="services"
+          aria-labelledby="services-title"
+        >
+          <div className="wrap">
+            <h2 id="services-title">
+              {local("How we can help", "Nos services")}
+            </h2>
+            <div className="cards">
+              {services.map(s => (
+                <a className="card" key={s.slug} href={"/" + s.slug}>
+                  <img
+                    src={"/service-preview/" + s.image + ".webp"}
+                    alt=""
+                    loading="lazy"
+                    width="600"
+                    height="380"
+                  />
+                  <div>
+                    <h3>{s.title[i]}</h3>
+                    <ArrowUpRight size={19} />
+                  </div>
+                  <p>{s.detail[i]}</p>
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer className="wrap">
+        <strong>FixMyDoor Services</strong>
+        <span>Montréal, Québec</span>
+        <a href="/portal/login">
+          {local("Client portal", "Espace client")} <ArrowUpRight size={15} />
         </a>
       </footer>
-    </main>
+    </div>
   );
 }

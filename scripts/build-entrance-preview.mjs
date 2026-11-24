@@ -1,6 +1,6 @@
 // Opt-in local review entry. The normal deployment build never emits entrance.html.
 import { resolve } from "node:path";
-import { cp } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { createServer, build } from "vite";
@@ -10,13 +10,10 @@ import react from "@vitejs/plugin-react";
 process.env.NODE_ENV = "production";
 const root = resolve("client");
 await cp(
-  resolve(root, "entrance-media"),
-  resolve("dist/public/entrance-media"),
+  resolve(root, "public/service-preview"),
+  resolve("dist/public/service-preview"),
   { recursive: true }
 );
-await cp(resolve(root, "public/apex"), resolve("dist/public/apex"), {
-  recursive: true,
-});
 const config = {
   configFile: false,
   root,
@@ -63,3 +60,11 @@ await build({
     },
   },
 });
+
+// Previously shared review bookmarks should open the current design.
+const legacyReview = resolve("dist/public/entrance-motion-review");
+await mkdir(legacyReview, { recursive: true });
+await writeFile(
+  resolve(legacyReview, "index.html"),
+  '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../entrance.html"><title>FixMyDoor Services</title><a href="../entrance.html">View the service landing page</a></html>'
+);

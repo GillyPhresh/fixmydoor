@@ -1,8 +1,8 @@
 # Engineering status
 
-## Project Apex · entrance motion review
+## Service landing page · owner review
 
-The local review entry is `http://127.0.0.1:4186/entrance.html`. The camera follows the bronze pull, reveals the swing and passes through the cleared doorway. The mobile renderer and software-rendered desktops use frames from the same model. Touch scrubbing, keyboard inspection and the booking link work independently of live WebGL. The local gallery at `/entrance-motion-review/index.html` pairs real-time recordings with four illustrative portal treatments. The next design decision is the owner's review of the moving entrance before adapting authenticated workflows. See `docs/APEX-PREVIEW.md`.
+The opt-in local preview at `/entrance.html` uses FixMyDoor service photographs and a two-field request form. The former motion-review bookmark opens the current design. See `docs/APEX-PREVIEW.md` for the browser checks and release scope.
 
 ## Revenue management · Phase 2B
 
