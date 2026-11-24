@@ -594,7 +594,7 @@ export default function Home() {
       city: "",
       country: "Canada",
       timeZone: "",
-      visitMode: "ONSITE",
+      visitMode: window.location.hash === "#booking-form" && new URLSearchParams(window.location.search).get("visit") === "remote" ? "REMOTE" : "ONSITE",
       preferredContactMethod: "WhatsApp",
       urgency: "Standard",
       requestScope: "Repair or service request",

@@ -111,3 +111,7 @@ Railway staging deployment is still pending the dashboard approval described abo
 ### Technician recruitment intake
 
 The applicant form at /technician-application collects contact details, location and a qualifications summary. Staff review applications at /admin/recruitment. Review changes are recorded in the audit log. Intake and review do not create technician profiles, grant trade qualifications, send messages or expand service availability. Use the existing technician review and eligibility process for dispatch.
+
+### Project Apex owner review · 2026-11-24
+
+The opt-in local entrance prototype is ready for visual review at `http://127.0.0.1:4186/entrance.html`. The local gallery at `/entrance-review/index.html` contains both Chromium recordings and a homepage comparison. See `docs/APEX-PREVIEW.md` for design directions, rebuild instructions and measured results. The owner’s visual decision gates the wider portal design and any staging rollout of Project Apex.

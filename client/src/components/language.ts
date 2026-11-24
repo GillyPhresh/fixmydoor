@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 const storageKey = "fixmydoor-language";
 const changeEvent = "fixmydoor-language-change";
@@ -8,17 +8,17 @@ function readLanguage(): Language {
   return localStorage.getItem(storageKey) === "fr" ? "fr" : "en";
 }
 
+function subscribe(update: () => void) {
+  window.addEventListener(changeEvent, update);
+  window.addEventListener("storage", update);
+  return () => {
+    window.removeEventListener(changeEvent, update);
+    window.removeEventListener("storage", update);
+  };
+}
+
 export function useDesignLanguage() {
-  const [language, updateLanguage] = useState(readLanguage);
-  useEffect(() => {
-    const update = () => updateLanguage(readLanguage());
-    window.addEventListener(changeEvent, update);
-    window.addEventListener("storage", update);
-    return () => {
-      window.removeEventListener(changeEvent, update);
-      window.removeEventListener("storage", update);
-    };
-  }, []);
+  const language = useSyncExternalStore(subscribe, readLanguage, (): Language => "en");
   const setLanguage = (value: Language) => {
     localStorage.setItem(storageKey, value);
     window.dispatchEvent(new Event(changeEvent));
