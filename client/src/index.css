@@ -2,6 +2,7 @@
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./brand.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -48,7 +49,7 @@
 
 :root {
   /* Luxury Brown & Gold Design - FixMyDoor */
-  --primary: oklch(0.55 0.24 40);  /* Elegant Gold #D4A574 */
+  --primary: var(--fmd-action);
   --primary-foreground: oklch(1 0 0);  /* White */
   --sidebar-primary: oklch(0.55 0.24 40);
   --sidebar-primary-foreground: oklch(1 0 0);
@@ -64,11 +65,11 @@
   --card-foreground: oklch(0.15 0.02 30);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.15 0.02 30);
-  --secondary: oklch(0.35 0.12 30);  /* Rich Brown #6B4423 */
+  --secondary: var(--fmd-heading);
   --secondary-foreground: oklch(1 0 0);
   --muted: oklch(0.92 0.002 286.375);
   --muted-foreground: oklch(0.50 0.01 30);
-  --accent: oklch(0.55 0.24 40);  /* Gold */
+  --accent: var(--fmd-action);
   --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);

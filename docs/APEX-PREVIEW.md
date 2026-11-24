@@ -2,6 +2,10 @@
 
 Open `http://localhost:4186/entrance.html` in the isolated owner preview. The ordinary homepage at the same origin is the comparison. The design checkpoint applies before a staging push or rollout to the portals.
 
+## FixMyDoor colour reference
+
+The local entrance, expansion screens, and owner gallery use `client/src/brand.css`. The public homepage supplies the cream navigation (#F7EFE4), theme brown (#6B4423), gold detailing (#D4A574), heading colour (OKLCH 35% 0.12 30) and booking action (OKLCH 55% 0.24 40). The header uses the same logo image as www.fixmydoor.ca. Walnut, stone, and bronze describe the materials inside the scene. The current desktop and mobile evidence is in `%USERPROFILE%/.codex/visualizations/2026/11/24/fixmydoor-brand-review`.
+
 ## Art direction
 
 The bronze door and threshold in `client/public/logo.svg` supplied the material palette. Three editable directions are in [the existing Figma file](https://www.figma.com/design/OLZVf1ru9T0dbYUWHNiBij?node-id=3-20).

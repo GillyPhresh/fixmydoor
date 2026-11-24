@@ -137,10 +137,7 @@ export default function Apex() {
           href="/"
           aria-label={local("FixMyDoor home", "Accueil FixMyDoor")}
         >
-          <img src="/logo.svg" alt="" />
-          <span>
-            FixMyDoor<small>SERVICES</small>
-          </span>
+          <img src="/img5150-transparent.png" alt="" width="1280" height="698" />
         </a>
         <nav
           className="ax-mainlinks"

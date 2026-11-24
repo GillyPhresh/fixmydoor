@@ -80,6 +80,8 @@
 
 ## Product design standard
 
+- Anchor expansion interfaces to the colours and logo used on www.fixmydoor.ca. Use the shared palette in `client/src/brand.css` for interface colours and the existing `/img5150-transparent.png` wordmark. Reserve status colours for their operational meanings.
+
 - Use the shared product tokens and interaction patterns in the client design stylesheet for new substantial interfaces. Extend the existing React, Tailwind and Radix components when a pattern is reusable.
 - Design for narrow screens first. Check keyboard focus, reduced motion, touch targets, overflow, validation, loading and empty states. Keep financial figures and meaningful statuses visible without displaying unnecessary identifiers.
 - Reuse the shared language preference and write English and French copy for newly introduced flows. Review important commercial and legal wording before release.

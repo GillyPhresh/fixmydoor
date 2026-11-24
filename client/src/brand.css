@@ -1,0 +1,14 @@
+/* Colours of the public FixMyDoor site. Keep the photographed materials independent. */
+:root {
+  --fmd-brown: #6b4423;
+  --fmd-gold: #d4a574;
+  --fmd-cream: #f7efe4;
+  --fmd-paper: #fffaf2;
+  --fmd-surface: #ffffff;
+  --fmd-line: #ead8bf;
+  --fmd-ink: #241a14;
+  --fmd-muted: #655446;
+  --fmd-footer: linear-gradient(135deg, #241a14, #342318 58%, #1b130f);
+  --fmd-heading: oklch(0.35 0.12 30);
+  --fmd-action: oklch(0.55 0.24 40);
+}
