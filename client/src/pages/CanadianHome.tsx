@@ -1,0 +1,270 @@
+import { useEffect } from "react";
+import {
+  ArrowRight,
+  Building2,
+  CalendarDays,
+  DoorOpen,
+  Hammer,
+  House,
+  MapPin,
+  ShieldCheck,
+  Sofa,
+  Video,
+  Award,
+  ClipboardList,
+  HardHat,
+} from "lucide-react";
+import {
+  PublicHeader,
+  PublicFooter,
+  bookingUrl,
+  scene,
+} from "@/components/PublicChrome";
+import { useDesignLanguage } from "@/components/language";
+
+export const publicServices = [
+  {
+    image: "doors",
+    icon: DoorOpen,
+    en: "Door services",
+    fr: "Services de portes",
+    text: [
+      "Repair, install and maintain doors.",
+      "Réparation, pose et entretien de portes.",
+    ],
+    href: "/services/door-repair",
+  },
+  {
+    image: "furniture",
+    icon: Sofa,
+    en: "Furniture services",
+    fr: "Services de meubles",
+    text: [
+      "Assembly, repair and restoration.",
+      "Montage, réparation et restauration.",
+    ],
+    href: "/services/furniture",
+  },
+  {
+    image: "repairs",
+    icon: Hammer,
+    en: "Home repairs",
+    fr: "Réparations résidentielles",
+    text: [
+      "Hardware and everyday home repairs.",
+      "Quincaillerie et petits travaux.",
+    ],
+    href: "/services/home-repairs",
+  },
+  {
+    image: "property",
+    icon: House,
+    en: "Property maintenance",
+    fr: "Entretien immobilier",
+    text: [
+      "Ongoing care for homes and rentals.",
+      "Entretien des maisons et logements.",
+    ],
+    href: "/services/property-care",
+  },
+  {
+    image: "commercial",
+    icon: Building2,
+    en: "Commercial services",
+    fr: "Services commerciaux",
+    text: [
+      "Service enquiries for property managers.",
+      "Demandes pour les gestionnaires.",
+    ],
+    href: "/services/commercial",
+  },
+];
+export default function CanadianHome() {
+  const { local, language } = useDesignLanguage();
+  const i = language === "en" ? 0 : 1;
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  const promotions = [
+    {
+      href: "/services/commercial",
+      image: "commercial",
+      icon: Building2,
+      title: local(
+        "Commercial & business services",
+        "Services aux entreprises"
+      ),
+      body: local(
+        "Plan repairs across offices, rentals and multi-unit properties.",
+        "Planifiez les travaux pour vos bureaux, logements et immeubles."
+      ),
+    },
+    {
+      href: "/services/recurring",
+      image: "maintenance",
+      icon: CalendarDays,
+      title: local("Maintenance plans", "Plans d’entretien"),
+      body: local(
+        "Build a maintenance schedule for your property.",
+        "Préparez un calendrier d’entretien pour votre immeuble."
+      ),
+    },
+    {
+      href: "/services/remote",
+      image: "remote",
+      icon: Video,
+      title: local("Remote consultation", "Consultation à distance"),
+      body: local(
+        "Show us the issue before arranging a visit.",
+        "Montrez-nous le problème avant de prévoir une visite."
+      ),
+    },
+    {
+      href: "/technician-application",
+      image: "network",
+      icon: HardHat,
+      title: local("Become a technician", "Devenir technicien"),
+      body: local(
+        "Apply with your skills and service area.",
+        "Présentez votre expertise et votre secteur."
+      ),
+    },
+  ];
+  return (
+    <div className="fd-public" lang={language}>
+      <PublicHeader />
+      <main>
+        <section className="fd-photo-hero">
+          <img alt="" fetchPriority="high" src={scene("technician")} />
+          <div className="fd-hero-inner">
+            <div>
+              <span className="fd-ribbon">
+                {local(
+                  "Canadian home & property services",
+                  "Services résidentiels et immobiliers au Canada"
+                )}
+              </span>
+              <h1>
+                {local(
+                  "Door, Furniture & Property Repairs You Can Trust",
+                  "Réparation de portes, de meubles et entretien de confiance"
+                )}
+              </h1>
+              <p>
+                {local(
+                  "Professional repairs, installation and maintenance for homes, rentals and businesses in Montréal and nearby areas.",
+                  "Réparation, installation et entretien pour les maisons, logements et commerces à Montréal et dans les environs."
+                )}
+              </p>
+              <div className="fd-benefits">
+                <span>
+                  <ShieldCheck />
+                  {local("Reliable service", "Service fiable")}
+                </span>
+                <span>
+                  <CalendarDays />
+                  {local("Flexible scheduling", "Horaire flexible")}
+                </span>
+                <span>
+                  <Award />
+                  {local("Quality workmanship", "Travail soigné")}
+                </span>
+              </div>
+              <div className="fd-ctas">
+                <a className="fd-hot" href={bookingUrl}>
+                  {local("Request a Repair", "Demander une réparation")}{" "}
+                  <ArrowRight />
+                </a>
+                <a className="fd-outline" href={bookingUrl + "?intent=quote"}>
+                  <ClipboardList />
+                  {local("Get a Quote", "Obtenir un devis")}
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className="fd-home-catalog fd-bound">
+          <div className="fd-section-intro">
+            <small>{local("Our services", "Nos services")}</small>
+            <h2>
+              {local(
+                "Complete Home & Property Solutions",
+                "Des services pour votre maison et vos immeubles"
+              )}
+            </h2>
+            <p>
+              {local(
+                "From door repairs to furniture assembly and ongoing property maintenance.",
+                "Réparation de portes, montage de meubles et entretien de votre propriété."
+              )}
+            </p>
+          </div>
+          <div className="fd-service-cards">
+            {publicServices.map(s => (
+              <a key={s.href} href={s.href}>
+                <img src={scene(s.image)} alt="" />
+                <div>
+                  <s.icon />
+                  <span>
+                    <b>{i ? s.fr : s.en}</b>
+                    <small>{s.text[i]}</small>
+                  </span>
+                  <ArrowRight className="fd-round" />
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+        <div className="fd-promos fd-bound">
+          {promotions.map(p => (
+            <a href={p.href} key={p.href}>
+              <img alt="" src={scene(p.image)} />
+              <div>
+                <p.icon />
+                <h3>{p.title}</h3>
+                <p>{p.body}</p>
+                <ArrowRight />
+              </div>
+            </a>
+          ))}
+        </div>
+        <section className="fd-process fd-bound">
+          <h2>
+            {local(
+              "Your repair in four steps",
+              "Votre réparation en quatre étapes"
+            )}
+          </h2>
+          {[
+            local("Request a service", "Demander un service"),
+            local("Review your quote", "Examiner le devis"),
+            local("Schedule the repair", "Planifier les travaux"),
+            local("Job complete", "Travaux terminés"),
+          ].map((s, n) => (
+            <div key={s}>
+              <span>{n + 1}</span>
+              <b>{s}</b>
+            </div>
+          ))}
+        </section>
+        <section className="fd-coverage">
+          <img alt="Montréal" src={scene("montreal")} />
+          <div>
+            <MapPin />
+            <h2>{local("Our service areas", "Nos secteurs desservis")}</h2>
+            <p>
+              {local(
+                "Based in Montréal. Check local coverage and follow our Canadian expansion.",
+                "Basés à Montréal. Découvrez nos secteurs et notre expansion canadienne."
+              )}
+            </p>
+            <a href="/services/regions">
+              {local("View service areas", "Voir les secteurs")} <ArrowRight />
+            </a>
+          </div>
+        </section>
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import "./design.css";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import NotFound from "@/pages/NotFound";
 import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -30,8 +30,19 @@ const GhanaBranch = lazy(() => import("./pages/GhanaBranch"));
 const Portal = lazy(() => import("./pages/Portal"));
 const PortalAdmin = lazy(() => import("./pages/PortalAdmin"));
 
+const CanadianHome = lazy(() => import("./pages/CanadianHome"));
+
+function subscribeToHash(update: () => void) {
+  window.addEventListener("hashchange", update);
+  return () => window.removeEventListener("hashchange", update);
+}
+
+const CompanyPage = lazy(() => import("./pages/CompanyPage"));
+
 function HomeRoute() {
-  return <Home />;
+  const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
+  const params = new URLSearchParams(window.location.search);
+  return hash || ["book", "service", "repairType"].some(key => params.has(key)) ? <Home /> : <CanadianHome />;
 }
 
 function AdminRoute() {
@@ -102,6 +113,10 @@ function Router() {
       <GoogleAnalytics />
       <Switch>
         <Route path={"/"} component={HomeRoute} />
+        <Route path="/request-a-repair"><Home bookingOnly /></Route>
+        <Route path="/about"><CompanyPage page="about"/></Route>
+        <Route path="/contact"><CompanyPage page="contact"/></Route>
+        <Route path="/faq"><CompanyPage page="faq"/></Route>
         <Route path="/services"><ServiceDivisions /></Route>
         <Route path="/services/:slug">{params => <ServiceDivisions slug={params.slug} />}</Route>
         <Route path={"/door-repair"} component={ServicePageRoute} />

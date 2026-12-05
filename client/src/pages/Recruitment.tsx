@@ -1,3 +1,4 @@
+import { PublicHeader } from "@/components/PublicChrome";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, MapPin, ShieldCheck, Wrench } from "lucide-react";
 import axios from "axios";
@@ -48,11 +49,11 @@ export function TechnicianApplicationPage() {
   }
 
   return <main className="fd-recruit" lang={language} data-no-translate>
-    <Header />
+    <PublicHeader/>
     <section className="fd-recruit-intro">
       <div className="fd-wrap">
         <p className="fd-kicker"><Wrench aria-hidden="true" />{local("Technician network", "Réseau de techniciens")}</p>
-        <h1>{local("Put your trade skills to work.", "Mettez votre savoir-faire à profit.")}</h1>
+        <h1>{local("Join the FixMyDoor Technician Network", "Rejoignez le réseau de techniciens FixMyDoor.")}</h1>
         <p>{local("Apply to work with FixMyDoor on repair, installation, and maintenance requests where your skills and service area match.", "Posez votre candidature pour des travaux de réparation, d’installation et d’entretien qui correspondent à vos compétences et à votre secteur.")}</p>
       </div>
     </section>

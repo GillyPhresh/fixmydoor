@@ -1,5 +1,9 @@
 # Engineering status
 
+## December 5 reference design release
+
+The public home, photographic service directory, repair wizard and role-specific workspaces use the owner’s December visual references. The booking form and dashboards use the existing Express authentication, booking, quotation, payment and attachment handlers. Example names, telephone numbers and balances from the boards are excluded. Public service coverage distinguishes Montréal operations from planned regions. The six-step wizard and customer, business, technician and operations interfaces passed local desktop and mobile Chromium checks with synthetic data. All 53 regression tests passed. The release adds no SQLite migration relative to the active staging revision eb033b9. The previous successful staging deployment is d763eced-e4ee-4025-9487-fa6bfccb6d9d. Production cutover depends on a verified production recovery point as documented in the transition guide.
+
 ## Service directory and Manus development integration
 
 The local expansion directory at `/services` links to eight bilingual activity pages. Existing booking, sourcing and application routes handle requests. Commercial agreements, recurring plans and regional expansion are marked as in development. Local browser evidence is under `%USERPROFILE%/.codex/visualizations/2026/11/24/fixmydoor-divisions`. The official Manus v2 identity check passed. Paid design review is paused by owner decision. See `docs/MANUS-DESIGN.md` for the fixed brief, approval requirement and development CLI.

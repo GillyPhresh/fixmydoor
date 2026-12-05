@@ -1,102 +1,199 @@
-import { useEffect } from "react";
-import { ArrowRight, ChevronRight } from "lucide-react";
-import { useDesignLanguage } from "@/components/language";
-import NotFound from "./NotFound";
-import "./service-divisions.css";
-
+import { useEffect, useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
 import { areas } from "@shared/service-divisions";
+import { useDesignLanguage } from "@/components/language";
+import {
+  PublicHeader,
+  PublicFooter,
+  bookingUrl,
+  scene,
+} from "@/components/PublicChrome";
+import NotFound from "./NotFound";
 
+const images: Record<string, string> = {
+  "door-repair": "doors",
+  furniture: "furniture",
+  "home-repairs": "repairs",
+  "property-care": "property",
+  commercial: "commercial",
+  remote: "remote",
+  recurring: "maintenance",
+  parts: "repairs",
+  technicians: "network",
+  regions: "montreal",
+};
 export default function ServiceDivisions({ slug }: { slug?: string }) {
-  const { language, setLanguage, local } = useDesignLanguage();
-  const n = language === "fr" ? 1 : 0;
-  const item = areas.find(a => a.slug === slug);
-  const label = local("Service directory", "Répertoire des services");
+  const { language, local } = useDesignLanguage();
+  const [category, setCategory] = useState("all");
+  const categories = [
+    ["all", local("All services", "Tous")],
+    ["residential", local("Home repairs", "Résidentiel")],
+    ["property", local("Property & business", "Immeubles et entreprises")],
+    ["network", local("Network & coverage", "Réseau et secteurs")],
+  ];
+  const groups: Record<string, string[]> = {
+    residential: [
+      "door-repair",
+      "furniture",
+      "home-repairs",
+      "parts",
+      "remote",
+    ],
+    property: ["property-care", "commercial", "recurring"],
+    network: ["technicians", "regions"],
+  };
+  const i = language === "fr" ? 1 : 0;
+  const area = areas.find(a => a.slug === slug);
+  const title =
+    area?.title[i] ??
+    local("FixMyDoor Services Directory", "Répertoire des services FixMyDoor");
   useEffect(() => {
-    const last = document.title;
-    const lang = document.documentElement.lang;
-    document.title = (item?.title[n] ?? label) + " | FixMyDoor Services";
-    document.documentElement.lang = language;
+    const prev = document.title;
+    document.title = title + " | FixMyDoor Services";
     return () => {
-      document.title = last;
-      document.documentElement.lang = lang;
+      document.title = prev;
     };
-  }, [item, label, n, language]);
-  if (slug && !item) return <NotFound />;
-  const other = item ? areas.filter(a => a !== item) : areas;
+  }, [title]);
+  if (slug && !area) return <NotFound />;
   return (
-    <div className="divisions">
-      <header>
-        <a href="/">
-          <img
-            width="110"
-            height="60"
-            src="/img5150-transparent.png"
-            alt="FixMyDoor Services"
-          />
-        </a>
-        <nav>
-          <a href="/services">{label}</a>
-          <button onClick={() => setLanguage(n ? "en" : "fr")}>
-            {n ? "English" : "Français"}
-          </button>
-        </nav>
-      </header>
+    <div lang={language} className="fd-public">
+      <PublicHeader />
       <main>
-        <section className="division-hero">
-          <div>
-            <p className="division-status">
-              {item?.status[n] ?? "Montréal · Québec"}
-            </p>
-            <h1>
-              {item?.title[n] ??
-                local(
-                  "Care for your home and property.",
-                  "Pour votre maison et votre immeuble."
-                )}
-            </h1>
-            <p>
-              {item?.intro[n] ??
-                local(
-                  "Find a repair, discuss a property project or explore what FixMyDoor is developing next.",
-                  "Demandez une réparation, discutez d’un projet immobilier ou découvrez les services en développement."
-                )}
-            </p>
-            <a className="division-action" href={item?.href ?? "#directory"}>
-              {item?.action[n] ??
-                local("Explore services", "Explorer les services")}{" "}
-              <ArrowRight size={18} />
-            </a>
-          </div>
+        <section className="fd-photo-hero">
           <img
-            src={"/service-preview/" + (item?.photo ?? "richard") + ".webp"}
+            src={scene(
+              !area || area.slug === "door-repair"
+                ? "technician"
+                : images[area.slug]
+            )}
             alt=""
           />
-        </section>
-        {item && (
-          <section className="division-detail">
-            <h2>{local("What to consider", "Points à considérer")}</h2>
-            <ul>
-              {item.details.map(d => (
-                <li key={d[0]}>{d[n]}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <section id="directory">
-          <h2>{item ? local("Other services", "Autres services") : label}</h2>
-          <div className="division-grid">
-            {other.map(a => (
-              <a key={a.slug} href={"/services/" + a.slug}>
-                <small>{a.status[n]}</small>
-                <h3>
-                  {a.title[n]} <ChevronRight size={18} />
-                </h3>
-              </a>
-            ))}
+          <div className="fd-hero-inner">
+            <div>
+              <span className="fd-ribbon">
+                {area?.status[i] ?? local("Our services", "Nos services")}
+              </span>
+              <h1>{title}</h1>
+              <p>
+                {area?.intro[i] ??
+                  local(
+                    "Professional repair, installation and maintenance for homes, properties and businesses in and around Montréal.",
+                    "Réparation, installation et entretien pour les résidences, immeubles et entreprises de la région de Montréal."
+                  )}
+              </p>
+              <div className="fd-ctas">
+                <a className="fd-hot" href={area?.href ?? bookingUrl}>
+                  {area?.action[i] ??
+                    local("Request a repair", "Demander une réparation")}{" "}
+                  <ArrowRight />
+                </a>
+                <a
+                  className="fd-outline"
+                  href={area ? "/services" : "/services/remote"}
+                >
+                  {area
+                    ? local("All services", "Tous les services")
+                    : local("Remote consultation", "Consultation à distance")}
+                </a>
+              </div>
+            </div>
           </div>
         </section>
+        <div className="fd-bound">
+          {area && (
+            <section className="fd-service-detail">
+              <h2>{local("Service details", "Détails du service")}</h2>
+              <ul>
+                {area.details.map(d => (
+                  <li key={d[0]}>
+                    <Check />
+                    {d[i]}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {area?.slug === "door-repair" && (
+            <section className="fd-door-options">
+              <h2>{local("Our door services", "Nos services de portes")}</h2>
+              <div>
+                {[
+                  [
+                    "door-repair",
+                    "doors",
+                    local("Door repair", "Réparation de portes"),
+                  ],
+                  [
+                    "entry-door-installation",
+                    "entry",
+                    local("Door installation", "Installation de portes"),
+                  ],
+                  [
+                    "door-alignment",
+                    "technician",
+                    local("Door alignment", "Réglage de portes"),
+                  ],
+                  [
+                    "lock-rekeying",
+                    "doors",
+                    local("Locks & hardware", "Serrures et quincaillerie"),
+                  ],
+                ].map(([service, photo, label]) => (
+                  <a key={service} href={bookingUrl + "?book=" + service}>
+                    <img alt="" src={scene(photo)} />
+                    <b>{label} →</b>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+          <section className="fd-directory">
+            <h2>
+              {area
+                ? local("Other services", "Autres services")
+                : local("Explore our services", "Explorer nos services")}
+            </h2>
+            {!area && (
+              <div className="fd-filters">
+                {categories.map(([value, label]) => (
+                  <button
+                    key={value}
+                    aria-pressed={category === value}
+                    onClick={() => setCategory(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="fd-directory-grid">
+              {areas
+                .filter(
+                  a =>
+                    a !== area &&
+                    (area ||
+                      category === "all" ||
+                      groups[category]?.includes(a.slug))
+                )
+                .map(a => (
+                  <a key={a.slug} href={"/services/" + a.slug}>
+                    <img src={scene(images[a.slug])} alt="" loading="lazy" />
+                    <div>
+                      <small>{a.status[i]}</small>
+                      <h3>{a.title[i]}</h3>
+                      <p>{a.details[0][i]}</p>
+                      <span>
+                        {local("View service", "Voir le service")}{" "}
+                        <ArrowRight size={16} />
+                      </span>
+                    </div>
+                  </a>
+                ))}
+            </div>
+          </section>
+        </div>
       </main>
-      <footer>FixMyDoor Services · Montréal</footer>
+      <PublicFooter />
     </div>
   );
 }

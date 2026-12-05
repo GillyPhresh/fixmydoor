@@ -2620,6 +2620,7 @@ async function startServer() {
       normalizedPath === "/admin/notify" ||
       normalizedPath === "/admin/commercial" ||
       normalizedPath === "/admin/recruitment" ||
+      normalizedPath === "/request-a-repair" ||
       normalizedPath === "/technician-application" ||
       normalizedPath === "/admin/portals" ||
       normalizedPath === "/portal" ||

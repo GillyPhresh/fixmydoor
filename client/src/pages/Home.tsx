@@ -1,3 +1,5 @@
+import {useDesignLanguage} from "@/components/language";
+import { PublicHeader, PublicFooter, scene } from "@/components/PublicChrome";
 import ServiceHero from "@/components/ServiceHero";
 import axios from "axios";
 import { createElement, type ChangeEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -544,7 +546,12 @@ function YellowPagesReviewWidget() {
   );
 }
 
-export default function Home() {
+export default function Home({bookingOnly = false}: {bookingOnly?: boolean}) {
+  const {local,language} = useDesignLanguage();
+  const [step, setStep] = useState(0);
+  const [confirmation, setConfirmation] = useState<{tracking?: string} | null>(null);
+  const steps = language === "fr" ? ["Service","Détails","Adresse","Horaire","Vos coordonnées","Vérification"] : ["Service", "Details", "Address", "Schedule", "Your information", "Review"];
+  const isQuote = new URLSearchParams(window.location.search).get("intent") === "quote";
   const [services, setServices] = useState<ServiceCatalogItem[]>(defaultServiceCatalog);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [contentItems, setContentItems] = useState<ContentItem[]>([]);
@@ -594,10 +601,10 @@ export default function Home() {
       city: "",
       country: "Canada",
       timeZone: "",
-      visitMode: window.location.hash === "#booking-form" && new URLSearchParams(window.location.search).get("visit") === "remote" ? "REMOTE" : "ONSITE",
+      visitMode: (bookingOnly || window.location.hash === "#booking-form") && new URLSearchParams(window.location.search).get("visit") === "remote" ? "REMOTE" : "ONSITE",
       preferredContactMethod: "WhatsApp",
       urgency: "Standard",
-      requestScope: "Repair or service request",
+      requestScope: isQuote ? "Quotation request" : "Repair or service request",
       currency: "CAD",
       repairType: "",
       preferredDate: "",
@@ -1087,13 +1094,14 @@ export default function Home() {
       securityAnswer: data.securityAnswer.trim(),
       customerConsent: data.customerConsent,
       submittedAt: new Date(formReadyAtRef.current).toISOString(),
-      website: "",
+      website: document.querySelector<HTMLInputElement>('#booking-form input[name="website"]')?.value || "",
     };
 
     try {
       const response = await axios.post<{ success: boolean; trackingUrl?: string; email?: { customer?: boolean; admin?: boolean; queued?: boolean } }>("/api/bookings", payload);
       const emailStatus = response.data.email;
       const trackingUrl = response.data.trackingUrl;
+      if (bookingOnly) setConfirmation({tracking: trackingUrl});
       const toastOptions = trackingUrl
         ? {
             action: {
@@ -1119,7 +1127,7 @@ export default function Home() {
       formReadyAtRef.current = Date.now();
     } catch (error) {
       toast.error("Unable to submit booking at this time. Please try again later.");
-      console.error("Booking submission error:", error);
+      console.error("Booking submission failed", axios.isAxiosError(error) ? error.response?.status : "unknown");
     }
   };
 
@@ -1804,7 +1812,7 @@ export default function Home() {
       applyBookingContext(bookingValue, {
         label: servicePage?.eyebrow || servicePage?.cta,
         replaceMessage: false,
-        scroll: Boolean(requestedService || servicePage),
+        scroll: !bookingOnly && Boolean(requestedService || servicePage),
       });
     }, 250);
 
@@ -2100,6 +2108,339 @@ export default function Home() {
     );
   };
 
+  function moveStep(next: number) {
+    setStep(next);
+    requestAnimationFrame(() => document.getElementById("request-step-heading")?.focus());
+  }
+  async function advance() {
+    const fields: (keyof BookingFormData)[][] = [["repairType","visitMode"], [], ["address"], [], ["name","email","phone"]];
+    if (step < 5 && (!fields[step].length || await form.trigger(fields[step], {shouldFocus:true}))) moveStep(step + 1);
+  }
+  const bookingForm = (
+          <div id="booking-form" className="fd-booking scroll-mt-28 rounded-[26px] border border-primary/12 bg-white p-5 shadow-[0_16px_42px_rgba(0,0,0,0.055)] sm:scroll-mt-32 sm:p-6 md:scroll-mt-28">
+            <h3 className="text-2xl font-semibold text-secondary" tabIndex={-1} id="request-step-heading">{bookingOnly ? steps[step] : "Request a service"}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-foreground/68">{local("Describe the work and choose an on-site visit or remote consultation. We will review your request and contact you to confirm availability.","Décrivez les travaux et choisissez une visite sur place ou une consultation à distance. Nous vous contacterons pour confirmer les disponibilités.")}</p>
+            {!bookingOnly && <ol className="fd-request-process" aria-label="What happens after you submit">
+              <li><ClipboardList aria-hidden="true" /> Send your details</li>
+              <li><MessageCircle aria-hidden="true" /> We review your request</li>
+              <li><CheckCircle2 aria-hidden="true" /> Confirm next steps</li>
+            </ol>}
+            <Form {...form}>
+              <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
+                {bookingOnly && step === 0 && <div className="fd-book-choices">{[
+                  ["door-repair","doors","Door repair"], ["entry-door-installation","entry","Door installation"],
+                  ["furniture-repair","furniture","Furniture repair"], ["furniture-installation","repairs","Furniture assembly"],
+                ].map(([slug,photo,label]) => {
+                  const service = bookingServices.find(item => item.slug === slug);
+                  return service && <button type="button" key={slug} aria-pressed={form.watch("repairType") === service.bookingValue}
+                    onClick={() => applyBookingContext(service.bookingValue,{scroll:false})}><img src={scene(photo)} alt=""/><span>{label}</span></button>;
+                })}</div>}
+                {bookingOnly && step === 5 && <dl className="fd-review">{[
+                  ["Service", form.getValues("repairType")], ["Details", form.getValues("message")],
+                  ["Location", form.getValues("visitMode") === "REMOTE" ? "Remote consultation" : form.getValues("address")],
+                  ["Preferred date", form.getValues("preferredDate") || "To be arranged"],
+                  ["Contact", [form.getValues("name"), form.getValues("email"), form.getValues("phone")].join(" · ")]
+                ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>}
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
+                {bookingContext && (
+                  <div className="sm:col-span-2 overflow-hidden rounded-[22px] border border-primary/12 bg-[#fffaf2] p-3 shadow-sm">
+                    <div className="flex gap-3">
+                      <img
+                        src={bookingContext.image}
+                        alt={`${bookingContext.title} booking preview`}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-20 w-20 shrink-0 rounded-2xl object-cover sm:h-24 sm:w-28"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[0.7rem] font-black uppercase tracking-[0.24em] text-primary">Ready to book</p>
+                        <h4 className="mt-1 text-base font-black text-secondary sm:text-lg">{bookingContext.title}</h4>
+                        <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-foreground/68 sm:text-sm">{bookingContext.message}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {(!bookingOnly || step === 4) && <>
+                <FormField control={form.control} name="name" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Name *","Nom *")}</FormLabel><FormControl><Input placeholder="Your full name" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name="phone" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="font-semibold text-foreground">{local("Phone *","Téléphone *")}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="tel"
+                        placeholder={getPhonePlaceholder(watchedCountry || watchedAddress)}
+                        {...field}
+                        onBlur={(event) => {
+                          field.onBlur();
+                          const formattedPhone = formatPhoneForCountry(event.target.value, watchedCountry || watchedAddress);
+                          if (formattedPhone && formattedPhone !== event.target.value) {
+                            form.setValue("phone", formattedPhone, { shouldValidate: true });
+                          }
+                        }}
+                      />
+                    </FormControl>
+                    <p className="text-xs text-foreground/60">
+                      Country code detected as {phoneCountryMeta.label} ({phoneCountryMeta.placeholder.split(" ")[0]}). Change the country if this is wrong.
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="email" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Email *","Courriel *")}</FormLabel><FormControl><Input type="email" placeholder="your.email@example.com" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                </>}
+                {(!bookingOnly || step === 0) && <>
+                <FormField control={form.control} name="visitMode" render={({ field }) => (
+                  <FormItem><FormLabel>{local("Appointment preference","Type de rendez-vous")}</FormLabel><Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                    <SelectContent><SelectItem value="ONSITE">On-site visit</SelectItem><SelectItem value="REMOTE">Remote consultation</SelectItem></SelectContent>
+                  </Select><FormMessage /></FormItem>
+                )} />
+                </>}
+                {(!bookingOnly || step === 2) && <>
+                {form.watch("visitMode") === "REMOTE" ? <p>We will contact you to arrange your consultation.</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
+                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("City / Province","Ville / province")}</FormLabel><FormControl><Input placeholder="Montreal, Quebec" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Country","Pays")}</FormLabel><FormControl><Input placeholder="Canada, USA, Ghana..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                {(showInternationalRequestDetails || form.watch("visitMode") === "REMOTE") && (
+<FormField control={form.control} name="preferredContactMethod" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-semibold text-foreground">Best Contact Method</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || undefined}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="WhatsApp">WhatsApp</SelectItem>
+                            <SelectItem value="Phone Call">Phone Call</SelectItem>
+                            <SelectItem value="Email">Email</SelectItem>
+                            <SelectItem value="SMS">SMS</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                )}
+                {showInternationalRequestDetails && (
+                <div className="sm:col-span-2 rounded-[22px] border border-primary/10 bg-[#fffaf2] p-4">
+                  <div className="flex items-center gap-2">
+                    <Globe2 className="h-5 w-5 text-primary" />
+                    <div>
+                      <p className="font-bold text-secondary">International request details</p>
+                      <p className="text-xs leading-relaxed text-foreground/65">Shown because the address or country looks outside Canada. These details help us reply at the right time and quote in the right context.</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <FormField control={form.control} name="timeZone" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Time Zone</FormLabel><FormControl><Input placeholder="Example: EST, GMT, UTC+1" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="urgency" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-semibold text-foreground">Urgency</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || undefined}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Choose urgency" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="Standard">Standard</SelectItem>
+                            <SelectItem value="Urgent">Urgent</SelectItem>
+                            <SelectItem value="Same-day if available">Same-day if available</SelectItem>
+                            <SelectItem value="Emergency">Emergency</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="currency" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-semibold text-foreground">Preferred Currency</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || undefined}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Choose currency" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="CAD">CAD</SelectItem>
+                            <SelectItem value="USD">USD</SelectItem>
+                            <SelectItem value="GBP">GBP</SelectItem>
+                            <SelectItem value="EUR">EUR</SelectItem>
+                            <SelectItem value="GHS">GHS</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="requestScope" render={({ field }) => (
+                      <FormItem className="sm:col-span-2">
+                        <FormLabel className="font-semibold text-foreground">Request Type</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || undefined}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Choose request type" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="Repair or service request">Repair or service request</SelectItem>
+                            <SelectItem value="Quotation request">Quotation request</SelectItem>
+                            <SelectItem value="Buy or source products">Buy or source products</SelectItem>
+                            <SelectItem value="International product guidance">International product guidance</SelectItem>
+                            <SelectItem value="Delivery or installation inquiry">Delivery or installation inquiry</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+                )}
+                </>}
+                {(!bookingOnly || step === 0) && <>
+                <FormField control={form.control} name="repairType" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="font-semibold text-foreground">{local("What Do You Need? *","De quel service avez-vous besoin? *")}</FormLabel>
+                    <Select onValueChange={(value) => applyBookingContext(value, { scroll: false })} value={field.value || undefined}>
+                      <FormControl><SelectTrigger id="repair-type-trigger"><SelectValue placeholder="Choose what you need help with" /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        {bookingServices.map((service) => (
+                          <SelectItem key={service.slug} value={service.bookingValue}>{service.title}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                </>}
+                {(!bookingOnly || step === 3) && <>
+                <FormField control={form.control} name="preferredDate" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Preferred Date","Date souhaitée")}</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                </>}
+                {(!bookingOnly || step === 1) && <>
+                <details className="group sm:col-span-2 rounded-[22px] border border-primary/10 bg-background p-3 shadow-sm">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[18px] bg-white px-3 py-3 text-left transition group-open:bg-[#fffaf2]">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                    <Ruler className="h-5 w-5 text-primary" />
+                      <div className="min-w-0">
+                        <p className="font-bold text-secondary">Measurements & buying details</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-foreground/65">Optional. Click to add size, quantity, color, delivery, or installation details.</p>
+                      </div>
+                    </div>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-black leading-none text-primary transition group-open:rotate-45">+</span>
+                  </summary>
+                  <div className="mt-3 grid gap-4 rounded-[18px] bg-white p-3 sm:grid-cols-2 sm:p-4">
+                    <FormField control={form.control} name="dimensions" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-semibold text-foreground">Size / Measurements</FormLabel>
+                        <p className="text-xs leading-relaxed text-foreground/60">Write width x height, thickness, or rough opening size if you know it. Example: door 32 x 80 inches, thickness 1.75 inches.</p>
+                        <FormControl><Input placeholder="Example: 32 x 80 inches, 1.75 inch thick" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="quantity" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Quantity</FormLabel><FormControl><Input placeholder="Example: 1 door, 4 hinges" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="material" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Material</FormLabel><FormControl><Input placeholder="Wood, steel, glass, fabric..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="color" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Color / Finish</FormLabel><FormControl><Input placeholder="Black, brown, chrome, white..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="swingDirection" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-semibold text-foreground">Door Swing</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || undefined}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Choose if known" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="Left hand">Left hand</SelectItem>
+                            <SelectItem value="Right hand">Right hand</SelectItem>
+                            <SelectItem value="Outward swing">Outward swing</SelectItem>
+                            <SelectItem value="Inward swing">Inward swing</SelectItem>
+                            <SelectItem value="Not sure">Not sure</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="budget" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Budget / Price Range</FormLabel><FormControl><Input placeholder="Example: C$300 - C$700" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="deliveryNeeded" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-semibold text-foreground">Delivery Needed?</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || undefined}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="Yes">Yes</SelectItem>
+                            <SelectItem value="No">No</SelectItem>
+                            <SelectItem value="Not sure">Not sure</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="installationNeeded" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-semibold text-foreground">Installation Needed?</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || undefined}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="Yes">Yes</SelectItem>
+                            <SelectItem value="No">No</SelectItem>
+                            <SelectItem value="Not sure">Not sure</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                </details>
+                <div className="sm:col-span-2 rounded-[22px] border border-dashed border-primary/30 bg-white p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                      <Upload className="mt-1 h-5 w-5 text-primary" />
+                      <div>
+                        <p className="font-bold text-secondary">{local("Upload photos","Ajouter des photos")}</p>
+                        <p className="text-xs leading-relaxed text-foreground/65">Optional, but very helpful. Upload the faulty door/furniture/lock/hinge, or upload the item/style you want to buy. Add up to 3 images under 1.8MB each.</p>
+                      </div>
+                    </div>
+                    <Input type="file" accept="image/*" multiple disabled={photoUploading || form.formState.isSubmitting} onChange={handlePhotoChange} className="max-w-xs bg-background" />
+                  </div>
+                  {photoUploading && <p role="status" className="mt-2 text-sm">Uploading photos…</p>}
+                  {photoUploadError && <p role="alert" className="mt-2 text-sm">Photo upload failed. Select photos again or clear them before sending.</p>}
+                  {(photoPreviews.length > 0 || photoUploadError) && !photoUploading && <Button type="button" variant="outline" onClick={() => { setPhotoPreviews([]); setPhotoDisplayUrls([]); setPhotoUploadError(false); }}>Clear photos</Button>}
+                  {photoDisplayUrls.length > 0 && (
+                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                      {photoDisplayUrls.map((photo, index) => (
+                        <img key={`${photo.slice(0, 30)}-${index}`} src={photo} alt={`Uploaded preview ${index + 1}`} decoding="async" className="h-28 w-full rounded-2xl object-cover" />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <FormField control={form.control} name="message" render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="font-semibold text-foreground">{local("Message","Description")}</FormLabel><FormControl><Textarea placeholder="What is not working, or what are you trying to buy?" className="min-h-20" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                </>}
+                {(!bookingOnly || step === 5) && <>
+                <FormField control={form.control} name="customerConsent" render={({ field }) => (
+                  <FormItem className="sm:col-span-2 rounded-[20px] border border-primary/12 bg-[#fffaf2] p-4 shadow-sm">
+                    <div className="flex items-start gap-3">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={(checked) => {
+                            const confirmed = checked === true;
+                            field.onChange(confirmed);
+                            form.setValue("securityAnswer", confirmed ? "verified-customer" : "", { shouldDirty: true, shouldValidate: true });
+                            if (confirmed) {
+                              setHumanCheckConfirmed(true);
+                              window.localStorage.setItem("fixmydoor-human-check-v2", "verified");
+                              requestNotificationsFromHumanConfirmation();
+                            }
+                          }}
+                        />
+                      </FormControl>
+                      <div>
+                        <FormLabel className="font-semibold text-foreground">{local("I am a real customer and I agree that FixMyDoor Services can contact me about this request.","Je confirme ma demande et j’accepte que FixMyDoor Services communique avec moi à ce sujet.")}</FormLabel>
+                        <p className="mt-1 text-xs leading-relaxed text-foreground/65">
+                          Your details are used to respond to your booking, quote, repair, or product request. This also confirms the protected request verification while the form keeps spam checks, rate limits, and secure server validation active.
+                        </p>
+                        <FormMessage />
+                      </div>
+                    </div>
+                  </FormItem>
+                )} />
+                <Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? local("Sending…","Envoi…") : local("Send Request","Envoyer la demande")}</Button>
+                </>}
+                {bookingOnly && step < 5 && <Button className="btn-primary sm:col-span-2" type="button" disabled={photoUploading || photoUploadError} onClick={() => void advance()}>{local("Continue to","Continuer vers")} {steps[step + 1]}</Button>}
+                {bookingOnly && step > 0 && <button type="button" onClick={() => moveStep(step - 1)}>{local("Back to","Retour à")} {steps[step - 1]}</button>}
+              </form>
+            </Form>
+          </div>
+  );
+  if (bookingOnly) return <div className="fd-public"><PublicHeader/><main>
+    <section className="fd-book-banner"><div className="fd-bound"><h1>{isQuote ? local("Request a quotation","Demander un devis") : local("Request a Repair","Demander une réparation")}</h1><p>{local("Home and property services in Montréal and surrounding areas.","Services résidentiels et immobiliers à Montréal et dans les environs.")}</p></div></section>
+    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Our team will review your request and confirm the next steps.","Notre équipe examinera votre demande et confirmera les prochaines étapes.")}</p>{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
+    <div className="fd-wizard fd-bound"><aside><h2>{local("Your request","Votre demande")}</h2><ol>{steps.map((label,i)=><li key={label} aria-current={i===step?"step":undefined}><span>{i+1}</span>{i<step?<button onClick={()=>moveStep(i)}>{label}</button>:label}</li>)}</ol></aside>{bookingForm}<aside><img alt="" src={scene("entry")}/><h2>{local("What happens next?","Prochaines étapes")}</h2><p>{local("We review your details, discuss the quote and confirm scheduling with you.","Nous examinons votre demande, discutons du devis et confirmons le rendez-vous avec vous.")}</p><a href="tel:+14383471823">+1 (438) 347-1823</a></aside></div>}
+    </main><PublicFooter/></div>;
   return (
     <div className="fd-public min-h-screen bg-background text-foreground">
       <a className="fd-skip" href="#main-content">Skip to content</a>
@@ -3330,293 +3671,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div id="booking-form" className="fd-booking scroll-mt-28 rounded-[26px] border border-primary/12 bg-white p-5 shadow-[0_16px_42px_rgba(0,0,0,0.055)] sm:scroll-mt-32 sm:p-6 md:scroll-mt-28">
-            <h3 className="text-2xl font-semibold text-secondary">Request a service</h3>
-            <p className="mt-2 text-sm leading-relaxed text-foreground/68">Describe the work and choose an on-site visit or remote consultation. We will review your request and contact you to confirm availability.</p>
-            <ol className="fd-request-process" aria-label="What happens after you submit">
-              <li><ClipboardList aria-hidden="true" /> Send your details</li>
-              <li><MessageCircle aria-hidden="true" /> We review your request</li>
-              <li><CheckCircle2 aria-hidden="true" /> Confirm next steps</li>
-            </ol>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
-                <input
-                  type="text"
-                  name="website"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="hidden"
-                />
-                {bookingContext && (
-                  <div className="sm:col-span-2 overflow-hidden rounded-[22px] border border-primary/12 bg-[#fffaf2] p-3 shadow-sm">
-                    <div className="flex gap-3">
-                      <img
-                        src={bookingContext.image}
-                        alt={`${bookingContext.title} booking preview`}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-20 w-20 shrink-0 rounded-2xl object-cover sm:h-24 sm:w-28"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-[0.7rem] font-black uppercase tracking-[0.24em] text-primary">Ready to book</p>
-                        <h4 className="mt-1 text-base font-black text-secondary sm:text-lg">{bookingContext.title}</h4>
-                        <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-foreground/68 sm:text-sm">{bookingContext.message}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <FormField control={form.control} name="name" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Name *</FormLabel><FormControl><Input placeholder="Your full name" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="phone" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="font-semibold text-foreground">Phone *</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="tel"
-                        placeholder={getPhonePlaceholder(watchedCountry || watchedAddress)}
-                        {...field}
-                        onBlur={(event) => {
-                          field.onBlur();
-                          const formattedPhone = formatPhoneForCountry(event.target.value, watchedCountry || watchedAddress);
-                          if (formattedPhone && formattedPhone !== event.target.value) {
-                            form.setValue("phone", formattedPhone, { shouldValidate: true });
-                          }
-                        }}
-                      />
-                    </FormControl>
-                    <p className="text-xs text-foreground/60">
-                      Country code detected as {phoneCountryMeta.label} ({phoneCountryMeta.placeholder.split(" ")[0]}). Change the country if this is wrong.
-                    </p>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="email" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Email *</FormLabel><FormControl><Input type="email" placeholder="your.email@example.com" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="visitMode" render={({ field }) => (
-                  <FormItem><FormLabel>Appointment preference</FormLabel><Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent><SelectItem value="ONSITE">On-site visit</SelectItem><SelectItem value="REMOTE">Remote consultation</SelectItem></SelectContent>
-                  </Select><FormMessage /></FormItem>
-                )} />
-                {form.watch("visitMode") === "REMOTE" ? <p>We will contact you to arrange your consultation.</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Address *</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
-                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">City / Province</FormLabel><FormControl><Input placeholder="Montreal, Quebec" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Country</FormLabel><FormControl><Input placeholder="Canada, USA, Ghana..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                {(showInternationalRequestDetails || form.watch("visitMode") === "REMOTE") && (
-<FormField control={form.control} name="preferredContactMethod" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-semibold text-foreground">Best Contact Method</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || undefined}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger></FormControl>
-                          <SelectContent>
-                            <SelectItem value="WhatsApp">WhatsApp</SelectItem>
-                            <SelectItem value="Phone Call">Phone Call</SelectItem>
-                            <SelectItem value="Email">Email</SelectItem>
-                            <SelectItem value="SMS">SMS</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                )}
-                {showInternationalRequestDetails && (
-                <div className="sm:col-span-2 rounded-[22px] border border-primary/10 bg-[#fffaf2] p-4">
-                  <div className="flex items-center gap-2">
-                    <Globe2 className="h-5 w-5 text-primary" />
-                    <div>
-                      <p className="font-bold text-secondary">International request details</p>
-                      <p className="text-xs leading-relaxed text-foreground/65">Shown because the address or country looks outside Canada. These details help us reply at the right time and quote in the right context.</p>
-                    </div>
-                  </div>
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    <FormField control={form.control} name="timeZone" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Time Zone</FormLabel><FormControl><Input placeholder="Example: EST, GMT, UTC+1" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    <FormField control={form.control} name="urgency" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-semibold text-foreground">Urgency</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || undefined}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Choose urgency" /></SelectTrigger></FormControl>
-                          <SelectContent>
-                            <SelectItem value="Standard">Standard</SelectItem>
-                            <SelectItem value="Urgent">Urgent</SelectItem>
-                            <SelectItem value="Same-day if available">Same-day if available</SelectItem>
-                            <SelectItem value="Emergency">Emergency</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="currency" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-semibold text-foreground">Preferred Currency</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || undefined}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Choose currency" /></SelectTrigger></FormControl>
-                          <SelectContent>
-                            <SelectItem value="CAD">CAD</SelectItem>
-                            <SelectItem value="USD">USD</SelectItem>
-                            <SelectItem value="GBP">GBP</SelectItem>
-                            <SelectItem value="EUR">EUR</SelectItem>
-                            <SelectItem value="GHS">GHS</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="requestScope" render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
-                        <FormLabel className="font-semibold text-foreground">Request Type</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || undefined}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Choose request type" /></SelectTrigger></FormControl>
-                          <SelectContent>
-                            <SelectItem value="Repair or service request">Repair or service request</SelectItem>
-                            <SelectItem value="Buy or source products">Buy or source products</SelectItem>
-                            <SelectItem value="International product guidance">International product guidance</SelectItem>
-                            <SelectItem value="Delivery or installation inquiry">Delivery or installation inquiry</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                  </div>
-                </div>
-                )}
-                <FormField control={form.control} name="repairType" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="font-semibold text-foreground">What Do You Need? *</FormLabel>
-                    <Select onValueChange={(value) => applyBookingContext(value, { scroll: false })} value={field.value || undefined}>
-                      <FormControl><SelectTrigger id="repair-type-trigger"><SelectValue placeholder="Choose what you need help with" /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        {bookingServices.map((service) => (
-                          <SelectItem key={service.slug} value={service.bookingValue}>{service.title}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="preferredDate" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Preferred Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <details className="group sm:col-span-2 rounded-[22px] border border-primary/10 bg-background p-3 shadow-sm">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[18px] bg-white px-3 py-3 text-left transition group-open:bg-[#fffaf2]">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                    <Ruler className="h-5 w-5 text-primary" />
-                      <div className="min-w-0">
-                        <p className="font-bold text-secondary">Measurements & buying details</p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-foreground/65">Optional. Click to add size, quantity, color, delivery, or installation details.</p>
-                      </div>
-                    </div>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-black leading-none text-primary transition group-open:rotate-45">+</span>
-                  </summary>
-                  <div className="mt-3 grid gap-4 rounded-[18px] bg-white p-3 sm:grid-cols-2 sm:p-4">
-                    <FormField control={form.control} name="dimensions" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-semibold text-foreground">Size / Measurements</FormLabel>
-                        <p className="text-xs leading-relaxed text-foreground/60">Write width x height, thickness, or rough opening size if you know it. Example: door 32 x 80 inches, thickness 1.75 inches.</p>
-                        <FormControl><Input placeholder="Example: 32 x 80 inches, 1.75 inch thick" {...field} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="quantity" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Quantity</FormLabel><FormControl><Input placeholder="Example: 1 door, 4 hinges" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    <FormField control={form.control} name="material" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Material</FormLabel><FormControl><Input placeholder="Wood, steel, glass, fabric..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    <FormField control={form.control} name="color" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Color / Finish</FormLabel><FormControl><Input placeholder="Black, brown, chrome, white..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    <FormField control={form.control} name="swingDirection" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-semibold text-foreground">Door Swing</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || undefined}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Choose if known" /></SelectTrigger></FormControl>
-                          <SelectContent>
-                            <SelectItem value="Left hand">Left hand</SelectItem>
-                            <SelectItem value="Right hand">Right hand</SelectItem>
-                            <SelectItem value="Outward swing">Outward swing</SelectItem>
-                            <SelectItem value="Inward swing">Inward swing</SelectItem>
-                            <SelectItem value="Not sure">Not sure</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="budget" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Budget / Price Range</FormLabel><FormControl><Input placeholder="Example: C$300 - C$700" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    <FormField control={form.control} name="deliveryNeeded" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-semibold text-foreground">Delivery Needed?</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || undefined}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger></FormControl>
-                          <SelectContent>
-                            <SelectItem value="Yes">Yes</SelectItem>
-                            <SelectItem value="No">No</SelectItem>
-                            <SelectItem value="Not sure">Not sure</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="installationNeeded" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-semibold text-foreground">Installation Needed?</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || undefined}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger></FormControl>
-                          <SelectContent>
-                            <SelectItem value="Yes">Yes</SelectItem>
-                            <SelectItem value="No">No</SelectItem>
-                            <SelectItem value="Not sure">Not sure</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                  </div>
-                </details>
-                <div className="sm:col-span-2 rounded-[22px] border border-dashed border-primary/30 bg-white p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-start gap-3">
-                      <Upload className="mt-1 h-5 w-5 text-primary" />
-                      <div>
-                        <p className="font-bold text-secondary">Upload photos</p>
-                        <p className="text-xs leading-relaxed text-foreground/65">Optional, but very helpful. Upload the faulty door/furniture/lock/hinge, or upload the item/style you want to buy. Add up to 3 images under 1.8MB each.</p>
-                      </div>
-                    </div>
-                    <Input type="file" accept="image/*" multiple disabled={photoUploading || form.formState.isSubmitting} onChange={handlePhotoChange} className="max-w-xs bg-background" />
-                  </div>
-                  {photoUploading && <p role="status" className="mt-2 text-sm">Uploading photos…</p>}
-                  {photoUploadError && <p role="alert" className="mt-2 text-sm">Photo upload failed. Select photos again or clear them before sending.</p>}
-                  {(photoPreviews.length > 0 || photoUploadError) && !photoUploading && <Button type="button" variant="outline" onClick={() => { setPhotoPreviews([]); setPhotoDisplayUrls([]); setPhotoUploadError(false); }}>Clear photos</Button>}
-                  {photoDisplayUrls.length > 0 && (
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                      {photoDisplayUrls.map((photo, index) => (
-                        <img key={`${photo.slice(0, 30)}-${index}`} src={photo} alt={`Uploaded preview ${index + 1}`} decoding="async" className="h-28 w-full rounded-2xl object-cover" />
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <FormField control={form.control} name="message" render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="font-semibold text-foreground">Message</FormLabel><FormControl><Textarea placeholder="What is not working, or what are you trying to buy?" className="min-h-20" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="customerConsent" render={({ field }) => (
-                  <FormItem className="sm:col-span-2 rounded-[20px] border border-primary/12 bg-[#fffaf2] p-4 shadow-sm">
-                    <div className="flex items-start gap-3">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={(checked) => {
-                            const confirmed = checked === true;
-                            field.onChange(confirmed);
-                            form.setValue("securityAnswer", confirmed ? "verified-customer" : "", { shouldDirty: true, shouldValidate: true });
-                            if (confirmed) {
-                              setHumanCheckConfirmed(true);
-                              window.localStorage.setItem("fixmydoor-human-check-v2", "verified");
-                              requestNotificationsFromHumanConfirmation();
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <div>
-                        <FormLabel className="font-semibold text-foreground">I am a real customer and I agree that FixMyDoor Services can contact me about this request.</FormLabel>
-                        <p className="mt-1 text-xs leading-relaxed text-foreground/65">
-                          Your details are used to respond to your booking, quote, repair, or product request. This also confirms the protected request verification while the form keeps spam checks, rate limits, and secure server validation active.
-                        </p>
-                        <FormMessage />
-                      </div>
-                    </div>
-                  </FormItem>
-                )} />
-                <Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? "Sending..." : "Send Request"}</Button>
-              </form>
-            </Form>
-          </div>
+          {bookingForm}
         </div>
       </section>
 

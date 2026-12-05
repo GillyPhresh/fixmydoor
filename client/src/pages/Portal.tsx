@@ -1,3 +1,4 @@
+import {Wordmark, scene} from "@/components/PublicChrome";
 import { CalendarDays, ClipboardList, FileText, Printer, Wrench } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -200,7 +201,7 @@ export default function Portal() {
     const inviteMode = location === "/portal/invite";
     const recoveryMode = location === "/portal/recover";
     return <main className="portal-page" lang={language === "FR" ? "fr" : "en"}>
-      <div className="portal-topline"><a className="portal-brand" href="/">FIXMYDOOR <span>SERVICES</span></a><button className="portal-quiet" onClick={() => setLanguage(locale === "en" ? "fr" : "en")}>{t(language === "EN" ? "Français" : "English")}</button></div>
+      <div className="portal-topline"><a className="portal-brand" href="/"><Wordmark/></a><button className="portal-quiet" onClick={() => setLanguage(locale === "en" ? "fr" : "en")}>{t(language === "EN" ? "Français" : "English")}</button></div>
       <section className="portal-auth-card">
         <div className="portal-eyebrow">FIXMYDOOR SERVICES</div>
         <h1>{inviteMode ? t("Activate your access") : recoveryMode ? recoveryToken ? t("Set a new password") : t("Recover account") : t("Your services, organized")}</h1>
@@ -259,32 +260,50 @@ export default function Portal() {
     finally { setBusy(false); }
   };
 
-  return <main className="portal-page" lang={language === "FR" ? "fr" : "en"}>
+  return <main className="portal-page fd-dashboard" lang={language === "FR" ? "fr" : "en"}>
     <header className="portal-header">
-      <a className="portal-brand" href="/">FIXMYDOOR <span>SERVICES</span></a>
+      <a className="portal-brand" href="/"><Wordmark/></a>
       <div className="portal-header-actions">
         {account.organizations.length > 0 && <label className="portal-org-select"><span>{t("Organization")}</span><select value={organizationId} onChange={event => void switchOrganization(event.target.value)}>{account.kind === "CUSTOMER" && <option value="">Personal account</option>}{account.organizations.map(org => <option key={org.id} value={org.id}>{org.name} · {t(org.role)}</option>)}</select></label>}
         <button className="portal-quiet" onClick={() => setLanguage(locale === "en" ? "fr" : "en")}>{t(language === "EN" ? "Français" : "English")}</button>
         <button className="portal-quiet" onClick={() => void logout()}>{t("Sign out")}</button>
       </div>
     </header>
-    <section className="portal-hero">
+    <section className="portal-hero" id="portal-overview">
+      <img className="fd-portal-scene" alt="" src={scene(technician ? "network" : organizationId || account.kind === "ORGANIZATION" ? "commercial" : "entry")}/>
       <div><div className="portal-eyebrow">{technician ? t("Technician portal") : account.kind === "ORGANIZATION" || organizationId ? t("Business portal") : t("Customer portal")}</div><h1>{t("Welcome back")}, {technician ? dashboard.profile?.name : dashboard.customer?.name || account.name}</h1><p>{technician ? t("Your approved assignments, availability and work reports.") : t("Your services, organized")}</p></div>
       <div className="portal-hero-mark" aria-hidden="true">{technician ? <Wrench /> : <ClipboardList />}</div>
     </section>
     <nav className="fd-work-nav" aria-label={t("Your services, organized")}>
-      {technician ? <a href="#portal-work"><Wrench aria-hidden="true" />{t("Assigned work")}</a> : <>
+      <a href="#portal-overview"><ClipboardList/>{language === "FR" ? "Tableau de bord" : "Dashboard"}</a>
+      {technician ? <><a href="#portal-profile"><CalendarDays/>{t("Availability")}</a><a href="#portal-work"><Wrench aria-hidden="true" />{t("Assigned work")}</a></> : <>
         <a href="#portal-requests"><CalendarDays aria-hidden="true" />{t("Request a service")}</a>
+        <a href="#portal-bookings"><CalendarDays/>{t("Service requests")}</a>
+        <a href="#portal-properties"><ClipboardList/>{t("Properties")}</a>
+        <a href="#portal-history"><Wrench/>{t("Service history")}</a>
         <a href="#portal-quotes"><ClipboardList aria-hidden="true" />{t("Quotations")}</a>
         <a href="#portal-invoices"><FileText aria-hidden="true" />{t("Invoices")}</a>
       </>}
     </nav>
+    <section className="fd-dashboard-summary">
+      <article><h2>{technician ? t("Assigned work") : t("Service requests")}</h2>
+      {technician ? <><strong>{dashboard.jobs?.[0]?.category || t("No assigned work right now.")}</strong>
+        {dashboard.jobs?.[0] && <p>{dashboard.jobs[0].reference} · {t(dashboard.jobs[0].status)}</p>}</> :
+        <><strong>{dashboard.bookings?.[0]?.repairType || t("No requests yet.")}</strong>
+        {dashboard.bookings?.[0] && <p>{t(dashboard.bookings[0].status)} · {dashboard.bookings[0].createdAt.slice(0,10)}</p>}</>}
+        <a href={technician ? "#portal-work" : "#portal-bookings"}>{technician ? t("Assigned work") : t("Service requests")} →</a>
+      </article>
+      <article><h2>{language === "FR" ? "Actions rapides" : "Quick actions"}</h2><div>
+        {technician ? <a className="fd-hot" href="#portal-profile">{t("Availability")}</a> :
+        <><a className="fd-hot" href="#portal-requests">{t("Request a service")}</a><a className="fd-outline" href="#portal-quotes">{t("Quotations")}</a><a className="fd-outline" href="#portal-invoices">{t("Invoices")}</a></>}
+      </div></article>
+    </section>
     {notice && <div className="portal-notice" role="status">{notice}</div>}{error && <div className="portal-error" role="alert">{error}</div>}
 
     {technician ? <>
       <div className="portal-metrics"><div><span>{t("Assigned work")}</span><strong>{activeCount}</strong></div><div><span>{t("Availability")}</span><strong className={dashboard.profile?.available ? "portal-green" : "portal-muted"}>{dashboard.profile?.available ? t("Available") : t("Unavailable")}</strong></div><div><span>{t("Membership foundation")}</span><strong>{dashboard.membership?.plan || "—"}</strong></div></div>
       <div className="portal-grid">
-        <Card title={t("Technician portal")}>
+        <Card id="portal-profile" title={t("Technician portal")}>
           <form className="portal-form" onSubmit={async event => { event.preventDefault(); const f = new FormData(event.currentTarget); setBusy(true); try { await api("/api/portal/technician/profile", "PATCH", { phone: f.get("phone"), city: f.get("city"), province: f.get("province"), experience: f.get("experience"), available: f.get("available") === "on" }); setNotice("Technician profile saved."); if (account) await loadDashboard(account); } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Profile could not be saved." : "Profile could not be saved."); } finally { setBusy(false); } }}>
             <Field label={t("Phone")}><input name="phone" required defaultValue={dashboard.profile?.phone} /></Field><Field label="City"><input name="city" required defaultValue={dashboard.profile?.city} /></Field><Field label="Province"><input name="province" required defaultValue={dashboard.profile?.province} /></Field><Field label="Skills and experience"><textarea name="experience" maxLength={2000} defaultValue={dashboard.profile?.experience} /></Field><label className="portal-check"><input name="available" type="checkbox" defaultChecked={dashboard.profile?.available} />{t("Available")}</label><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button>
           </form>
@@ -319,7 +338,7 @@ export default function Portal() {
             <button className="portal-primary" disabled={busy}>{t("Submit")}</button>
           </form> : <p className="portal-empty">This account has billing-only access. Ask an organization administrator to submit requests.</p>}
         </Card>
-        <Card title={t("Service requests")}>
+        <Card id="portal-bookings" title={t("Service requests")}>
           {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" key={booking.id}><div><strong>{booking.repairType}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${booking.preferredDate}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
         </Card>
         <Card id="portal-quotes" title={t("Quotations")}>
@@ -342,10 +361,10 @@ export default function Portal() {
             {dashboard.invoices?.map(invoice => <InvoiceCard key={invoice.id} invoice={invoice} t={t} customer={dashboard.customer?.name ?? ""} />)}
           </div> : <p className="portal-empty">{t("No invoices to display.")}</p>}
         </Card>
-        <Card title={t("Service history")}>
+        <Card id="portal-history" title={t("Service history")}>
           {(dashboard.jobs || []).length ? <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-list-row" key={job.id}><div><strong>{job.reference || job.category}</strong><small>{job.category} · {job.startsAt ? new Date(job.startsAt).toLocaleString() : ""}</small>{job.customerSummary && <small>{job.customerSummary}</small>}{job.photos.map(photo => <a className="portal-photo" key={photo.id} href={`/api/portal/jobs/${job.id}/photos/${photo.id}${organizationId ? `?organizationId=${organizationId}` : ""}`} target="_blank" rel="noreferrer">{photo.kind} photo</a>)}</div><Badge>{job.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
         </Card>
-        <Card title={t("Properties")}>
+        <Card id="portal-properties" title={t("Properties")}>
           {properties.map(property => <article className="portal-list-row" key={property.id}><div><strong>{property.label}</strong><small>{property.type} · {property.address}, {property.city}, {property.province} {property.postalCode}</small></div><Badge>{property.country}</Badge></article>)}
           {dashboard.agreements?.map(agreement => <article className="portal-list-row" key={agreement.id}><div><strong>{t("Maintenance agreement")}</strong><small>{agreement.scope} · {agreement.startOn} – {agreement.endOn}</small></div><Badge>{agreement.status}</Badge></article>)}
         </Card>

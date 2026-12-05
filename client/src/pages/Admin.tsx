@@ -1,3 +1,4 @@
+import {Wordmark} from "@/components/PublicChrome";
 import Commercial from "./Commercial";
 import { useEffect, useState } from "react";
 import axios from "axios";
@@ -1984,6 +1985,14 @@ export default function Admin() {
 
   return (
     <div className="admin-dashboard-shell min-h-screen max-w-full overflow-x-hidden bg-[#f7efe4]">
+      <nav className="fd-staff-rail" aria-label="Operations navigation">
+        <a className="fd-staff-brand" href="/admin"><Wordmark/></a>
+        <strong>Operations platform</strong>
+        {[["/admin","Dashboard"],["/admin/commercial#customers","Customers"],["/admin/commercial#bookings","Service requests"],
+          ["/admin/commercial#quotes","Quotations"],["/admin/commercial#delivery","Job dispatch"],["/admin/commercial#properties","Properties"],
+          ["/admin/commercial#invoices","Invoices & payments"],["/admin/recruitment","Technician applications"],
+          ["/admin/portals","Portal access"]].map(([href,label])=><a href={href} key={label}>{label}</a>)}
+      </nav>
       <div className="container mx-auto w-full max-w-[1320px] min-w-0 overflow-x-hidden px-3 py-4 sm:px-4 md:py-8">
         <div className="fd-admin-header relative mb-4 overflow-hidden rounded-[24px] border border-[#ead8bf] bg-white/90 p-4 text-center shadow-[0_24px_70px_rgba(66,40,18,0.10)] md:mb-6 md:rounded-3xl md:p-6">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#6B4423] via-[#D4A574] to-[#6B4423]" />

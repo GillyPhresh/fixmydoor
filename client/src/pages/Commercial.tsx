@@ -1,3 +1,4 @@
+import "./canadian.css";
 import { useDesignLanguage } from "@/components/language";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import axios from "axios";
@@ -642,7 +643,7 @@ export default function Commercial() {
       (["quote", "editQuote"].includes(view) && !est)
   );
   return (
-    <main className="cm-shell" lang={language} data-no-translate>
+    <main className="cm-shell fd-operations" lang={language} data-no-translate>
       <header>
         <a href="/admin">← {t("Admin dashboard", "Tableau de bord")}</a>
         <button onClick={() => setLanguage(fr ? "en" : "fr")}>
@@ -684,9 +685,9 @@ export default function Commercial() {
       <fieldset className="cm-panel" disabled={busy} key={hash}>
         {view === "delivery" && <Delivery quoteId={id} t={t} />}
         {view === "overview" && overview.data && (
-          <section>
+          <section className="fd-ops-overview">
             <h2>{t("Commercial overview", "Vue d’ensemble commerciale")}</h2>
-            {[
+            <div className="fd-ops-metrics">{[
               ["bookings", "New requests", "Nouvelles demandes"],
               [
                 "remote",
@@ -709,12 +710,8 @@ export default function Commercial() {
               ["invoices", "Open invoices", "Factures ouvertes"],
               ["invoices", "Paid invoices", "Factures payées"],
             ].map(([path, en, fr], i) => (
-              <p key={en}>
-                <a href={"#" + path}>
-                  {t(en, fr)} · {overview.data!.counts[i]}
-                </a>
-              </p>
-            ))}
+              <a key={en} href={"#" + path}><span>{t(en,fr)}</span><strong>{overview.data!.counts[i]}</strong></a>
+            ))}</div>
             <h3>{t("Upcoming maintenance", "Entretien à venir")}</h3>
             {overview.data.upcoming.map((a, i) => (
               <p key={i}>

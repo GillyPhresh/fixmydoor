@@ -159,7 +159,9 @@ before(async () => {
     stdio: "ignore",
   });
   let ready = false;
-  for (let attempt = 0; attempt < 80; attempt += 1) {
+  // Loading TypeScript and Prisma on a cold Windows runner can take over 20 seconds.
+  const startupDeadline = Date.now() + 60_000;
+  while (Date.now() < startupDeadline) {
     if (appProcess.exitCode !== null)
       throw new Error(`Synthetic app exited with ${appProcess.exitCode}`);
     try {

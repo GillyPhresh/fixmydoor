@@ -303,6 +303,12 @@ export const seoRouteAliases: Record<string, string> = {
 };
 
 const directoryPages: SeoPage[] = [
+  ...[
+    ["/request-a-repair","Request a repair","Send repair details, photos and appointment preferences to FixMyDoor."],
+    ["/about","About FixMyDoor Services","Learn about FixMyDoor home and property services in Montréal."],
+    ["/contact","Contact FixMyDoor","Contact the Montréal repair team about services and existing requests."],
+    ["/faq","Frequently asked questions","Find answers about repairs, appointments and your FixMyDoor account."],
+  ].map(([path,title,description])=>({path,title,description,keywords:title,sitemapPriority:"0.6",changeFrequency:"monthly" as const})),
   {path:"/services", title:"Service directory | FixMyDoor Services", description:"Explore home repairs in Montréal, property enquiries and planned service programs.", keywords:"FixMyDoor service directory", sitemapPriority:"0.8", changeFrequency:"monthly"},
   ...areas.map(a=>({path:"/services/"+a.slug,title:a.title[0]+" | FixMyDoor Services",description:a.status[0]+". "+a.intro[0],keywords:a.title[0],frenchTitle:a.title[1]+" | FixMyDoor Services",frenchDescription:a.status[1]+". "+a.intro[1],sitemapPriority:"0.6",changeFrequency:"monthly" as const}))
 ];

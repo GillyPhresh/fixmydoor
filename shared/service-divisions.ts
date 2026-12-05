@@ -13,6 +13,20 @@ const enquiry: Pair = ["Discuss your project", "Parler de votre projet"];
 const planned: Pair = ["In development", "En développement"];
 export const areas: Division[] = [
   {
+    slug: "door-repair", title: ["Door repair & installation", "Réparation et installation de portes"],
+    status: ["Montréal service", "Service à Montréal"], photo: "manus-doors",
+    intro: ["Repair a sticking door, replace worn hardware or arrange installation at your property.", "Faites ajuster une porte, remplacer la quincaillerie ou installer une nouvelle porte."],
+    details: [["Door alignment and hinge replacement", "Alignement et remplacement des charnières"], ["Interior and entry door installation", "Installation de portes intérieures et extérieures"], ["Locks, handles and frame repairs", "Serrures, poignées et cadres"]],
+    action: ["Request door service", "Demander un service de portes"], href: "/request-a-repair?book=door-repair",
+  },
+  {
+    slug: "furniture", title: ["Furniture services", "Services de meubles"],
+    status: ["Montréal service", "Service à Montréal"], photo: "manus-furniture",
+    intro: ["Arrange assembly, adjustment and repairs for furniture at home or at work.", "Demandez le montage, le réglage ou la réparation de vos meubles résidentiels et de bureau."],
+    details: [["Assemble wardrobes and desks", "Monter des armoires et des bureaux"], ["Repair frames and joints", "Réparer les cadres et les assemblages"], ["Adjust drawers and cabinets", "Ajuster les tiroirs et les armoires"]],
+    action: ["Request furniture service", "Demander un service de meubles"], href: "/request-a-repair?book=furniture-repair",
+  },
+  {
     slug: "home-repairs",
     title: ["Home repairs & installation", "Réparations et installations"],
     status: ["Montréal service", "Service à Montréal"],
@@ -30,7 +44,7 @@ export const areas: Division[] = [
       ],
     ],
     action: ["Request a repair", "Demander une réparation"],
-    href: "/#booking-form",
+    href: "/request-a-repair",
   },
   {
     slug: "property-care",
@@ -53,7 +67,7 @@ export const areas: Division[] = [
       ],
     ],
     action: enquiry,
-    href: "/#booking-form",
+    href: "/request-a-repair",
   },
   {
     slug: "commercial",
@@ -79,7 +93,7 @@ export const areas: Division[] = [
       ],
     ],
     action: enquiry,
-    href: "/#booking-form",
+    href: "/request-a-repair",
   },
   {
     slug: "remote",
@@ -105,7 +119,7 @@ export const areas: Division[] = [
       ],
     ],
     action: ["Request a remote consultation", "Demander une consultation"],
-    href: "/?visit=remote#booking-form",
+    href: "/request-a-repair?visit=remote",
   },
   {
     slug: "recurring",
@@ -131,7 +145,7 @@ export const areas: Division[] = [
       ],
     ],
     action: enquiry,
-    href: "/#booking-form",
+    href: "/request-a-repair",
   },
   {
     slug: "parts",
