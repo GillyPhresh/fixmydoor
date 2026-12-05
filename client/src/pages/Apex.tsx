@@ -1,12 +1,23 @@
 import { useEffect } from "react";
-import { ArrowDown, ArrowRight, ArrowUpRight, MapPin } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  MapPin,
+  CalendarDays,
+  Building2,
+  Wrench,
+  DoorOpen,
+  Hammer,
+  Headphones,
+} from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
 import "./apex.css";
 
 const services = [
   {
     slug: "door-repair",
-    image: "doors",
+    image: "manus-doors",
     title: ["Door repairs", "Réparation de portes"],
     detail: [
       "Sticking doors, uneven gaps and worn hinges.",
@@ -15,7 +26,7 @@ const services = [
   },
   {
     slug: "furniture-repair",
-    image: "furniture",
+    image: "manus-furniture",
     title: ["Furniture repairs", "Réparation de meubles"],
     detail: [
       "Loose joints, damaged frames and drawers that catch.",
@@ -24,7 +35,7 @@ const services = [
   },
   {
     slug: "furniture-installation",
-    image: "installation",
+    image: "manus-repairs",
     title: ["Assembly & installation", "Montage et installation"],
     detail: [
       "Furniture assembly, cabinetry and hardware fitting.",
@@ -77,46 +88,159 @@ export default function Apex() {
         </div>
       </header>
       <main>
-        <section className="hero wrap" aria-labelledby="repair-title">
-          <div className="intro">
-            <p className="location">
-              <MapPin size={15} />
-              {local("Montréal, Québec", "Montréal, Québec")}
-            </p>
-            <h1 id="repair-title">
-              {local("Home repairs.", "Réparations à domicile.")}
-              <br />
-              <span>{local("In good hands.", "Entre bonnes mains.")}</span>
-            </h1>
-            <p className="lede">
-              {local(
-                "Door repairs, furniture fixes and careful installations for homes and businesses in Montréal.",
-                "Réparation de portes et de meubles, montage et installation pour les résidences et commerces de Montréal."
-              )}
-            </p>
+        <section className="handoff-hero" aria-labelledby="repair-title">
+          <img
+            className="handoff-photo"
+            alt=""
+            fetchPriority="high"
+            src="/service-preview/manus-door-installation.webp"
+          />
+          <div className="handoff-inner wrap">
+            <div className="handoff-lead">
+              <p>
+                <MapPin size={16} /> Montréal, Québec
+              </p>
+              <h1 id="repair-title">
+                {local(
+                  "Door, furniture & property repairs",
+                  "Réparation de portes, de meubles et entretien immobilier"
+                )}
+              </h1>
+              <p>
+                {local(
+                  "Repairs and installations for homes, rentals and businesses in Montréal.",
+                  "Réparations et installations pour les résidences, logements locatifs et commerces de Montréal."
+                )}
+              </p>
+              <a className="handoff-book" href="#request">
+                {local("Request a repair", "Demander une réparation")}{" "}
+                <ArrowRight size={17} />
+              </a>
+            </div>
+            <nav
+              className="handoff-quick"
+              aria-label={local("Quick links", "Accès rapides")}
+            >
+              <a href="/?visit=remote#booking-form">
+                <Headphones />
+                <span>
+                  {local("Remote consultation", "Consultation à distance")}
+                </span>
+                <ArrowRight />
+              </a>
+              <a href="/services/commercial">
+                <Building2 />
+                <span>{local("For businesses", "Pour les entreprises")}</span>
+                <ArrowRight />
+              </a>
+              <a href="/technician-application">
+                <Wrench />
+                <span>
+                  {local(
+                    "Join our technician network",
+                    "Devenir technicien partenaire"
+                  )}
+                </span>
+                <ArrowRight />
+              </a>
+            </nav>
           </div>
-          <figure className="work-photo">
-            <img
-              className="portrait"
-              src="/service-preview/richard.webp"
-              alt={local(
-                "Richard Ampofo adjusting hardware on a wooden front door",
-                "Richard Ampofo ajuste la quincaillerie d’une porte d’entrée en bois"
-              )}
-              fetchPriority="high"
-            />
-            <img
-              className="work-detail"
-              src="/service-preview/workshop.webp"
-              alt=""
-            />
-            <figcaption>
+        </section>
+        <nav
+          className="handoff-strip wrap"
+          aria-label={local("Browse by service", "Parcourir les services")}
+        >
+          <a href="/door-repair">
+            <DoorOpen />
+            {local("Door repairs", "Portes")}
+          </a>
+          <a href="/furniture-repair">
+            <Hammer />
+            {local("Furniture", "Meubles")}
+          </a>
+          <a href="/services/property-care">
+            <Building2 />
+            {local("Property care", "Entretien immobilier")}
+          </a>
+          <a href="/services/recurring">
+            <CalendarDays />
+            {local("Maintenance plans", "Entretien périodique")}
+          </a>
+        </nav>
+
+        <section
+          className="catalog"
+          id="services"
+          aria-labelledby="services-title"
+        >
+          <div className="wrap">
+            <h2 id="services-title">
+              {local("How we can help", "Nos services")}
+            </h2>
+            <div className="cards">
+              {services.map(s => (
+                <a className="card" key={s.slug} href={"/" + s.slug}>
+                  <img
+                    src={"/service-preview/" + s.image + ".webp"}
+                    alt=""
+                    loading="lazy"
+                    width="600"
+                    height="380"
+                  />
+                  <div>
+                    <h3>{s.title[i]}</h3>
+                    <ArrowUpRight size={19} />
+                  </div>
+                  <p>{s.detail[i]}</p>
+                </a>
+              ))}
+              <a className="card" href="/services/property-care">
+                <img
+                  src="/service-preview/manus-property.webp"
+                  alt=""
+                  width="600"
+                  height="380"
+                  loading="lazy"
+                />
+                <div>
+                  <h3>
+                    {local("Property maintenance", "Entretien immobilier")}
+                  </h3>
+                  <ArrowUpRight size={19} />
+                </div>
+                <p>
+                  {local(
+                    "Repairs for rental units and shared spaces.",
+                    "Réparations dans les logements et les espaces communs."
+                  )}
+                </p>
+              </a>
+            </div>
+          </div>
+        </section>
+        <section
+          className="about wrap"
+          id="about"
+          aria-labelledby="about-title"
+        >
+          <h2 id="about-title" className="section-label">
+            {local("About FixMyDoor", "À propos de FixMyDoor")}
+          </h2>
+          <div>
+            <p>
               {local(
-                "Richard Ampofo, FixMyDoor Services",
-                "Richard Ampofo, FixMyDoor Services"
+                "A door that sticks. A drawer that slips. A piece of furniture worth keeping. We help Montréal homeowners and businesses put the things they use every day back in working order.",
+                "Une porte qui frotte. Un tiroir qui coince. Un meuble qu’on tient à garder. Nous aidons les particuliers et les commerces de Montréal à remettre en état ce qui leur sert tous les jours."
               )}
-            </figcaption>
-          </figure>
+            </p>
+            <a className="text-link" href="#services">
+              {local("Explore our services", "Découvrir nos services")}{" "}
+              <ArrowDown size={16} />
+            </a>
+          </div>
+        </section>
+        <section className="wrap handoff-request">
+          {" "}
           <form
             className="request"
             id="request"
@@ -168,56 +292,6 @@ export default function Apex() {
               <ArrowRight size={19} />
             </button>
           </form>
-        </section>
-        <section
-          className="about wrap"
-          id="about"
-          aria-labelledby="about-title"
-        >
-          <h2 id="about-title" className="section-label">
-            {local("About FixMyDoor", "À propos de FixMyDoor")}
-          </h2>
-          <div>
-            <p>
-              {local(
-                "A door that sticks. A drawer that slips. A piece of furniture worth keeping. We help Montréal homeowners and businesses put the things they use every day back in working order.",
-                "Une porte qui frotte. Un tiroir qui coince. Un meuble qu’on tient à garder. Nous aidons les particuliers et les commerces de Montréal à remettre en état ce qui leur sert tous les jours."
-              )}
-            </p>
-            <a className="text-link" href="#services">
-              {local("Explore our services", "Découvrir nos services")}{" "}
-              <ArrowDown size={16} />
-            </a>
-          </div>
-        </section>
-        <section
-          className="catalog"
-          id="services"
-          aria-labelledby="services-title"
-        >
-          <div className="wrap">
-            <h2 id="services-title">
-              {local("How we can help", "Nos services")}
-            </h2>
-            <div className="cards">
-              {services.map(s => (
-                <a className="card" key={s.slug} href={"/" + s.slug}>
-                  <img
-                    src={"/service-preview/" + s.image + ".webp"}
-                    alt=""
-                    loading="lazy"
-                    width="600"
-                    height="380"
-                  />
-                  <div>
-                    <h3>{s.title[i]}</h3>
-                    <ArrowUpRight size={19} />
-                  </div>
-                  <p>{s.detail[i]}</p>
-                </a>
-              ))}
-            </div>
-          </div>
         </section>
       </main>
       <footer className="wrap">

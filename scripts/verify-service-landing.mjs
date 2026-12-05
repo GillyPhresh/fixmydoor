@@ -49,7 +49,7 @@ try {
       if (fr) await p.getByRole("button", { name: "Français" }).click();
       await p
         .getByRole("heading", {
-          name: fr ? /Entre bonnes mains/ : /In good hands/,
+          level: 1, name: fr ? /Réparation de portes/ : /Door, furniture/,
         })
         .waitFor();
       assert.equal(await p.locator("canvas, video").count(), 0);
