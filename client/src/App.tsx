@@ -37,6 +37,7 @@ function subscribeToHash(update: () => void) {
   return () => window.removeEventListener("hashchange", update);
 }
 
+const Opportunities = lazy(() => import("./pages/Opportunities"));
 const CompanyPage = lazy(() => import("./pages/CompanyPage"));
 
 function HomeRoute() {
@@ -151,6 +152,7 @@ function Router() {
         <Route path={"/portal/login"} component={Portal} />
         <Route path={"/portal"} component={Portal} />
         <Route path="/technician-application" component={TechnicianApplicationPage} />
+        <Route path="/admin/opportunities" component={Opportunities}/>
         <Route path="/admin/recruitment" component={RecruitmentReviewPage} />
         <Route path={"/404"} component={NotFound} />
         {/* Final fallback route */}

@@ -1,3 +1,4 @@
+import {registerOpportunities} from "./opportunities";
 import "./env";
 import express, { type Response } from "express";
 import session from "express-session";
@@ -1531,6 +1532,7 @@ async function startServer() {
   registerStripeTestWebhook(app);
   app.use(express.json({ limit: "30mb" }));
   registerCommercial(app, requireAuth);
+  registerOpportunities(app, requireAuth);
   registerRecruitment(app, requireAuth);
   registerAttachmentRoutes(app, requireAuth, uploadDir);
   registerPortal(app, requireAuth);
@@ -2619,6 +2621,7 @@ async function startServer() {
       normalizedPath === "/admin" ||
       normalizedPath === "/admin/notify" ||
       normalizedPath === "/admin/commercial" ||
+      normalizedPath === "/admin/opportunities" ||
       normalizedPath === "/admin/recruitment" ||
       normalizedPath === "/request-a-repair" ||
       normalizedPath === "/technician-application" ||

@@ -1991,7 +1991,7 @@ export default function Admin() {
         {[["/admin","Dashboard"],["/admin/commercial#customers","Customers"],["/admin/commercial#bookings","Service requests"],
           ["/admin/commercial#quotes","Quotations"],["/admin/commercial#delivery","Job dispatch"],["/admin/commercial#properties","Properties"],
           ["/admin/commercial#invoices","Invoices & payments"],["/admin/recruitment","Technician applications"],
-          ["/admin/portals","Portal access"]].map(([href,label])=><a href={href} key={label}>{label}</a>)}
+          ["/admin/opportunities","Opportunity finder"],["/admin/portals","Portal access"]].map(([href,label])=><a href={href} key={label}>{label}</a>)}
       </nav>
       <div className="container mx-auto w-full max-w-[1320px] min-w-0 overflow-x-hidden px-3 py-4 sm:px-4 md:py-8">
         <div className="fd-admin-header relative mb-4 overflow-hidden rounded-[24px] border border-[#ead8bf] bg-white/90 p-4 text-center shadow-[0_24px_70px_rgba(66,40,18,0.10)] md:mb-6 md:rounded-3xl md:p-6">
@@ -2019,6 +2019,7 @@ export default function Admin() {
           </div>
           <div className="mx-auto mt-4 grid w-full max-w-[34rem] grid-cols-2 gap-2 rounded-[22px] border border-[#ead8bf] bg-[#fffaf2]/90 p-2 shadow-[0_16px_38px_rgba(66,40,18,0.12)] md:max-w-[45rem] md:grid-cols-4">
             <a className="rounded-2xl bg-secondary p-2 text-sm font-bold text-white" href="/admin/commercial">Service management</a>
+            <a className="rounded-2xl border p-2 text-sm font-bold" href="/admin/opportunities">Opportunity finder</a>
             <Button type="button" onClick={installAdminApp} variant="outline" className="h-10 justify-center rounded-2xl bg-white/95 px-2 text-xs font-black shadow-sm sm:text-sm">
               <Download className="w-4 h-4 mr-2" />
               <span>{adminStandalone ? "App Open" : "Install App"}</span>
