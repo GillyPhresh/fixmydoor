@@ -5,8 +5,8 @@ import axios from "axios";
 import { useDesignLanguage } from "@/components/language";
 import "./commercial.css";
 
-const provinces = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
-const statuses = ["NEW", "SCREENING", "INTERVIEW", "CLOSED"] as const;
+import { provinces } from "../../../shared/regions";
+const statuses = ["NEW", "SCREENING", "INTERVIEW", "ONBOARDING", "CLOSED"] as const;
 type Status = typeof statuses[number];
 type Application = {
   id: string; name: string; email: string; city: string; province: string;
@@ -14,7 +14,7 @@ type Application = {
 };
 const labels: Record<Status, [string, string]> = {
   NEW: ["New", "Nouvelles"], SCREENING: ["Screening", "Présélection"],
-  INTERVIEW: ["Interview", "Entretien"], CLOSED: ["Closed", "Fermées"],
+  INTERVIEW: ["Interview", "Entretien"], ONBOARDING:["Qualification review","Vérification des qualifications"], CLOSED: ["Closed", "Fermées"],
 };
 
 function Header({ staff = false }: { staff?: boolean }) {
@@ -174,9 +174,9 @@ export function RecruitmentReviewPage() {
               <div><dt>{local("Email address", "Adresse courriel")}</dt><dd>{row.email}</dd></div>
               <div><dt>{local("Services and qualifications", "Services et qualifications")}</dt><dd>{row.experience}</dd></div>
             </dl>
-            {row.status === "CLOSED" ? <p>{row.reviewNote}</p> : <form onSubmit={event => void save(event, row)}>
+            {["CLOSED","ONBOARDING"].includes(row.status) ? <p>{row.reviewNote}</p> : <form onSubmit={event => void save(event, row)}>
               <Field label={local("Review status", "Statut de l’évaluation")}><select name="status" defaultValue={row.status === "NEW" ? "SCREENING" : row.status}>
-                {statuses.filter(value => value !== "NEW").map(value => <option key={value} value={value}>{local(...labels[value])}</option>)}
+                {statuses.filter(value => value !== "NEW" && (value !== "ONBOARDING" || row.status==="INTERVIEW")).map(value => <option key={value} value={value}>{local(...labels[value])}</option>)}
               </select></Field>
               <Field label={local("Staff review note", "Note d’évaluation")}><textarea name="note" required minLength={5} maxLength={1000} defaultValue={row.reviewNote} /></Field>
               <button className="fd-button fd-button-primary" disabled={busy}>{local("Save review", "Enregistrer l’évaluation")}</button>

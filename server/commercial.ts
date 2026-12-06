@@ -1,3 +1,4 @@
+import { propertyTechnicians } from "./regions";
 import { calculateDepositCents } from "./deposit-amount";
 import { deliveryRoutes } from "./delivery";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
@@ -308,16 +309,18 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         .parse(req.body);
       if (input.endOn < input.startOn)
         throw new Conflict("End date precedes start.");
-      await prisma.property.findUniqueOrThrow({ where: { id: req.params.id } });
-      res.status(201).json(
-        await prisma.maintenanceAgreement.create({
+      const agreement = await prisma.$transaction(async tx => {
+        const property = await tx.property.findUniqueOrThrow({where:{id:req.params.id}});
+        if (!(await propertyTechnicians(tx,property,"MAINTENANCE")).length) throw new Conflict("Verified maintenance coverage is required.");
+        return tx.maintenanceAgreement.create({
           data: {
             ...input,
             propertyId: req.params.id,
             staff: String(req.session.adminId),
           },
-        })
-      );
+        });
+      });
+      res.status(201).json(agreement);
     })
   );
   r.patch(
@@ -330,13 +333,19 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         })
         .strict()
         .parse(req.body);
-      const saved = await prisma.maintenanceAgreement.updateMany({
+      const saved = await prisma.$transaction(async tx => {
+        if(input.status==="ACTIVE"){
+          const agreement = await tx.maintenanceAgreement.findUniqueOrThrow({where:{id:req.params.id},include:{property:true}});
+          if (!(await propertyTechnicians(tx,agreement.property,"MAINTENANCE")).length) throw new Conflict("Verified maintenance coverage is required.");
+        }
+        return tx.maintenanceAgreement.updateMany({
         where: {
           id: req.params.id,
           status: { not: "CANCELLED" },
           ...(input.endOn ? { endOn: { lte: input.endOn } } : {}),
         },
         data: input,
+      });
       });
       if (!saved.count)
         throw new Conflict("Agreement closed or renewal date invalid.");
@@ -362,6 +371,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
           where: { agreementId_period: { agreementId: a.id, period } },
         });
         if (previous) return previous;
+        if (!(await propertyTechnicians(tx,a.property,"MAINTENANCE")).length) throw new Conflict("Verified maintenance coverage is required.");
         const dueOn = periodDate(a.startOn, a.months, period);
         if (
           a.status !== "ACTIVE" ||

@@ -1,0 +1,131 @@
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
+import {
+  cityKey,
+  provinces,
+  onsiteCategories,
+  validFsa,
+} from "../shared/regions";
+
+export const regionInput = z
+  .object({
+    province: z.enum(provinces),
+    city: z.string().trim().max(100).transform(cityKey),
+    fsa: z.string().trim().toUpperCase().max(3).default(""),
+    category: z.enum(onsiteCategories),
+  })
+  .strict()
+  .refine(v => !v.fsa || (!!v.city && validFsa(v.province, v.fsa)));
+
+type Region = {
+  province: string;
+  city: string;
+  fsa?: string;
+  category: string;
+};
+type Store = Pick<
+  Prisma.TransactionClient,
+  "regionalCoverage" | "serviceGrant"
+>;
+
+export async function regionalTechnicians(
+  db: Store,
+  region: Region,
+  through = new Date()
+) {
+  const province = region.province.toUpperCase(),
+    city = cityKey(region.city);
+  const fsa = region.fsa?.trim().toUpperCase() || "";
+  if (
+    !city ||
+    !onsiteCategories.some(c => c === region.category) ||
+    (fsa && !validFsa(province, fsa))
+  )
+    return [];
+  const rules = await db.regionalCoverage.findMany({
+    where: { province, category: region.category, city: { in: ["", city] } },
+  });
+  if (!coversLocation(rules, fsa)) return [];
+  const grants = await db.serviceGrant.findMany({
+    where: {
+      category: region.category,
+      province,
+      expiresOn: { gte: through.toISOString().slice(0, 10) },
+      technician: { status: "APPROVED", available: true },
+    },
+    select: { technicianId: true, city: true },
+  });
+  return grants.filter(g => cityKey(g.city) === city).map(g => g.technicianId);
+}
+
+export async function jobTechnicians(
+  db: Prisma.TransactionClient,
+  job: Region & { quoteId: string },
+  through = new Date()
+) {
+  const quote = await db.quotation.findUnique({
+    where: { id: job.quoteId },
+    select: {
+      property: {
+        select: { province: true, city: true, postalCode: true, country: true },
+      },
+      booking: {
+        select: { serviceFsa: true, serviceProvince: true, city: true },
+      },
+    },
+  });
+  const property = quote?.property;
+  if (
+    property &&
+    (!["CANADA", "CA"].includes(cityKey(property.country)) ||
+      cityKey(property.city) !== cityKey(job.city) ||
+      property.province.trim().toUpperCase() !== job.province)
+  )
+    return [];
+  if (
+    !property &&
+    quote?.booking?.serviceProvince &&
+    (quote.booking.serviceProvince !== job.province ||
+      cityKey(quote.booking.city || "") !== cityKey(job.city))
+  )
+    return [];
+  return regionalTechnicians(
+    db,
+    {
+      ...job,
+      fsa:
+        property?.postalCode.trim().slice(0, 3) ||
+        quote?.booking?.serviceFsa ||
+        "",
+    },
+    through
+  );
+}
+
+export async function propertyTechnicians(
+  db: Store,
+  property: {
+    country: string;
+    city: string;
+    province: string;
+    postalCode: string;
+  },
+  category: string
+) {
+  if (!["CA", "CANADA"].includes(cityKey(property.country))) return [];
+  return regionalTechnicians(db, {
+    ...property,
+    category,
+    fsa: property.postalCode.slice(0, 3),
+  });
+}
+
+export function coversLocation(
+  rules: { active: boolean; fsa: string }[],
+  fsa: string
+) {
+  // A request without a postal prefix cannot bypass a narrower suspension.
+  if (rules.some(r => !r.active && (!r.fsa || !fsa || r.fsa === fsa)))
+    return false;
+  return rules.some(r => r.active && (!r.fsa || r.fsa === fsa));
+}

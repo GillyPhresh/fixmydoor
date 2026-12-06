@@ -1,4 +1,6 @@
 export interface BookingRequest {
+  serviceProvince?: string;
+  serviceFsa?: string;
   visitMode?: "ONSITE" | "REMOTE";
   name: string;
   phone: string;
@@ -30,6 +32,8 @@ export interface BookingRequest {
 }
 
 export interface ManualBookingRequest {
+  serviceProvince?:string;
+  serviceFsa?:string;
   name: string;
   phone: string;
   email?: string;

@@ -223,9 +223,9 @@ export const areas: Division[] = [
       ],
     ],
     action: [
-      "Explore technician applications",
-      "Voir les candidatures techniques",
+      "Check local coverage",
+      "Vérifier la couverture locale",
     ],
-    href: "/technician-application",
+    href: "/coverage",
   },
 ];

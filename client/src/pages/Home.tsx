@@ -1,3 +1,4 @@
+import { provinces } from "../../../shared/regions";
 import {useDesignLanguage} from "@/components/language";
 import { PublicHeader, PublicFooter, scene } from "@/components/PublicChrome";
 import ServiceHero from "@/components/ServiceHero";
@@ -72,6 +73,7 @@ const bookingSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   address: z.string(),
   visitMode: z.enum(["ONSITE", "REMOTE"]),
+  serviceProvince:z.string().optional(), serviceFsa:z.string().optional(),
   city: z.string().optional(),
   country: z.string().optional(),
   timeZone: z.string().optional(),
@@ -549,7 +551,7 @@ function YellowPagesReviewWidget() {
 export default function Home({bookingOnly = false}: {bookingOnly?: boolean}) {
   const {local,language} = useDesignLanguage();
   const [step, setStep] = useState(0);
-  const [confirmation, setConfirmation] = useState<{tracking?: string} | null>(null);
+  const [confirmation, setConfirmation] = useState<{tracking?: string; enquiry?:boolean} | null>(null);
   const steps = language === "fr" ? ["Service","Détails","Adresse","Horaire","Vos coordonnées","Vérification"] : ["Service", "Details", "Address", "Schedule", "Your information", "Review"];
   const isQuote = new URLSearchParams(window.location.search).get("intent") === "quote";
   const [services, setServices] = useState<ServiceCatalogItem[]>(defaultServiceCatalog);
@@ -1070,6 +1072,7 @@ export default function Home({bookingOnly = false}: {bookingOnly?: boolean}) {
       name: data.name.trim(),
       phone: data.phone.trim(),
       email: data.email.trim(),
+      serviceProvince:data.serviceProvince || undefined,serviceFsa:data.serviceFsa?.trim().toUpperCase() || undefined,
       visitMode: data.visitMode,
       address: data.visitMode === "REMOTE" ? "" : data.address.trim(),
       city: data.city?.trim() || undefined,
@@ -1098,10 +1101,10 @@ export default function Home({bookingOnly = false}: {bookingOnly?: boolean}) {
     };
 
     try {
-      const response = await axios.post<{ success: boolean; trackingUrl?: string; email?: { customer?: boolean; admin?: boolean; queued?: boolean } }>("/api/bookings", payload);
+      const response = await axios.post<{ success: boolean; coverage?:string; trackingUrl?: string; email?: { customer?: boolean; admin?: boolean; queued?: boolean } }>("/api/bookings", payload);
       const emailStatus = response.data.email;
       const trackingUrl = response.data.trackingUrl;
-      if (bookingOnly) setConfirmation({tracking: trackingUrl});
+      if (bookingOnly) setConfirmation({tracking: trackingUrl,enquiry:response.data.coverage==="ENQUIRY"});
       const toastOptions = trackingUrl
         ? {
             action: {
@@ -2203,8 +2206,11 @@ export default function Home({bookingOnly = false}: {bookingOnly?: boolean}) {
                 )} />
                 </>}
                 {(!bookingOnly || step === 2) && <>
+                  <a href="/coverage" target="_blank" rel="noreferrer">{local("Check on-site availability (opens in a new tab)","Vérifier la disponibilité sur place (nouvel onglet)")}</a>
                 {form.watch("visitMode") === "REMOTE" ? <p>We will contact you to arrange your consultation.</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
-                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("City / Province","Ville / province")}</FormLabel><FormControl><Input placeholder="Montreal, Quebec" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <label>{local("Canadian province or territory","Province ou territoire canadien")}<select {...form.register("serviceProvince")}><option value="">{local("Select if applicable","Sélectionner si applicable")}</option>{provinces.map(p=><option key={p}>{p}</option>)}</select></label>
+                <label>{local("Postal code area (first 3 characters)","Secteur postal (3 premiers caractères)")}<input {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/></label>
+                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("City","Ville")}</FormLabel><FormControl><Input placeholder="Montréal" {...field} /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Country","Pays")}</FormLabel><FormControl><Input placeholder="Canada, USA, Ghana..." {...field} /></FormControl><FormMessage /></FormItem>)} />
                 {(showInternationalRequestDetails || form.watch("visitMode") === "REMOTE") && (
 <FormField control={form.control} name="preferredContactMethod" render={({ field }) => (
@@ -2438,7 +2444,7 @@ export default function Home({bookingOnly = false}: {bookingOnly?: boolean}) {
   );
   if (bookingOnly) return <div className="fd-public"><PublicHeader/><main>
     <section className="fd-book-banner"><div className="fd-bound"><h1>{isQuote ? local("Request a quotation","Demander un devis") : local("Request a Repair","Demander une réparation")}</h1><p>{local("Home and property services in Montréal and surrounding areas.","Services résidentiels et immobiliers à Montréal et dans les environs.")}</p></div></section>
-    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Our team will review your request and confirm the next steps.","Notre équipe examinera votre demande et confirmera les prochaines étapes.")}</p>{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
+    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Our team will review your request and confirm the next steps.","Notre équipe examinera votre demande et confirmera les prochaines étapes.")}</p>{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
     <div className="fd-wizard fd-bound"><aside><h2>{local("Your request","Votre demande")}</h2><ol>{steps.map((label,i)=><li key={label} aria-current={i===step?"step":undefined}><span>{i+1}</span>{i<step?<button onClick={()=>moveStep(i)}>{label}</button>:label}</li>)}</ol></aside>{bookingForm}<aside><img alt="" src={scene("entry")}/><h2>{local("What happens next?","Prochaines étapes")}</h2><p>{local("We review your details, discuss the quote and confirm scheduling with you.","Nous examinons votre demande, discutons du devis et confirmons le rendez-vous avec vous.")}</p><a href="tel:+14383471823">+1 (438) 347-1823</a></aside></div>}
     </main><PublicFooter/></div>;
   return (

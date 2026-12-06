@@ -4,7 +4,9 @@ import {
   type Response,
   type RequestHandler,
 } from "express";
-import { Prisma, type Job } from "@prisma/client";
+import { cityKey, onsiteCategories } from "../shared/regions";
+import { regionInput, jobTechnicians } from "./regions";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "./prisma";
 import { randomBytes } from "node:crypto";
@@ -102,25 +104,38 @@ const handle =
       res.status(500).json({ error: "Delivery operation failed" });
     }
   };
-function eligible(job: Job, through: Date): Prisma.TechnicianWhereInput {
-  // Regulated trades stay closed until individual and business licensing policies are established.
-  if (!["ASSEMBLY", "MAINTENANCE"].includes(job.category))
-    return { id: { in: [] } };
-  return {
-    status: "APPROVED",
-    available: true,
-    grants: {
-      some: {
-        category: job.category,
-        city: job.city,
-        province: job.province,
-        expiresOn: { gte: through.toISOString().slice(0, 10) },
-      },
-    },
-  };
-}
 export function deliveryRoutes() {
   const r = Router();
+  r.get("/expansion-demand", handle(async (_req,res) => {
+    const [requests,applicants,grants] = await Promise.all([
+      prisma.booking.groupBy({by:["serviceProvince","city"],where:{visitMode:"ONSITE",serviceProvince:{not:null},city:{not:null}},_count:{_all:true}}),
+      prisma.technicianApplication.groupBy({by:["province","city"],where:{status:{not:"CLOSED"}},_count:{_all:true}}),
+      prisma.serviceGrant.findMany({where:{expiresOn:{gte:new Date().toISOString().slice(0,10)},technician:{available:true,status:"APPROVED"}},select:{province:true,city:true,technicianId:true,category:true}})
+    ]);
+    const rows = new Map<string,{province:string;city:string;requests:number;applicants:number;technicians:Set<string>}>();
+    function region(province:string,city:string) {
+      const key = JSON.stringify([province,cityKey(city)]);
+      const row = rows.get(key) ?? {province,city:cityKey(city),requests:0,applicants:0,technicians:new Set<string>()};
+      rows.set(key,row); return row;
+    }
+    for(const r of requests) if(r.city && r.serviceProvince) region(r.serviceProvince,r.city).requests+=r._count._all;
+    for(const r of applicants) region(r.province,r.city).applicants+=r._count._all;
+    for(const g of grants) if(onsiteCategories.some(c=>c===g.category)) region(g.province,g.city).technicians.add(g.technicianId);
+    res.json([...rows.values()].map(r=>({...r,technicians:r.technicians.size})).sort((a,b)=>b.requests-a.requests));
+  }));
+  r.get("/coverage", handle(async (_req,res) => res.json(await prisma.regionalCoverage.findMany({orderBy:[{province:"asc"},{city:"asc"},{category:"asc"}]}))));
+  r.put("/coverage", handle(async (req,res) => {
+    const {active,evidence,verified,...scope} = z.object({active:z.boolean(), evidence:text(500), verified:z.boolean()}).loose().parse(req.body);
+    const region = regionInput.parse(scope);
+    requireCondition(!active || verified,"Review licensing, insurance and operational coverage before activating");
+    const review = {active,evidence,reviewer:String(req.session.adminId),reviewedAt:new Date()};
+    const saved = await prisma.$transaction(async tx=>{
+      const rule = await tx.regionalCoverage.upsert({where:{province_city_fsa_category:region},create:{...region,...review},update:review});
+      await tx.auditEvent.create({data:{id:randomBytes(16).toString("hex"),actorType:"admin",actorId:review.reviewer,action:active?"REGION_ACTIVATED":"REGION_SUSPENDED",entityType:"regional_coverage",entityId:JSON.stringify(region),metadata:JSON.stringify({evidence})}});
+      return rule;
+    });
+    res.json(saved);
+  }));
   r.get(
     "/technicians",
     handle(async (req, res) => {
@@ -343,7 +358,7 @@ export function deliveryRoutes() {
       });
       res.json(
         await prisma.technician.findMany({
-          where: eligible(job, new Date()),
+          where: { id: { in: await jobTechnicians(prisma,job) } },
           select: { id: true, name: true },
         })
       );
@@ -399,15 +414,7 @@ export function deliveryRoutes() {
         if (["ASSIGNED", "SCHEDULED", "IN_PROGRESS"].includes(a.status)) {
           requireCondition(
             technicianId &&
-              (await tx.technician.count({
-                where: {
-                  id: technicianId,
-                  ...eligible(
-                    j,
-                    new Date(Math.max(Date.now(), endsAt?.valueOf() ?? 0))
-                  ),
-                },
-              })),
+              (await jobTechnicians(tx,j,new Date(Math.max(Date.now(), endsAt?.valueOf() ?? 0)))).includes(technicianId),
             "Technician lacks current approval, availability or verified service coverage"
           );
         }

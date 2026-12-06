@@ -1,5 +1,10 @@
 # Engineering status
 
+## December 6 regional service activation
+
+The public coverage checker is at `/coverage`. Staff manage geographic service rules and compare demand with recruitment at `/admin/coverage`. The additive migration creates an empty coverage table and two nullable booking fields. No location is activated by migration. Staff review licensing, insurance and operating evidence before recording an activation. A matching approved, available technician must also hold a current grant. Suspensions override broader activations. Existing in-progress job completion and financial records are preserved. Synthetic Montréal activation and unsupported Toronto requests were exercised locally in Chromium at desktop and mobile sizes.
+
+
 ## December 5 reference design release
 
 The public home, photographic service directory, repair wizard and role-specific workspaces use the owner’s December visual references. The booking form and dashboards use the existing Express authentication, booking, quotation, payment and attachment handlers. Example names, telephone numbers and balances from the boards are excluded. Public service coverage distinguishes Montréal operations from planned regions. The six-step wizard and customer, business, technician and operations interfaces passed local desktop and mobile Chromium checks with synthetic data. All 53 regression tests passed. The release adds no SQLite migration relative to the active staging revision eb033b9. The previous successful staging deployment is d763eced-e4ee-4025-9487-fa6bfccb6d9d. Production cutover depends on a verified production recovery point as documented in the transition guide.

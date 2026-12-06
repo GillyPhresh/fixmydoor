@@ -1,3 +1,6 @@
+import { bookingCategory, cityKey, provinces, validFsa } from "../shared/regions";
+import { regionalTechnicians } from "./regions";
+export class UnavailableAppointment extends Error {}
 import { createHash, randomUUID } from "crypto";
 import { BookingRequest, Booking, BookingStatus, BookingStatusHistoryEntry, ManualBookingRequest } from "../shared/types";
 import { prisma } from "./prisma";
@@ -151,6 +154,7 @@ export function validateBookingStatus(status: any): status is BookingStatus {
 }
 
 export function validateManualBooking(body: any): body is ManualBookingRequest {
+  if (!body || (body.serviceProvince && !provinces.some(p=>p===body.serviceProvince)) || (body.serviceFsa && (typeof body.serviceFsa!=="string" || !validFsa(body.serviceProvince || "",body.serviceFsa.toUpperCase())))) return false;
   const email = typeof body?.email === "string" ? body.email.trim() : "";
 
   return (
@@ -214,6 +218,8 @@ export async function saveBooking(booking: BookingRequest, db: Pick<typeof prism
 
   // Sanitize inputs
   const sanitizedBooking = {
+    serviceProvince: booking.serviceProvince || null,
+    serviceFsa: booking.serviceFsa?.toUpperCase() || null,
     visitMode: booking.visitMode ?? "ONSITE",
     clientId: getClientIdForContact(booking),
     name: booking.name.trim(),
@@ -262,14 +268,22 @@ export async function saveManualBooking(booking: ManualBookingRequest): Promise<
     },
   ];
 
-  const result = await prisma.booking.create({
+  const result = await prisma.$transaction(async tx=>{
+    if(appointmentTime) {
+      const date = new Date(appointmentTime);
+      if (!Number.isFinite(date.valueOf()) || !["CA","CANADA"].includes(cityKey(booking.country || "Canada")) || !(await regionalTechnicians(tx,{
+        province:booking.serviceProvince || "",fsa:booking.serviceFsa || "",city:booking.city || "",category:bookingCategory(booking.repairType)
+      },new Date(Math.max(Date.now(),date.valueOf())))).length) throw new UnavailableAppointment();
+    }
+    return tx.booking.create({
     data: {
+      serviceProvince:booking.serviceProvince || null,serviceFsa:booking.serviceFsa?.toUpperCase() || null,
       name: booking.name.trim(),
       clientId: getClientIdForContact({ phone: booking.phone, email: booking.email || "" }),
       phone: booking.phone.trim(),
       email: booking.email?.trim().toLowerCase() || "",
       address: booking.address?.trim() || "Phone request - address not confirmed",
-      city: booking.city?.trim() || "Montreal",
+      city: booking.city?.trim() || null,
       country: booking.country?.trim() || "Canada",
       preferredContactMethod: booking.preferredContactMethod?.trim() || "Phone call",
       urgency: booking.urgency?.trim() || null,
@@ -287,6 +301,6 @@ export async function saveManualBooking(booking: ManualBookingRequest): Promise<
       statusHistory: serializeStatusHistory(statusHistory),
     } as any,
   });
-
+  });
   return toBooking(result);
 }

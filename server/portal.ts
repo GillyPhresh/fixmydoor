@@ -1,3 +1,5 @@
+import { bookingCategory } from "../shared/regions";
+import { jobTechnicians, propertyTechnicians } from "./regions";
 import { createStripeTestCheckout } from "./stripe-test-checkout";
 import { stripeTestWebhookSecret } from "./stripe-test-config";
 import express, { type Request, type RequestHandler, type Response } from "express";
@@ -358,16 +360,17 @@ export function registerPortal(
     const account = await accountFor(req);
     deny(account && account.kind !== "TECHNICIAN", "Technician accounts cannot submit customer service requests.");
     const scope = await activeScope(account, input.organizationId, true);
-    const property = await prisma.property.findFirst({ where: { id: input.propertyId, customerId: scope.customerId }, select: { id: true, address: true, city: true, country: true } });
+    const property = await prisma.property.findFirst({ where: { id: input.propertyId, customerId: scope.customerId }, select: { id: true, address: true, city: true, country: true,province:true,postalCode:true } });
     deny(property, "Choose a property authorized for this account.");
     const customer = await prisma.customer.findUniqueOrThrow({ where: { id: scope.customerId }, select: { name: true, email: true, phone: true } });
     const customerToken = randomBytes(32).toString("base64url");
-    const booking = await prisma.booking.create({ data: { name: customer.name, phone: customer.phone, email: customer.email, address: property.address, city: property.city, country: property.country, repairType: input.service, visitMode: input.visitMode, preferredDate: input.preferredDate, message: input.message, customerConsent: false, status: "PENDING", customerToken, clientId: getClientIdForContact({ phone: customer.phone, email: customer.email }), customerId: scope.customerId, propertyId: property.id, requestedByPortalAccountId: account.id } });
+    const coverage = input.visitMode==="REMOTE" ? "REMOTE" : (await propertyTechnicians(prisma,property,bookingCategory(input.service))).length ? "AVAILABLE":"ENQUIRY";
+    const booking = await prisma.booking.create({ data: { serviceProvince:property.province,serviceFsa:property.postalCode.slice(0,3),name: customer.name, phone: customer.phone, email: customer.email, address: property.address, city: property.city, country: property.country, repairType: input.service, visitMode: input.visitMode, preferredDate: input.preferredDate, message: input.message, customerConsent: false, status: "PENDING", customerToken, clientId: getClientIdForContact({ phone: customer.phone, email: customer.email }), customerId: scope.customerId, propertyId: property.id, requestedByPortalAccountId: account.id } });
     await prisma.auditEvent.create({ data: auditData("portal", account.id, "SERVICE_REQUEST_CREATED", "booking", booking.id, { visitMode: input.visitMode, organizationId: scope.organizationId ?? "" }) });
     if (process.env.NODE_ENV === "production" && !isStagingMode) {
       try { await emailService.sendBookingConfirmation(toBooking(booking)); } catch { /* The durable request remains available in the portal; mail is retried by existing operations. */ }
     }
-    res.status(201).json({ id: booking.id, status: booking.status, trackingUrl: `/track/${customerToken}` });
+    res.status(201).json({ coverage,id: booking.id, status: booking.status, trackingUrl: `/track/${customerToken}` });
   }));
 
   portal.post("/quotations/:id/decision", safeRoute(async (req, res) => {
@@ -409,7 +412,7 @@ export function registerPortal(
     await prisma.$transaction(async tx => {
       const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId }, select: { id: true, status: true, version: true, technicianId: true, startsAt: true, endsAt: true } });
       deny(job && job.version === version && ["ASSIGNED", "SCHEDULED"].includes(job.status), "This assignment cannot be changed.");
-      if (response === "ACCEPTED") deny(await hasCurrentTechnicianGrant(tx, account.technicianId!, await tx.job.findUniqueOrThrow({ where: { id: job.id }, select: { category: true, province: true, city: true } })), "Current verified service eligibility is required to accept this assignment.");
+      if (response === "ACCEPTED") deny((await jobTechnicians(tx, await tx.job.findUniqueOrThrow({ where: { id: job.id }, select: { quoteId:true, category: true, province: true, city: true } }))).includes(account.technicianId!), "Current verified service eligibility is required to accept this assignment.");
       if (response === "DECLINED") {
         const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version }, data: { status: "READY", technicianId: null, startsAt: null, endsAt: null, technicianResponse: "DECLINED", technicianResponseAt: new Date(), version: { increment: 1 } } });
         deny(changed.count === 1, "The assignment changed. Refresh and retry.");
@@ -429,8 +432,8 @@ export function registerPortal(
     const account = await accountFor(req);
     deny(account?.kind === "TECHNICIAN" && account.technicianId, "Approved technician account required.");
     await prisma.$transaction(async tx => {
-      const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId, version, status: "SCHEDULED", technicianResponse: "ACCEPTED" }, select: { id: true, category: true, province: true, city: true } });
-      deny(job && await hasCurrentTechnicianGrant(tx, account.technicianId!, job), "Current verified service eligibility is required to start this assignment.");
+      const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId, version, status: "SCHEDULED", technicianResponse: "ACCEPTED" }, select: { id: true, quoteId:true, category: true, province: true, city: true } });
+      deny(job && (await jobTechnicians(tx, job)).includes(account.technicianId!), "Current verified service eligibility is required to start this assignment.");
       const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version, status: "SCHEDULED", technicianResponse: "ACCEPTED" }, data: { status: "IN_PROGRESS", version: { increment: 1 } } });
       deny(changed.count === 1, "Accept the scheduled assignment before starting it.");
       await tx.jobEvent.create({ data: { jobId: req.params.id, status: "IN_PROGRESS", technicianId: account.technicianId, actor: account.id } });
@@ -444,7 +447,7 @@ export function registerPortal(
     const account = await accountFor(req);
     deny(account?.kind === "TECHNICIAN" && account.technicianId, "Approved technician account required.");
     await prisma.$transaction(async tx => {
-      const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId, version: input.version, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" }, select: { id: true, category: true, province: true, city: true } });
+      const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId, version: input.version, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" }, select: { id: true, quoteId:true, category: true, province: true, city: true } });
       deny(job && await hasCurrentTechnicianGrant(tx, account.technicianId!, job), "Current verified service eligibility is required to complete this assignment.");
       const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version: input.version, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" }, data: { status: "COMPLETED", workPerformed: input.workPerformed, materials: input.materials, customerSummary: input.customerSummary, labourMinutes: input.labourMinutes, completedAt: new Date(), version: { increment: 1 } } });
       deny(changed.count === 1, "This job is not in progress or was already submitted.");

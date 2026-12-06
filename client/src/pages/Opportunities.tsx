@@ -10,6 +10,7 @@ type Opportunity = {
   signal: string;
   source: string;
   type: string;
+  readiness:string;
 };
 type Result = {
   configured: boolean;
@@ -56,6 +57,7 @@ export default function Opportunities() {
   return (
     <main className="cm-shell" lang={language}>
       <header>
+        <a href="/admin/coverage">{local("Regional coverage","Couverture régionale")}</a>
         <a href="/admin">← {local("Operations", "Opérations")}</a>
         <button onClick={() => setLanguage(language === "en" ? "fr" : "en")}>
           {local("Français", "English")}
@@ -123,6 +125,7 @@ export default function Opportunities() {
                 <p>
                   {x.location} · {x.fit}
                 </p>
+                <p>{x.readiness==="LOCAL_CAPACITY" ? local("Local capacity verified · review bid requirements","Capacité locale vérifiée · examiner les exigences") : x.readiness==="EXPANSION" ? local("Regional coverage or recruitment needed","Couverture régionale ou recrutement nécessaire") : local("Service scope requires review","Périmètre du service à vérifier")}</p>
                 <p>{x.signal}</p>
                 <small>{x.source}</small>
               </article>

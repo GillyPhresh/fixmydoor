@@ -34,7 +34,7 @@ export function PublicHeader() {
       <div className="fd-utility">
         <div>
           <span>
-            <MapPin /> Montréal, Québec, Canada
+            <MapPin /> <a href="/coverage">{local("Check service coverage","Vérifier le secteur desservi")}</a>
           </span>
           <a href="tel:+14383471823">
             <Phone /> +1 (438) 347-1823

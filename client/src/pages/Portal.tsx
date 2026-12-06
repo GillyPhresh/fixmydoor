@@ -245,8 +245,8 @@ export default function Portal() {
 
   const submitRequest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); const formElement = event.currentTarget; const form = new FormData(formElement);
-    const response = await api<{ trackingUrl: string }>("/api/portal/requests", "POST", { propertyId: String(form.get("propertyId") || ""), service: String(form.get("service") || ""), visitMode: String(form.get("visitMode") || "ONSITE"), preferredDate: String(form.get("preferredDate") || "") || undefined, message: String(form.get("message") || ""), ...(organizationId ? { organizationId } : {}) }).catch(e => { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Request could not be saved." : "Request could not be saved."); return null; });
-    if (response) { setError(""); setNotice(`Request saved. Track it at ${response.trackingUrl}`); formElement.reset(); if (account) await loadDashboard(account, organizationId); }
+    const response = await api<{ trackingUrl: string; coverage:string }>("/api/portal/requests", "POST", { propertyId: String(form.get("propertyId") || ""), service: String(form.get("service") || ""), visitMode: String(form.get("visitMode") || "ONSITE"), preferredDate: String(form.get("preferredDate") || "") || undefined, message: String(form.get("message") || ""), ...(organizationId ? { organizationId } : {}) }).catch(e => { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Request could not be saved." : "Request could not be saved."); return null; });
+    if (response) { setError(""); setNotice((response.coverage==="ENQUIRY" ? (locale==="fr" ? "Demande reçue. La couverture sur place reste à confirmer. " : "Enquiry received. On-site coverage is unconfirmed. ") : (locale==="fr" ? "Demande reçue. " : "Request received. ")) + response.trackingUrl); formElement.reset(); if (account) await loadDashboard(account, organizationId); }
   };
   const submitProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); const form = new FormData(event.currentTarget);

@@ -1,3 +1,5 @@
+import { bookingCategory, cityKey, provinces, validFsa } from "../shared/regions";
+import { regionInput, regionalTechnicians } from "./regions";
 import {registerOpportunities} from "./opportunities";
 import "./env";
 import express, { type Response } from "express";
@@ -16,7 +18,7 @@ import { createBackupWindow, scheduleStagingBackupDrill, stagingBackupDrillEnabl
 import compression from "compression";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { getClientIdForContact, parseStatusHistory, saveBooking, saveManualBooking, serializeStatusHistory, toBooking, validateBooking, validateBookingStatus, validateManualBooking } from "./bookings";
+import { UnavailableAppointment, getClientIdForContact, parseStatusHistory, saveBooking, saveManualBooking, serializeStatusHistory, toBooking, validateBooking, validateBookingStatus, validateManualBooking } from "./bookings";
 import { listAdminReviews, listReviews, saveAdminReview, saveReview, validateReview, validateReviewStatus } from "./reviews";
 import { createContentItem, listAdminContent, listPublicContent, updateContentItem, validateContentItem } from "./content";
 import { prisma } from "./prisma";
@@ -1532,6 +1534,13 @@ async function startServer() {
   registerStripeTestWebhook(app);
   app.use(express.json({ limit: "30mb" }));
   registerCommercial(app, requireAuth);
+  app.get("/api/coverage", async (req,res) => {
+    const input = regionInput.safeParse(req.query);
+    res.set("Cache-Control","no-store");
+    if (!input.success || !input.data.city) return res.sendStatus(400);
+    try { return res.json({available:(await regionalTechnicians(prisma,input.data)).length > 0}); }
+    catch { return res.sendStatus(503); }
+  });
   registerOpportunities(app, requireAuth);
   registerRecruitment(app, requireAuth);
   registerAttachmentRoutes(app, requireAuth, uploadDir);
@@ -2115,11 +2124,13 @@ async function startServer() {
 
   app.post("/api/bookings", async (req, res) => {
     const booking = req.body;
-    if (!validateBooking(booking)) {
+    if (!validateBooking(booking) || (booking.serviceProvince && !provinces.some(p => p === booking.serviceProvince)) || (booking.serviceFsa && (typeof booking.serviceFsa !== "string" || !validFsa(booking.serviceProvince || "", booking.serviceFsa.toUpperCase())))) {
       return res.status(400).json({ success: false, error: "Invalid booking data" });
     }
 
     try {
+      const coverage = booking.visitMode === "REMOTE" ? "REMOTE" : booking.country && !["CANADA","CA"].includes(cityKey(booking.country)) ? "ENQUIRY" :
+        (await regionalTechnicians(prisma,{province:booking.serviceProvince || "",city:booking.city || "",fsa:booking.serviceFsa,category:bookingCategory(booking.repairType)})).length ? "AVAILABLE" : "ENQUIRY";
       const savedBooking = await saveWithAttachments(booking, req.session.uploadOwner);
       const trackingUrl = savedBooking.customerToken ? `${getPublicBaseUrl()}/track/${savedBooking.customerToken}` : "";
       const emailPromise = sendBookingEmailsWithStatus(savedBooking);
@@ -2138,6 +2149,7 @@ async function startServer() {
       return res.status(201).json({
         success: true,
         trackingUrl,
+        coverage,
         email: emailStatus,
       });
     } catch (error) {
@@ -2156,6 +2168,7 @@ async function startServer() {
       const savedBooking = await saveManualBooking(req.body);
       return res.status(201).json({ success: true, booking: savedBooking });
     } catch (error) {
+      if(error instanceof UnavailableAppointment) return res.status(409).json({error:"Verified coverage is required to set an appointment. Save as an enquiry without an appointment instead."});
       console.error("Manual booking creation error:", error);
       return res.status(500).json({ success: false, error: "Failed to create manual booking" });
     }
@@ -2438,14 +2451,25 @@ async function startServer() {
       if ("reminderNote" in update) updateData.reminderNote = cleanOptionalText(update.reminderNote, 400);
       const requestedEmailOptOut = "emailOptOut" in update ? update.emailOptOut === true : undefined;
 
-      const booking = await prisma.booking.update({
-        where: { id },
-        data: updateData as any,
+      const booking = await prisma.$transaction(async tx => {
+        const current = await tx.booking.findUniqueOrThrow({where:{id},include:{property:true}});
+        if(current.status!==previousStatus) return null;
+        const setsAppointment = "appointmentTime" in update && !!updateData.appointmentTime && updateData.appointmentTime!==current.appointmentTime;
+        if(current.visitMode !== "REMOTE" && (setsAppointment || (status !== current.status && (status==="CONFIRMED" || status==="IN_PROGRESS")))) {
+          const p = current.property;
+          if(!["CA","CANADA"].includes(cityKey(p?.country || current.country || "Canada"))) return null;
+          const matches = await regionalTechnicians(tx,{province:p?.province || current.serviceProvince || "",city:p?.city || current.city || "",
+            fsa:p?.postalCode.slice(0,3) || current.serviceFsa || "",category:bookingCategory(current.repairType)});
+          if(!matches.length) return null;
+        }
+        const saved = await tx.booking.update({where:{id},data:updateData as any});
+        if (requestedEmailOptOut !== undefined) {
+          await tx.$executeRaw`UPDATE "Booking" SET "emailOptOut" = ${requestedEmailOptOut ? 1 : 0} WHERE "id" = ${id}`;
+          (saved as any).emailOptOut = requestedEmailOptOut;
+        }
+        return saved;
       });
-      if (requestedEmailOptOut !== undefined) {
-        await prisma.$executeRaw`UPDATE "Booking" SET "emailOptOut" = ${requestedEmailOptOut ? 1 : 0} WHERE "id" = ${id}`;
-        (booking as any).emailOptOut = requestedEmailOptOut;
-      }
+      if(!booking) return res.status(409).json({error:"Review the current booking, local coverage and technician eligibility before scheduling."});
       const normalizedBooking = toBooking(booking);
 
       if (status && status !== previousStatus && !normalizedBooking.emailOptOut) {

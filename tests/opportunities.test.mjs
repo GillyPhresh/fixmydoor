@@ -21,7 +21,7 @@ test("staff opportunity search keeps an absent feed explicit and filters attribu
  const file=path.join(dir,"approved.json");process.env.FMD_APPROVED_OPPORTUNITIES_FILE=file;
  const item={id:"synthetic-1",type:"Property manager",name:"Example office",location:"Montréal",region:"Québec",fit:"Door repairs",source:"Synthetic public bulletin",signal:"Entry door renewal"};
  await writeFile(file,JSON.stringify([item,item]));
- const r=await get("?region=quebec&q=montreal&serviceFit=door");assert.match(r.headers.get("cache-control"),/no-store/);assert.deepEqual(await r.json(),{configured:true,total:1,opportunities:[item]});
+ const r=await get("?region=quebec&q=montreal&serviceFit=door");assert.match(r.headers.get("cache-control"),/no-store/);assert.deepEqual(await r.json(),{configured:true,total:1,opportunities:[{...item,readiness:"REVIEW"}]});
  assert.equal((await (await get("?q=unmatched")).json()).total,0);
  assert.equal((await get("?unknown=true")).status,400);
  await writeFile(file,"[]invalid");assert.equal((await get()).status,503);

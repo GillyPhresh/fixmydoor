@@ -1,3 +1,4 @@
+import { provinces } from "../shared/regions";
 import type { Express, RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { randomUUID } from "node:crypto";
@@ -8,12 +9,12 @@ const application = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.email().trim().max(180).transform(value => value.toLowerCase()),
   city: z.string().trim().min(2).max(100),
-  province: z.enum(["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"]),
+  province: z.enum(provinces),
   experience: z.string().trim().min(10).max(2000),
 }).strict();
 
 const review = z.object({
-  status: z.enum(["SCREENING", "INTERVIEW", "CLOSED"]),
+  status: z.enum(["SCREENING", "INTERVIEW", "ONBOARDING", "CLOSED"]),
   note: z.string().trim().min(5).max(1000),
   version: z.number().int().positive(),
 }).strict();
@@ -42,7 +43,7 @@ export function registerRecruitment(app: Express, staff: RequestHandler) {
   app.get(admin, async (req, res) => {
     const query = z.object({
       page: z.coerce.number().int().min(0).max(10000).default(0),
-      status: z.enum(["NEW", "SCREENING", "INTERVIEW", "CLOSED"]).default("NEW"),
+      status: z.enum(["NEW", "SCREENING", "INTERVIEW", "ONBOARDING", "CLOSED"]).default("NEW"),
     }).safeParse(req.query);
     if (!query.success) { res.sendStatus(400); return; }
     try {
@@ -63,10 +64,16 @@ export function registerRecruitment(app: Express, staff: RequestHandler) {
       const changed = await prisma.$transaction(async tx => {
         const { status, note, version } = input.data;
         const result = await tx.technicianApplication.updateMany({
-          where: { id: req.params.id, version, status: { not: "CLOSED" } },
+          where: { id: req.params.id, version, status: status === "ONBOARDING" ? "INTERVIEW" : { notIn:["CLOSED","ONBOARDING"] } },
           data: { status, reviewNote: note, version: { increment: 1 } },
         });
         if (!result.count) return false;
+        if (status === "ONBOARDING") {
+          const applicant = await tx.technicianApplication.findUniqueOrThrow({where:{id:req.params.id}});
+          const existing = await tx.technician.findFirst({where:{email:{equals:applicant.email}}});
+          if(existing) throw new Error("EXISTING_TECHNICIAN");
+          await tx.technician.create({data:{id:"application-"+applicant.id,name:applicant.name,city:applicant.city.toUpperCase(),province:applicant.province,email:applicant.email,phone:"",experience:applicant.experience,notes:"",available:false,status:"PENDING_VERIFICATION"}});
+        }
         await tx.auditEvent.create({ data: {
           id: randomUUID(), actorType: "admin", actorId: String(req.session.adminId),
           action: "TECHNICIAN_APPLICATION_" + status, entityType: "technician_application",
@@ -75,7 +82,8 @@ export function registerRecruitment(app: Express, staff: RequestHandler) {
         return true;
       });
       res.sendStatus(changed ? 204 : 409);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message==="EXISTING_TECHNICIAN") { res.status(409).json({error:"Technician profile already exists. Review the existing profile."}); return; }
       res.sendStatus(503);
     }
   });

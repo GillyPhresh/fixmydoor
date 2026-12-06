@@ -10,6 +10,8 @@ datasource db {
 model Booking {
   consultation RemoteConsultation?
   id                 String      @id @default(cuid())
+  serviceProvince    String?
+  serviceFsa         String?
   visitMode          String      @default("ONSITE")
   customerId         String?
   requestedByPortalAccountId String?
@@ -604,4 +606,16 @@ model TechnicianApplication {
   version Int @default(1)
   createdAt DateTime @default(now())
   @@index([status, createdAt])
+}
+
+model RegionalCoverage {
+  province String
+  city String
+  fsa String
+  category String
+  active Boolean
+  evidence String
+  reviewer String
+  reviewedAt DateTime @default(now())
+  @@id([province, city, fsa, category])
 }

@@ -73,6 +73,8 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput) {
     request("/technicians/" + tech.id + "/grants", "POST", grant),
     200
   );
+  assert.deepEqual(await json(request("/jobs/" + job.id + "/eligible")), []);
+  await check(request("/coverage","PUT",{...coverage,active:true,verified:true,evidence:"Synthetic operating review"}),200);
   assert.deepEqual(
     (await json(request("/jobs/" + job.id + "/eligible"))).map(t => t.id),
     [tech.id]

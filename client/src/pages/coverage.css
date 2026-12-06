@@ -1,0 +1,45 @@
+.fd-coverage fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: end;
+  gap: 1rem;
+}
+.fd-coverage label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.fd-coverage input:not([type="checkbox"]),
+.fd-coverage select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #ac927a;
+  border-radius: 0.5rem;
+  background: white;
+  color: #392c23;
+}
+.fd-coverage fieldset p,
+.fd-coverage label:has([type="checkbox"]) {
+  grid-column: 1/-1;
+}
+.fd-coverage label:has([type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.fd-coverage fieldset button {
+  min-height: 44px;
+  background: #693e24;
+  color: white;
+  border-radius: 0.5rem;
+}
+.fd-coverage [role="status"]:not(:empty) {
+  padding: 1rem;
+  background: #fff5e8;
+  border-left: 4px solid #a86c29;
+}
+.fd-coverage li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #eadcc9;
+}

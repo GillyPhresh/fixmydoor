@@ -1,3 +1,4 @@
+import { provinces } from "../../../shared/regions";
 import {Wordmark} from "@/components/PublicChrome";
 import Commercial from "./Commercial";
 import { useEffect, useState } from "react";
@@ -79,7 +80,7 @@ const emptyManualBookingDraft: ManualBookingRequest = {
   phone: "",
   email: "",
   address: "",
-  city: "Montreal",
+  city: "",
   country: "Canada",
   preferredContactMethod: "Phone call",
   urgency: "Normal",
@@ -2271,6 +2272,8 @@ export default function Admin() {
                           </Select>
                         </div>
                         <div>
+                          <label>Province / territoire<select value={manualBookingDraft.serviceProvince || ""} onChange={e=>setManualBookingDraft(d=>({...d,serviceProvince:e.target.value}))}><option value="">—</option>{provinces.map(p=><option key={p}>{p}</option>)}</select></label>
+                          <label>Postal area / Secteur postal<Input maxLength={3} value={manualBookingDraft.serviceFsa || ""} onChange={e=>setManualBookingDraft(d=>({...d,serviceFsa:e.target.value.toUpperCase()}))}/></label>
                           <Label htmlFor="manual-booking-city">City</Label>
                           <Input
                             id="manual-booking-city"

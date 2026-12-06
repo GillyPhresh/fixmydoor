@@ -78,6 +78,7 @@ const technicianQuoteA = await addQuote("quote-tech-a", individualA.id, bookingA
 const technicianQuoteB = await addQuote("quote-tech-b", individualB.id, "booking-b", "ACCEPTED", "Technician B assigned work");
 const futureStart = new Date(Date.now() + 86_400_000);
 const futureEnd = new Date(Date.now() + 90_000_000);
+await prisma.regionalCoverage.create({data:{province:"QC",city:"MONTREAL",fsa:"",category:"MAINTENANCE",active:true,evidence:"Synthetic coverage review",reviewer:"fixture-staff"}});
 const jobA = await prisma.job.create({ data: { id: "job-a", reference: "FMD-PORTAL-A", quoteId: technicianQuoteA.id, agreement: "{}", category: "MAINTENANCE", province: "QC", city: "MONTREAL", location: propertyA.address, description: "Perform an authorized maintenance task", internalNotes: "PRIVATE QUOTE MARGIN AND STAFF NOTES", status: "SCHEDULED", technicianId: technicianA.id, startsAt: futureStart, endsAt: futureEnd } });
 const jobB = await prisma.job.create({ data: { id: "job-b", reference: "FMD-PORTAL-B", quoteId: technicianQuoteB.id, agreement: "{}", category: "MAINTENANCE", province: "QC", city: "MONTREAL", location: propertyB.address, description: "Another customer's work", internalNotes: "DO NOT DISCLOSE", status: "SCHEDULED", technicianId: technicianB.id, startsAt: futureStart, endsAt: futureEnd } });
 
