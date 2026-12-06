@@ -1,5 +1,5 @@
 import { provinces } from "../../../shared/regions";
-import {Wordmark} from "@/components/PublicChrome";
+import {MobileDock, Wordmark} from "@/components/PublicChrome";
 import Commercial from "./Commercial";
 import { useEffect, useState } from "react";
 import axios from "axios";
@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Bell, Calendar, Download, Phone, User, MapPin, Mail, Filter, LogOut, Trash2, Eye, Save, Star, KeyRound, MessageCircle, Upload, FileText, Send, RefreshCw, X, ImageIcon } from "lucide-react";
+import { House, HardHat, ClipboardList, Bell, Calendar, Download, Phone, User, MapPin, Mail, Filter, LogOut, Trash2, Eye, Save, Star, KeyRound, MessageCircle, Upload, FileText, Send, RefreshCw, X, ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Booking, BookingStatus, BookingUpdateRequest, ContentItem, ContentItemRequest, ManualBookingRequest, Review, ReviewStatus, SmsDraft } from "@shared/types";
 import { formatBookingDisplayId } from "@shared/booking-code";
@@ -1986,6 +1986,12 @@ export default function Admin() {
 
   return (
     <div className="admin-dashboard-shell min-h-screen max-w-full overflow-x-hidden bg-[#f7efe4]">
+      <MobileDock label="Operations shortcuts" links={[
+        { href: "/admin", label: "Dashboard", icon: House },
+        { href: "/admin/commercial#bookings", label: "Requests", icon: ClipboardList },
+        { href: "/admin/recruitment", label: "Technicians", icon: HardHat },
+        { href: "/admin/coverage", label: "Coverage", icon: MapPin },
+      ]}/>
       <nav className="fd-staff-rail" aria-label="Operations navigation">
         <a className="fd-staff-brand" href="/admin"><Wordmark/></a>
         <strong>Operations platform</strong>

@@ -120,22 +120,22 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                 {[
                   [
                     "door-repair",
-                    "doors",
+                    "door-lever",
                     local("Door repair", "Réparation de portes"),
                   ],
                   [
                     "entry-door-installation",
-                    "entry",
+                    "door-install",
                     local("Door installation", "Installation de portes"),
                   ],
                   [
                     "door-alignment",
-                    "technician",
+                    "hinge",
                     local("Door alignment", "Réglage de portes"),
                   ],
                   [
                     "lock-rekeying",
-                    "doors",
+                    "door-lever",
                     local("Locks & hardware", "Serrures et quincaillerie"),
                   ],
                 ].map(([service, photo, label]) => (

@@ -1,4 +1,4 @@
-import { PublicHeader } from "@/components/PublicChrome";
+import { PublicHeader, PublicFooter } from "@/components/PublicChrome";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, MapPin, ShieldCheck, Wrench } from "lucide-react";
 import axios from "axios";
@@ -93,6 +93,7 @@ export function TechnicianApplicationPage() {
         </ol>
       </aside>
     </div>
+    <PublicFooter/>
   </main>;
 }
 

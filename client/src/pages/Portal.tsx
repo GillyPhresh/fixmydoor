@@ -1,5 +1,5 @@
-import {Wordmark, scene} from "@/components/PublicChrome";
-import { CalendarDays, ClipboardList, FileText, Printer, Wrench } from "lucide-react";
+import {MobileDock, Wordmark, scene} from "@/components/PublicChrome";
+import { CalendarDays, ClipboardList, FileText, Printer, Wrench, House, UserRound } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import axios from "axios";
@@ -378,6 +378,17 @@ export default function Portal() {
         </Card>}
       </div>
     </>}
+    <MobileDock label={t("Your services, organized")} links={[
+      { href: "#portal-overview", label: language === "FR" ? "Accueil" : "Home", icon: House },
+      ...(technician ? [
+        { href: "#portal-work", label: language === "FR" ? "Missions" : "Jobs", icon: Wrench },
+        { href: "#portal-profile", label: language === "FR" ? "Profil" : "Profile", icon: UserRound },
+      ] : [
+        { href: "#portal-bookings", label: language === "FR" ? "Demandes" : "Bookings", icon: CalendarDays },
+        { href: "#portal-quotes", label: language === "FR" ? "Devis" : "Quotes", icon: ClipboardList },
+        { href: "#portal-invoices", label: t("Invoices"), icon: FileText },
+      ]),
+    ]}/>
     <footer className="portal-footer">FixMyDoor Services · Montréal, Québec · <a href="/privacy-policy">Privacy</a> · <a href="/terms-and-conditions">Terms</a></footer>
   </main>;
 }

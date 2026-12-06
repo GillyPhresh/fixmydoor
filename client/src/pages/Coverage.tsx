@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { PublicHeader } from "@/components/PublicChrome";
+import { PublicHeader, PublicFooter } from "@/components/PublicChrome";
 import { useDesignLanguage } from "@/components/language";
 import { provinces } from "../../../shared/regions";
 import "./commercial.css";
@@ -252,6 +252,7 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
           </ul>
         )}
       </main>
+      {!staff && <PublicFooter/>}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { SOCIAL_LINKS } from "@/lib/socialLinks";
 import { provinces } from "../../../shared/regions";
 import {useDesignLanguage} from "@/components/language";
 import { PublicHeader, PublicFooter, scene } from "@/components/PublicChrome";
@@ -20,11 +21,9 @@ import {
   Bell,
   Building2,
   CheckCircle2,
-  Facebook,
   FileText,
   Flag,
   Globe2,
-  Instagram,
   Mail,
   MapPin,
   Maximize2,
@@ -38,7 +37,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   Star,
-  Twitter,
   Upload,
   X,
   Zap,
@@ -123,26 +121,6 @@ const YELLOWPAGES_REVIEW_KEY = "SCJnqHOI4KiGuuW2pla2nj9B9bDxhs";
 const YELLOWPAGES_LOCATION_ID = "6286613";
 const YELLOWPAGES_PROFILE_URL = "https://www.yellowpages.ca/bus/Quebec/Montreal/FixMyDoor-Services/105313756.html";
 const GOOGLE_REVIEW_URL = "https://g.page/r/CeZinY_kV0VcEAE/review";
-const SOCIAL_LINKS = [
-  {
-    platform: "instagram",
-    label: "Instagram",
-    href: "https://www.instagram.com/fixmydoor_services?igsh=MWpqdXVmZDI2a3dyYw%3D%3D&utm_source=fixmydoor.ca&utm_medium=social_link&utm_campaign=montreal_quebec_canada",
-    Icon: Instagram,
-  },
-  {
-    platform: "x",
-    label: "X (Twitter)",
-    href: "https://x.com/fixmydoor?s=11",
-    Icon: Twitter,
-  },
-  {
-    platform: "facebook",
-    label: "Facebook",
-    href: "https://www.facebook.com/share/1Mc9zS8fXa/?mibextid=wwXIfr",
-    Icon: Facebook,
-  },
-] as const;
 const NOTIFICATION_CHOICE_KEY = "fixmydoor-push-choice-v1";
 const NOTIFICATION_REMINDER_KEY = "fixmydoor-push-reminder-v1";
 const NOTIFICATION_REMINDER_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -2443,7 +2421,7 @@ export default function Home({bookingOnly = false}: {bookingOnly?: boolean}) {
           </div>
   );
   if (bookingOnly) return <div className="fd-public"><PublicHeader/><main>
-    <section className="fd-book-banner"><div className="fd-bound"><h1>{isQuote ? local("Request a quotation","Demander un devis") : local("Request a Repair","Demander une réparation")}</h1><p>{local("Home and property services in Montréal and surrounding areas.","Services résidentiels et immobiliers à Montréal et dans les environs.")}</p></div></section>
+    <section className="fd-book-banner"><div className="fd-bound"><h1>{isQuote ? local("Request a quotation","Demander un devis") : local("Request a Repair","Demander une réparation")}</h1><p>{local("Tell us what needs fixing. We’ll check local availability and follow up with the next steps.","Décrivez le problème. Nous vérifierons la disponibilité dans votre secteur et vous indiquerons la suite.")}</p></div></section>
     {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Our team will review your request and confirm the next steps.","Notre équipe examinera votre demande et confirmera les prochaines étapes.")}</p>{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
     <div className="fd-wizard fd-bound"><aside><h2>{local("Your request","Votre demande")}</h2><ol>{steps.map((label,i)=><li key={label} aria-current={i===step?"step":undefined}><span>{i+1}</span>{i<step?<button onClick={()=>moveStep(i)}>{label}</button>:label}</li>)}</ol></aside>{bookingForm}<aside><img alt="" src={scene("entry")}/><h2>{local("What happens next?","Prochaines étapes")}</h2><p>{local("We review your details, discuss the quote and confirm scheduling with you.","Nous examinons votre demande, discutons du devis et confirmons le rendez-vous avec vous.")}</p><a href="tel:+14383471823">+1 (438) 347-1823</a></aside></div>}
     </main><PublicFooter/></div>;

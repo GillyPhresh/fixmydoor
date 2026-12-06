@@ -165,7 +165,8 @@
   overflow: hidden;
   background: #faebd7;
 }
-.fd-photo-hero > img {
+.fd-photo-hero > img,
+.fd-photo-hero > picture > img {
   position: absolute;
   right: 0;
   inset-block: 0;
@@ -450,7 +451,8 @@
   .fd-photo-hero:before {
     display: none;
   }
-  .fd-photo-hero > img {
+  .fd-photo-hero > img,
+.fd-photo-hero > picture > img {
     order: 2;
     position: static;
     width: 100%;
@@ -578,7 +580,7 @@
 .fd-book-banner {
   background:
     linear-gradient(90deg, #331a0df0 5%, #512b12d9 48%, transparent),
-    url("/brand-scenes/entry.webp") center 44% / cover;
+    url("/brand-scenes/booking-door.webp") right center / cover;
   color: white;
   padding: 45px 0;
 }
@@ -981,3 +983,173 @@
  .admin-dashboard-shell .fd-admin-header>div:nth-child(2)>div:first-child{display:none}
  .admin-dashboard-shell .fd-admin-header>div:nth-child(3){margin:0}
 }
+
+.fd-mobile-dock,
+.fd-service-shortcuts {
+  display: none;
+}
+.fd-footer-brand p {
+  max-width: 24ch;
+  line-height: 1.55;
+}
+.fd-copyright {
+  display: block;
+  margin: 22px auto 0;
+  padding: 14px 4vw 0;
+  border-top: 1px solid #8c6848;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .fd-header-inner .fd-sign,
+  .fd-public-header .fd-utility {
+    display: none;
+  }
+  .fd-header-inner .fd-lang {
+    margin-left: auto;
+  }
+  .fd-header-inner .fd-menu-toggle {
+    order: 4;
+    margin-left: 0;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .fd-photo-hero > img,
+.fd-photo-hero > picture > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-position: center;
+    z-index: -2;
+  }
+  .fd-photo-hero:before {
+    display: block;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(100deg, #28140df2, #341c10bd 60%, #351e1155);
+  }
+  .fd-hero-inner {
+    color: white;
+    padding-block: 28px;
+  }
+  .fd-hero-inner .fd-ribbon { color: #ffe7bb; }
+  .fd-photo-hero .fd-benefits { display: none; }
+  .fd-photo-hero .fd-ctas { display: grid; margin-top: 18px; }
+  .fd-photo-hero .fd-outline {
+    background: #331b0f70;
+    border-color: #fff6e8;
+    color: white;
+  }
+  .fd-service-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: #fff5e7;
+    border-bottom: 1px solid #e6d4bd;
+  }
+  .fd-service-shortcuts a {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 5px;
+    text-align: center;
+    padding: 10px 3px;
+    color: #502c16;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 650;
+  }
+  .fd-service-shortcuts svg { width: 22px; color: #a25e0c; }
+  .fd-service-cards { grid-template-columns: 1fr; }
+  .fd-service-cards > a {
+    display: grid;
+    grid-template-columns: 31% 1fr;
+    align-items: stretch;
+  }
+  .fd-service-cards img { height: 100%; min-height: 86px; }
+  .fd-service-cards a > div { align-items: center; }
+  .fd-service-cards a > div > svg:first-child { display: none; }
+  .fd-service-cards .fd-round { display: block; flex: none; margin-left: auto; }
+  .fd-promos { grid-template-columns: 1fr; }
+  .fd-promos a > div { width: 68%; padding: 14px; }
+  .fd-public-footer { background: linear-gradient(125deg, #603514, #392013); }
+  .fd-public-footer .fd-footer-brand { grid-column: 1 / -1; }
+  .fd-public-footer section a { padding-block: 4px; overflow-wrap: anywhere; }
+  .fd-public-footer .fd-footer-brand p { max-width: 42ch; }
+  .fd-public-footer, .fd-dashboard .portal-footer, .admin-dashboard-shell:has(.fd-mobile-dock) {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .fd-mobile-dock {
+    position: fixed;
+    z-index: 35;
+    inset: auto 0 0;
+    display: flex;
+    background: #442614;
+    color: #fff6e7;
+    padding: 3px 5px calc(3px + env(safe-area-inset-bottom));
+    box-shadow: 0 -2px 12px #321c131c;
+  }
+  .fd-mobile-dock a {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    gap: 3px;
+    align-content: center;
+    justify-items: center;
+    font-size: 12px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .fd-mobile-dock svg { width: 20px; height: 20px; }
+  .fd-mobile-dock a[aria-current], .fd-mobile-dock a:focus-visible { color: #ffcf71; }
+  .fd-dashboard-summary article:has(.fd-hot) > div {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .fd-book-banner { padding-block: 25px; }
+  .fd-filters { flex-wrap: nowrap; overflow-x: auto; padding: 4px 0; }
+  .fd-filters button { flex: none; min-height: 44px; }
+}
+
+@media (max-width: 760px) {
+  .fd-recruit:not(.fd-review) .fd-recruit-intro {
+    background: linear-gradient(90deg, #28180eee, #28180ea6 68%, #28180e88),
+      url("/brand-scenes/network.webp") center 32% / cover;
+    color: white;
+  }
+  .fd-recruit:not(.fd-review) .fd-recruit-intro :is(h1,p) { color: white; }
+  .fd-wizard aside:first-child ol {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 8px;
+  }
+  .fd-wizard aside:first-child li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    line-height: 1.2;
+  }
+  .portal-page.fd-dashboard .portal-metrics {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+@media (min-width: 761px) {
+  .fd-public-footer > div { grid-template-columns: 1.3fr repeat(5,minmax(0,1fr)); }
+}
+.fd-footer-updates a { color: #ffe3ad; text-decoration: underline; }
+
+.fd-footer-social { display: flex; gap: 6px; }
+.fd-public-footer .fd-footer-social a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ae8558;
+  border-radius: 50%;
+}
+.fd-footer-social svg { width: 18px; height: 18px; }

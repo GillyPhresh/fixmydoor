@@ -135,7 +135,10 @@ export default function CanadianHome() {
       <PublicHeader />
       <main>
         <section className="fd-photo-hero">
-          <img alt="" fetchPriority="high" src={scene("technician")} />
+          <picture>
+            <source media="(max-width: 760px)" srcSet={scene("porch")} />
+            <img alt="" fetchPriority="high" src={scene("technician")} />
+          </picture>
           <div className="fd-hero-inner">
             <div>
               <span className="fd-ribbon">
@@ -183,6 +186,11 @@ export default function CanadianHome() {
             </div>
           </div>
         </section>
+        <nav className="fd-service-shortcuts" aria-label={local("Service categories", "Catégories de services")}>
+          {publicServices.filter(service => service.image !== "doors").map(service => (
+            <a key={service.href} href={service.href}><service.icon aria-hidden="true" />{i ? service.fr : service.en}</a>
+          ))}
+        </nav>
         <section className="fd-home-catalog fd-bound">
           <div className="fd-section-intro">
             <small>{local("Our services", "Nos services")}</small>

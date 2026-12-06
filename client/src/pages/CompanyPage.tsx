@@ -60,7 +60,7 @@ export default function CompanyPage({
         "Tell us about your repair, booking or property enquiry.",
         "Parlez-nous de votre réparation, rendez-vous ou projet immobilier."
       ),
-      "remote",
+      "helpdesk",
     ],
     faq: [
       local("Frequently asked questions", "Questions fréquentes"),
@@ -68,7 +68,7 @@ export default function CompanyPage({
         "Answers about services, booking and your account.",
         "Des réponses sur nos services, vos rendez-vous et votre compte."
       ),
-      "repairs",
+      "faq",
     ],
   }[page];
   return (
