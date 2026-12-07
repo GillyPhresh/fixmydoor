@@ -1,4 +1,6 @@
 import "./canadian.css";
+import { MobileDock, Wordmark } from "@/components/PublicChrome";
+import { House, ClipboardList, CalendarDays, HardHat } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import axios from "axios";
@@ -645,13 +647,13 @@ export default function Commercial() {
   return (
     <main className="cm-shell fd-operations" lang={language} data-no-translate>
       <header>
-        <a href="/admin">← {t("Admin dashboard", "Tableau de bord")}</a>
+        <a href="/admin" aria-label={t("Admin dashboard", "Tableau de bord")}><Wordmark /></a>
         <button onClick={() => setLanguage(fr ? "en" : "fr")}>
           {fr ? "English" : "Français"}
         </button>
       </header>
       <h1>{t("Service management", "Gestion des services")}</h1>
-      <nav aria-label={t("Service management", "Gestion des services")}>
+      <nav className="cm-section-links" aria-label={t("Service management", "Gestion des services")}>
         <a href="#overview">{t("Overview", "Vue d’ensemble")}</a>
         {Object.entries(directories).map(([k, labels]) => (
           <a
@@ -1740,6 +1742,12 @@ export default function Commercial() {
           </>
         )}
       </fieldset>
+      <MobileDock label={t("Operations shortcuts","Raccourcis de gestion")} links={[
+        { href: "#overview", label: t("Dashboard","Accueil"), icon: House },
+        { href: "#bookings", label: t("Requests","Demandes"), icon: ClipboardList },
+        { href: "#delivery", label: t("Dispatch","Affectations"), icon: CalendarDays },
+        { href: "/admin/recruitment", label: t("Technicians","Techniciens"), icon: HardHat },
+      ]}/>
     </main>
   );
 }

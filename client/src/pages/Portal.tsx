@@ -295,7 +295,7 @@ export default function Portal() {
       </article>
       <article><h2>{language === "FR" ? "Actions rapides" : "Quick actions"}</h2><div>
         {technician ? <a className="fd-hot" href="#portal-profile">{t("Availability")}</a> :
-        <><a className="fd-hot" href="#portal-requests">{t("Request a service")}</a><a className="fd-outline" href="#portal-quotes">{t("Quotations")}</a><a className="fd-outline" href="#portal-invoices">{t("Invoices")}</a></>}
+        <><a className="fd-hot" href="#portal-requests">{t("Request a service")}</a><a className="fd-outline" href="#portal-bookings">{language === "FR" ? "Mes demandes" : "My bookings"}</a><a className="fd-outline" href="#portal-quotes">{t("Quotations")}</a><a className="fd-outline" href="#portal-invoices">{t("Invoices")}</a></>}
       </div></article>
     </section>
     {notice && <div className="portal-notice" role="status">{notice}</div>}{error && <div className="portal-error" role="alert">{error}</div>}

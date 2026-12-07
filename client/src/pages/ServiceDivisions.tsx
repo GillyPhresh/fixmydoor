@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { areas } from "@shared/service-divisions";
 import { useDesignLanguage } from "@/components/language";
@@ -9,6 +9,8 @@ import {
   scene,
 } from "@/components/PublicChrome";
 import NotFound from "./NotFound";
+
+const Booking = lazy(() => import("./Home"));
 
 const images: Record<string, string> = {
   "door-repair": "doors",
@@ -114,6 +116,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
             </section>
           )}
           {area?.slug === "door-repair" && (
+            <div className="fd-door-layout">
             <section className="fd-door-options">
               <h2>{local("Our door services", "Nos services de portes")}</h2>
               <div>
@@ -146,6 +149,10 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                 ))}
               </div>
             </section>
+            <Suspense fallback={<a href={area.href}>{area.action[i]}</a>}>
+              <Booking bookingOnly doorService />
+            </Suspense>
+            </div>
           )}
           <section className="fd-directory">
             <h2>
