@@ -41,7 +41,7 @@ export default function GhanaBranch() {
         "@id": `${canonicalUrl}#ghana-branch`,
         name: "FixMyDoor Services Ghana",
         url: canonicalUrl,
-        logo: `${SITE_URL}/img5150-transparent.png`,
+        logo: `${SITE_URL}/fixmydoor-official-logo.png?v=20261211`,
         image: `${SITE_URL}/og-fixmydoor-service.jpg`,
         description: pageDescription,
         telephone: GHANA_PHONE_TEL,
@@ -120,7 +120,7 @@ export default function GhanaBranch() {
         <div className="container flex max-w-[1180px] items-center justify-between gap-3 py-2.5">
           <Link href="/" className="flex min-w-0 items-center gap-3">
             <span className="inline-flex h-14 items-center justify-center rounded-2xl border border-white/70 bg-white px-2 shadow-sm">
-              <img src="/img5150-transparent.png" alt="FixMyDoor Services" className="h-12 w-auto object-contain" />
+              <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor Services" className="h-12 w-auto object-contain" />
             </span>
             <span className="hidden min-[430px]:block">
               <span className="block font-display text-base font-bold text-secondary">FixMyDoor Services Ghana</span>

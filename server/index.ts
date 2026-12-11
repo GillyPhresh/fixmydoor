@@ -642,7 +642,7 @@ function renderPageStructuredData(pagePath: string) {
           "@id": `${canonicalUrl}#ghana-branch`,
           "name": "FixMyDoor Services Ghana",
           "url": canonicalUrl,
-          "logo": `${publicBaseUrl}/img5150-transparent.png`,
+          "logo": `${publicBaseUrl}/fixmydoor-official-logo.png?v=20261211`,
           "image": getPublicImageUrl(),
           "description": localizedPage.description,
           "telephone": "+233559004048",
@@ -715,7 +715,7 @@ function renderPageStructuredData(pagePath: string) {
         "@id": `${publicBaseUrl}/#business`,
         "name": "FixMyDoor Services",
         "url": publicBaseUrl,
-        "logo": `${publicBaseUrl}/img5150-transparent.png`,
+        "logo": `${publicBaseUrl}/fixmydoor-official-logo.png?v=20261211`,
         "image": getPublicImageUrl(),
         "description": "Door repairs, door installations, furniture repairs, lock rekeying, and hardware sourcing in Montreal, Quebec, Canada.",
         "telephone": "+14383471823",
@@ -948,7 +948,7 @@ function renderServiceFallbackMain(pagePath: string) {
   const faqs = buildServiceFaqs(servicePage);
 
   return `<main data-seo-fallback="true" style="font-family: Arial, sans-serif; max-width: 980px; margin: 0 auto; padding: 32px 18px; color: #2f241c;">
-        <img src="/img5150-transparent.png" alt="FixMyDoor Services logo" style="width: 180px; height: auto;" />
+        <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor Services logo" style="width: 180px; height: auto;" />
         <p style="font-weight: 700; color: #b46532; text-transform: uppercase; letter-spacing: .08em;">${escapeHtml(servicePage.eyebrow)}</p>
         <h1>${escapeHtml(servicePage.title)}</h1>
         <p>${escapeHtml(servicePage.description)}</p>
@@ -998,7 +998,7 @@ function renderIndexHtmlForPath(template: string, pagePath = "/") {
   if (isAdminPath) {
     html = html
       .replace(/<link id="fixmydoor-manifest" rel="manifest" href="[^"]*" \/>/, '<link id="fixmydoor-manifest" rel="manifest" href="/admin-manifest.json" />')
-      .replace(/<link id="fixmydoor-apple-touch-icon" rel="apple-touch-icon" href="[^"]*" \/>/, '<link id="fixmydoor-apple-touch-icon" rel="apple-touch-icon" href="/icons/admin-icon-v2-192x192.png" />')
+      .replace(/<link id="fixmydoor-apple-touch-icon" rel="apple-touch-icon" href="[^"]*" \/>/, '<link id="fixmydoor-apple-touch-icon" rel="apple-touch-icon" href="/icons/fixmydoor-official-192.png" />')
       .replace(/<meta name="application-name" content="[^"]*" \/>/, '<meta name="application-name" content="FixMyDoor Admin Dashboard" />')
       .replace(/<meta name="apple-mobile-web-app-title" content="[^"]*" \/>/, '<meta name="apple-mobile-web-app-title" content="FixMyDoor Admin" />')
       .replace(/<meta name="theme-color" content="[^"]*" \/>/, '<meta name="theme-color" content="#2F241C" />')
@@ -1219,7 +1219,7 @@ function renderQuoteInvoiceHtml(booking: Booking, nonce: string) {
   <section class="page">
     <header>
       <div>
-        <img src="/img5150-transparent.png" alt="FixMyDoor" />
+        <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor" />
         <p>Door & Furniture Repair Services</p>
       </div>
       <div>
@@ -1445,7 +1445,7 @@ async function startServer() {
       req.path.startsWith("/uploads/") ||
       req.path.startsWith("/locales/") ||
       req.path === "/favicon.ico" ||
-      req.path === "/fixmydoor-favicon-v2.png" ||
+      req.path === "/icons/fixmydoor-official-192.png" ||
       req.path === "/sw.js" ||
       req.path === "/app-shell.js" ||
       req.path === "/manifest.json" ||

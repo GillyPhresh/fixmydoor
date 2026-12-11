@@ -1,4 +1,4 @@
-const CACHE_NAME = "fixmydoor-v10";
+const CACHE_NAME = "fixmydoor-v11";
 const URLS_TO_CACHE = [
   "/",
   "/door-repair",
@@ -10,18 +10,13 @@ const URLS_TO_CACHE = [
   "/app-shell.js",
   "/manifest.json",
   "/admin-manifest.json",
-  "/fixmydoor-favicon-v2.png",
-  "/favicon-512-v2.png",
-  "/icons/main-icon-v2-72x72.png",
-  "/icons/main-icon-v2-96x96.png",
-  "/icons/main-icon-v2-128x128.png",
-  "/icons/main-icon-v2-192x192.png",
-  "/icons/main-icon-v2-512x512.png",
-  "/icons/admin-icon-v2-72x72.png",
-  "/icons/admin-icon-v2-96x96.png",
-  "/icons/admin-icon-v2-128x128.png",
-  "/icons/admin-icon-v2-192x192.png",
-  "/icons/admin-icon-v2-512x512.png"
+  "/fixmydoor-official-logo.png?v=20261211",
+  "/brand-scenes/fixmydoor-official-mark.png",
+  "/icons/fixmydoor-official-72.png",
+  "/icons/fixmydoor-official-96.png",
+  "/icons/fixmydoor-official-128.png",
+  "/icons/fixmydoor-official-192.png",
+  "/icons/fixmydoor-official-512.png"
 ];
 
 self.addEventListener("install", (event) => {

@@ -62,7 +62,7 @@ export default function Apex() {
       <header className="mast wrap">
         <a href="/" className="logo">
           <img
-            src="/img5150-transparent.png"
+            src="/fixmydoor-official-logo.png?v=20261211"
             alt="FixMyDoor Services"
             width="1280"
             height="698"

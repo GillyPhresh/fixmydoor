@@ -331,7 +331,7 @@ export default function ServicePage() {
       <nav className="fd-site-nav border-b" aria-label="Main navigation">
         <div className="container flex max-w-[1180px] items-center justify-between gap-2 py-2 sm:gap-4 sm:py-3">
           <Link href="/" className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-            <img src="/img5150-transparent.png" alt="FixMyDoor" className="h-12 w-auto shrink-0 object-contain sm:h-14" />
+            <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor" className="h-12 w-auto shrink-0 object-contain sm:h-14" />
             <span className="hidden min-w-0 max-w-[18rem] min-[430px]:block sm:max-w-[24rem] md:max-w-[32rem]">
               <span className="block truncate font-display text-[0.82rem] font-bold leading-tight text-secondary sm:text-base md:text-lg">
                 FixMyDoor Services | Door & Furniture Repairs

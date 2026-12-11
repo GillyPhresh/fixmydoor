@@ -684,8 +684,8 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
 
     const notificationOptions = {
       body: event.message,
-      icon: "/icons/main-icon-v2-192x192.png",
-      badge: "/icons/main-icon-v2-96x96.png",
+      icon: "/icons/fixmydoor-official-192.png",
+      badge: "/icons/fixmydoor-official-96.png",
       tag: `fixmydoor-${event.type}`,
       renotify: true,
       silent: false,
@@ -737,8 +737,8 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
       await subscribeForPushNotifications(registration);
       registration.showNotification("FixMyDoor notifications are on", {
         body: "Service updates, adverts, and review alerts can now appear on this device.",
-        icon: "/icons/main-icon-v2-192x192.png",
-        badge: "/icons/main-icon-v2-96x96.png",
+        icon: "/icons/fixmydoor-official-192.png",
+        badge: "/icons/fixmydoor-official-96.png",
         tag: "fixmydoor-alerts-enabled",
         renotify: true,
         silent: false,
@@ -1210,7 +1210,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
         "@id": `${SITE_URL}/#business`,
         name: "FixMyDoor Services",
         url: `${SITE_URL}/`,
-        logo: `${SITE_URL}/img5150-transparent.png`,
+        logo: `${SITE_URL}/fixmydoor-official-logo.png?v=20261211`,
         image: `${SITE_URL}/og-fixmydoor-service.jpg`,
         description: "Door repairs, door installations, furniture repairs, lock rekeying, and hardware sourcing in Montreal, Quebec, Canada.",
         telephone: "+1-438-347-1823",
@@ -2445,7 +2445,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
           <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
             <a href="/" className="group flex shrink-0 items-center" aria-label="FixMyDoor Services homepage">
               <span className={`relative inline-flex items-center justify-center rounded-[1.35rem] border border-white/70 bg-white/88 px-2 shadow-[0_12px_26px_rgba(66,40,18,0.12)] ring-1 ring-primary/10 transition-all duration-300 ${headerCompact ? "h-11" : "h-12"} sm:h-16 md:h-20`}>
-                <img src="/img5150-transparent.png" alt="FixMyDoor logo" decoding="async" className={`w-auto object-contain drop-shadow-[0_10px_18px_rgba(66,40,18,0.14)] transition-all duration-300 ${headerCompact ? "h-10" : "h-11"} sm:h-16 md:h-20`} />
+                <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor logo" decoding="async" className={`w-auto object-contain drop-shadow-[0_10px_18px_rgba(66,40,18,0.14)] transition-all duration-300 ${headerCompact ? "h-10" : "h-11"} sm:h-16 md:h-20`} />
                 <span
                   ref={logoPulseRef}
                   className="absolute -right-1 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 shadow-[0_0_0_5px_rgba(16,185,129,0.12),0_0_18px_rgba(16,185,129,0.65)]"
@@ -2535,7 +2535,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
           <div className="overflow-hidden rounded-[24px] border border-primary/18 bg-white shadow-[0_24px_70px_rgba(47,36,28,0.22)]">
             <div className="flex gap-3 bg-[#2f241c] p-4 text-white">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FAF6F0]">
-                <img src="/icons/main-icon-v2-96x96.png" alt="" className="h-9 w-9 object-contain" />
+                <img src="/icons/fixmydoor-official-96.png" alt="" className="h-9 w-9 object-contain" />
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-black uppercase tracking-[0.18em] text-primary">FixMyDoor updates</p>
@@ -3676,7 +3676,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
           <div className="md:hidden">
             <div className="flex items-center gap-2.5 rounded-[18px] border border-primary/18 bg-white/[0.06] p-2.5">
               <div className="flex h-10 w-14 shrink-0 items-center justify-center rounded-[14px] bg-white/90 px-2">
-                <img src="/img5150-transparent.png" alt="FixMyDoor logo" loading="lazy" decoding="async" className="h-8 w-auto object-contain" />
+                <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor logo" loading="lazy" decoding="async" className="h-8 w-auto object-contain" />
               </div>
               <div className="min-w-0">
                 <h3 className="truncate font-display text-base font-bold">FixMyDoor Services</h3>
@@ -3751,7 +3751,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
             <div className="overflow-hidden rounded-[24px] border border-primary/18 bg-[linear-gradient(180deg,_rgba(255,255,255,0.09),_rgba(255,255,255,0.04))] p-3 shadow-[0_14px_36px_rgba(0,0,0,0.14)]">
               <div className="flex items-center gap-3">
                 <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-[18px] bg-white/88 px-2 py-1.5 shadow-[0_10px_20px_rgba(66,40,18,0.1)]">
-                  <img src="/img5150-transparent.png" alt="FixMyDoor logo" loading="lazy" decoding="async" className="h-12 w-auto max-w-full object-contain drop-shadow-[0_8px_12px_rgba(66,40,18,0.16)]" />
+                  <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor logo" loading="lazy" decoding="async" className="h-12 w-auto max-w-full object-contain drop-shadow-[0_8px_12px_rgba(66,40,18,0.16)]" />
                 </div>
                 <div>
                   <h3 className="font-display text-lg font-bold">FixMyDoor Services</h3>

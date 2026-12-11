@@ -10,7 +10,7 @@ export const scene = (name: string) => "/brand-scenes/" + name + ".webp";
 export function Wordmark() {
   return (
     <span className="fd-wordmark">
-      <img className="fd-house-mark" src="/brand-scenes/mark.webp" alt="" />
+      <img className="fd-house-mark" src="/brand-scenes/fixmydoor-official-mark.png" alt="" />
       <span>
         <b>FixMyDoor</b>
         <small>Services</small>

@@ -20,7 +20,7 @@ export default function NotFound() {
       <nav className="border-b border-primary/12 bg-white">
         <div className="container flex max-w-[1180px] items-center justify-between py-3">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/img5150-transparent.png" alt="FixMyDoor logo" className="h-14 w-auto object-contain" />
+            <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor logo" className="h-14 w-auto object-contain" />
             <span className="font-display text-lg font-bold text-secondary">FixMyDoor Services</span>
           </Link>
           <a href="tel:+14383471823" className="hidden rounded-2xl bg-primary px-4 py-2 text-sm font-bold text-white sm:inline-flex">

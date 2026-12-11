@@ -267,10 +267,8 @@ function displayValue(value?: string | null, fallback = "Not specified") {
 
 function getLogoAttachment() {
   const candidates = [
-    resolve(process.cwd(), "client/public/img5150-transparent.png"),
-    resolve(process.cwd(), "client/public/fixmydoor-logo-transparent.png"),
-    resolve(process.cwd(), "dist/public/img5150-transparent.png"),
-    resolve(process.cwd(), "dist/public/fixmydoor-logo-transparent.png"),
+    resolve(process.cwd(), "client/public/fixmydoor-official-logo.png"),
+    resolve(process.cwd(), "dist/public/fixmydoor-official-logo.png"),
   ];
   const logoPath = candidates.find((candidate) => existsSync(candidate));
 
@@ -286,7 +284,7 @@ function getLogoAttachment() {
 function renderEmailLogo(logoAttachment: ReturnType<typeof getLogoAttachment>, options: { marginBottom?: string; textSize?: string; hosted?: boolean } = {}) {
   const marginBottom = options.marginBottom ?? "14px";
   const textSize = options.textSize ?? "30px";
-  const logoSrc = options.hosted ? `${getPublicBaseUrl()}/img5150-transparent.png` : `cid:${LOGO_CID}`;
+  const logoSrc = options.hosted ? `${getPublicBaseUrl()}/fixmydoor-official-logo.png?v=20261211` : `cid:${LOGO_CID}`;
   const content = logoAttachment || options.hosted
     ? `<img src="${logoSrc}" alt="FixMyDoor" width="220" style="${EMAIL_LOGO_IMG_STYLE} background:#ffffff; background-color:#ffffff;" />`
     : `<span style="display:block; color:#6B4423; font-size:${textSize}; font-weight:800; line-height:1.1;">FixMyDoor Services</span>`;

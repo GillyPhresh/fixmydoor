@@ -51,7 +51,7 @@ export default function TrackBooking() {
     <main className="min-h-screen bg-[linear-gradient(135deg,_#f8f1e7,_#ffffff_55%,_#f4e2ca)] px-4 py-8 text-foreground">
       <div className="mx-auto max-w-3xl">
         <a href="/" className="inline-flex items-center gap-3 rounded-2xl bg-white px-4 py-2 shadow-sm">
-          <img src="/img5150-transparent.png" alt="FixMyDoor" className="h-14 w-auto object-contain" />
+          <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor" className="h-14 w-auto object-contain" />
           <span className="font-display text-lg font-bold text-secondary">FixMyDoor Services</span>
         </a>
 

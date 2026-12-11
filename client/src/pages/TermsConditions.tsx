@@ -157,7 +157,7 @@ export default function TermsConditions() {
         <div className="container flex max-w-[1180px] items-center justify-between gap-2 py-2.5 sm:gap-3 sm:py-3">
           <Link href="/" className="flex min-w-0 items-center gap-3">
             <span className="flex h-12 w-16 shrink-0 items-center justify-center rounded-2xl border border-primary/10 bg-[#fffaf2] px-2 shadow-sm sm:h-14 sm:w-20">
-              <img src="/img5150-transparent.png" alt="FixMyDoor Services logo" className="h-10 w-auto object-contain sm:h-12" />
+              <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor Services logo" className="h-10 w-auto object-contain sm:h-12" />
             </span>
             <span className="min-w-0">
               <span className="block truncate font-display text-base font-bold text-secondary sm:text-lg">FixMyDoor Services</span>
