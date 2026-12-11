@@ -2646,9 +2646,11 @@ async function startServer() {
       normalizedPath === "/admin/notify" ||
       normalizedPath === "/admin/commercial" ||
       normalizedPath === "/admin/opportunities" ||
+      normalizedPath === "/admin/coverage" ||
       normalizedPath === "/admin/recruitment" ||
       normalizedPath === "/request-a-repair" ||
       normalizedPath === "/technician-application" ||
+      normalizedPath === "/coverage" ||
       normalizedPath === "/admin/portals" ||
       normalizedPath === "/portal" ||
       normalizedPath === "/portal/login" ||
