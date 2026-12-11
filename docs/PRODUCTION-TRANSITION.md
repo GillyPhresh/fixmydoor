@@ -1,5 +1,17 @@
 # Production transition approval package
 
+## Current recovery status, December 11, 2026
+
+The owner selected the existing private EU Cloudflare bucket and requires continuous service. The earlier maintenance-window proposal below is historical. The encrypted December 11 object contains the legacy archive labelled December 7. Its original capture time is unknown. The independently downloaded ciphertext matched the original SHA-256 and passed authenticated restore with 53 media files, nine migrations, SQLite integrity OK and no foreign-key violations. The owner confirmed deletion of the plaintext R2 object.
+
+On expansion revision `e264c9c`, ten local tests passed across regional coverage, concurrent backup, portable recovery and startup migrations. A synthetic booking succeeded during capture. Staff media writes are temporarily gated during that drill. The live legacy revision has a separate push-store writer as well as the upload writer. Check their paths and consistency requirements before adapting the drill to production. The current production capture command requires quiesced writers. Keep the existing recovery object until a fresh production snapshot and its media have passed independent restore.
+
+### Owner-directed picture backup scope change, December 11, 2026
+
+The owner directed that older customer pictures must not delay the expansion release. The fresh release recovery point therefore covers the live SQLite database only. It was captured online from the verified production revision `025c5f9756aa8556af5a1a2a36e74fd0c3f33ddf`, authenticated with AES-256-GCM, and independently restored. The database contains nine applied migrations and passes SQLite integrity and foreign-key checks. The encrypted database-only artifact is local at `%USERPROFILE%\Downloads\fixmydoor-production-database-only-20261211.fmd` with SHA-256 `80ecd27760a3de23a13f778c6c617855e28e00a5147750f8c465e5317afb4289`. It has not been uploaded to R2. The older encrypted R2 archive remains available with its 53 media files. Existing `/data/uploads` remains mounted and untouched, so the deployment continues using existing files in place. It must not be treated as a current media recovery copy.
+
+The database migration rehearsal preserved existing booking IDs from nine to twenty-four applied migrations, passed SQLite integrity and foreign-key checks, and retained a synthetic booking through startup on the legacy application. The DELETE-journal online-backup rehearsal also preserved a booking accepted during the snapshot. On December 11, the owner instructed the engineer to proceed with the production expansion without waiting for a current picture archive.
+
 ## Phase 5.7 account handoff
 
 Verified the signed-in Cloudflare R2 dashboard. With owner approval, `fixmydoor-staging-backups` was created as private Standard storage with United States jurisdiction, the development URL disabled and no custom domain. The synthetic staging test passed independent encrypted retrieval and restore on 2026-11-22 UTC. See [SECURITY-OPERATIONS.md](SECURITY-OPERATIONS.md) for the object and evidence. Production has no verified recovery point. Do not use the production bucket for synthetic testing.
