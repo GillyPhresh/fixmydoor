@@ -1039,8 +1039,8 @@ export default function Admin() {
       const registration = await subscribeAdminAlerts();
       registration.showNotification("FixMyDoor admin alerts are on", {
         body: "New customer messages and admin updates can now appear on this device.",
-        icon: "/icons/fixmydoor-official-192.png",
-        badge: "/icons/fixmydoor-official-96.png",
+        icon: "/icons/fixmydoor-app-192.png",
+        badge: "/icons/fixmydoor-app-96.png",
         tag: "fixmydoor-admin-alerts-enabled",
         renotify: true,
         silent: false,
@@ -2914,7 +2914,7 @@ export default function Admin() {
           <div className="flex-1">
             <div className="relative">
               <span className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-[0_8px_18px_rgba(66,40,18,0.12)] ring-1 ring-primary/18">
-                <img src="/fixmydoor-door-spanner-mark.png" alt="FixMyDoor search logo" className="h-7 w-7 object-contain" />
+                <img src="/icons/fixmydoor-app-96.png" alt="FixMyDoor search logo" className="h-7 w-7 object-contain" />
               </span>
               <Input
                 placeholder="Search by name, email, phone, or address..."

@@ -17,7 +17,7 @@
     appleTitle.setAttribute("content", isAdminApp ? "FixMyDoor Admin" : "FixMyDoor");
   }
   if (appleIcon) {
-    appleIcon.setAttribute("href", "/icons/fixmydoor-official-192.png");
+    appleIcon.setAttribute("href", "/icons/fixmydoor-app-180.png");
   }
   if (themeColor) {
     themeColor.setAttribute("content", isAdminApp ? "#2F241C" : "#6B4423");

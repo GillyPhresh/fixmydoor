@@ -684,8 +684,8 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
 
     const notificationOptions = {
       body: event.message,
-      icon: "/icons/fixmydoor-official-192.png",
-      badge: "/icons/fixmydoor-official-96.png",
+      icon: "/icons/fixmydoor-app-192.png",
+      badge: "/icons/fixmydoor-app-96.png",
       tag: `fixmydoor-${event.type}`,
       renotify: true,
       silent: false,
@@ -737,8 +737,8 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
       await subscribeForPushNotifications(registration);
       registration.showNotification("FixMyDoor notifications are on", {
         body: "Service updates, adverts, and review alerts can now appear on this device.",
-        icon: "/icons/fixmydoor-official-192.png",
-        badge: "/icons/fixmydoor-official-96.png",
+        icon: "/icons/fixmydoor-app-192.png",
+        badge: "/icons/fixmydoor-app-96.png",
         tag: "fixmydoor-alerts-enabled",
         renotify: true,
         silent: false,
@@ -2535,7 +2535,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
           <div className="overflow-hidden rounded-[24px] border border-primary/18 bg-white shadow-[0_24px_70px_rgba(47,36,28,0.22)]">
             <div className="flex gap-3 bg-[#2f241c] p-4 text-white">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FAF6F0]">
-                <img src="/icons/fixmydoor-official-96.png" alt="" className="h-9 w-9 object-contain" />
+                <img src="/icons/fixmydoor-app-96.png" alt="" className="h-9 w-9 object-contain" />
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-black uppercase tracking-[0.18em] text-primary">FixMyDoor updates</p>
