@@ -1573,3 +1573,11 @@
   .fd-home-catalog .fd-service-cards > a,
   .fd-public-footer .fd-footer-social a { transition: none; }
 }
+
+.fd-home-catalog .fd-service-cards > a:focus-visible {
+  outline: 3px solid #874710;
+  outline-offset: 4px;
+}
+.fd-home-catalog .fd-service-cards img {
+  border-radius: 0 0 28px 0;
+}

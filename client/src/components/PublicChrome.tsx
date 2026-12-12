@@ -7,17 +7,17 @@ import "../pages/canadian.css";
 export const bookingUrl = "/request-a-repair";
 const photoByScene: Record<string, string> = {
   technician: "door-repair",
-  doors: "door-repair",
+  doors: "catalog-modern-wood-main-entrance-door",
   porch: "door-repair",
   "door-repair": "door-repair",
   "door-lever": "hardware-parts",
   "door-install": "door-installation",
   hinge: "door-repair",
   entry: "door-repair",
-  furniture: "furniture-assembly",
-  repairs: "home-repairs",
-  property: "property-maintenance",
-  commercial: "commercial-services",
+  furniture: "catalog-bedroom-furniture-installation",
+  repairs: "catalog-front-door-locksmith-rekeying",
+  property: "catalog-modern-farmhouse-entry-door",
+  commercial: "catalog-built-in-office-furniture",
   maintenance: "recurring-maintenance",
   remote: "remote-consultations",
   helpdesk: "remote-consultations",
@@ -28,6 +28,11 @@ const photoByScene: Record<string, string> = {
 };
 
 const photoAlt: Record<string, [string, string]> = {
+  "catalog-built-in-office-furniture": ["Fitted office cabinetry and open shelves", "Armoires et étagères intégrées dans un bureau"],
+  "catalog-modern-farmhouse-entry-door": ["Covered porch with a glazed entry door", "Porche couvert avec porte d’entrée vitrée"],
+  "catalog-front-door-locksmith-rekeying": ["Hands fitting hardware to a wooden door", "Pose de quincaillerie sur une porte en bois"],
+  "catalog-bedroom-furniture-installation": ["Upholstered bed in a furnished bedroom", "Lit rembourré dans une chambre aménagée"],
+  "catalog-modern-wood-main-entrance-door": ["Wood entry door framed by pale stone", "Porte d’entrée en bois encadrée de pierre claire"],
   "door-repair": [
     "Illustrative stock photo of a worker fitting a metal hinge.",
     "Photo illustrative sous licence d’un ouvrier qui ajuste une charnière métallique.",
