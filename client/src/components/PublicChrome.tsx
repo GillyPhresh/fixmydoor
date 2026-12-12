@@ -137,8 +137,14 @@ export function PublicHeader() {
     <header className="fd-public-header">
       <div className="fd-utility">
         <div>
-          <span>
-            <MapPin /> <a href="/coverage">{local("Check service coverage","Vérifier le secteur desservi")}</a>
+          <span className="fd-utility-location">
+            <MapPin /> Montréal, Québec, Canada
+          </span>
+          <span className="fd-utility-expansion">
+            {local(
+              "Requests welcome across Canada · on-site visits where approved local coverage is available",
+              "Demandes acceptées partout au Canada · visites selon la couverture locale approuvée"
+            )}
           </span>
           <a href="tel:+14383471823">
             <Phone /> +1 (438) 347-1823
@@ -195,10 +201,10 @@ export function PublicFooter() {
   return (
     <>
     <footer className="fd-public-footer">
-      <div>
+      <div className="fd-footer-grid">
         <section className="fd-footer-brand">
           <a href="/"><Wordmark /></a>
-          <p>{local("Canadian door, furniture and property maintenance services.", "Services canadiens de réparation de portes et de meubles et d’entretien immobilier.")}</p>
+          <p>{local("Your Montréal-based team for door, furniture and property repairs across Canada. On-site visits depend on approved local coverage.", "Votre équipe établie à Montréal pour les réparations de portes, de meubles et immobilières partout au Canada. Les visites dépendent de la couverture locale approuvée.")}</p>
           <div className="fd-footer-social">
             {SOCIAL_LINKS.map(({ href, label, Icon }) => (
               <a key={href} href={href} aria-label={label}><Icon aria-hidden="true" /></a>
@@ -206,16 +212,14 @@ export function PublicFooter() {
           </div>
         </section>
         <section>
-          <b>Services</b>
+          <b>{local("Our services", "Nos services")}</b>
           <a href="/services/door-repair">{local("Door repair & installation", "Réparation et installation de portes")}</a>
           <a href="/services/furniture">{local("Furniture services", "Services de meubles")}</a>
+          <a href="/services/home-repairs">{local("Home repairs", "Réparations résidentielles")}</a>
+          <a href="/services/property-care">{local("Property maintenance", "Entretien immobilier")}</a>
           <a href="/services/commercial">{local("Commercial services", "Services commerciaux")}</a>
-          <a href="/services">{local("Service directory", "Répertoire")}</a>
           <a href="/services/remote">
             {local("Remote consultations", "Consultations à distance")}
-          </a>
-          <a href="/#shop">
-            {local("Doors & hardware", "Portes et quincaillerie")}
           </a>
         </section>
         <section>
@@ -228,34 +232,19 @@ export function PublicFooter() {
           <a href="/portal/login">
             {local("Account sign in", "Espace client")}
           </a>
-          <a href="/#before-after">
-            {local("Recent projects", "Projets récents")}
-          </a>
-          <a href="/#testimonials">{local("Reviews", "Avis")}</a>
+          <a href="/faq">FAQ</a>
         </section>
         <section>
-          <b>Contact</b>
+          <b>{local("Contact us", "Nous joindre")}</b>
           <a href="tel:+14383471823">+1 (438) 347-1823</a>
           <a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a>
-          <span>Montréal, Québec</span>
-        </section>
-        <section>
-          <b>{local("Resources", "Ressources")}</b>
-          <a href="/faq">FAQ</a>
-          <a href="/privacy-policy">
-            {local("Privacy policy", "Confidentialité")}
-          </a>
-          <a href="/terms-and-conditions">
-            {local("Terms of service", "Conditions")}
-          </a>
-          <a href="/ghana-branch">
-            {local("Ghana branch", "Succursale au Ghana")}
-          </a>
+          <span>{local("Montréal, Québec, Canada", "Montréal, Québec, Canada")}</span>
+          <a href="/coverage">{local("Check service availability", "Vérifier la disponibilité")}</a>
         </section>
         <section className="fd-footer-updates">
-          <b>{local("Stay updated", "Restez au courant")}</b>
-          <p>{local("Follow service availability in your area.", "Suivez la disponibilité des services dans votre secteur.")}</p>
-          <a href="/coverage">{local("Check my area", "Vérifier mon secteur")} →</a>
+          <b>{local("Find service in your area", "Trouver un service dans votre secteur")}</b>
+          <p>{local("Check whether an approved technician currently serves your postal area before requesting an on-site visit.", "Vérifiez si un technicien approuvé dessert actuellement votre secteur postal avant de demander une visite.")}</p>
+          <a className="fd-footer-coverage" href="/coverage">{local("Check service coverage", "Vérifier les secteurs desservis")} <ArrowRight aria-hidden="true" /></a>
         </section>
       </div>
       <p className="fd-photo-disclosure">
@@ -264,7 +253,13 @@ export function PublicFooter() {
           "Certaines photos du site sont des images d’illustration sous licence. Les personnes photographiées ne sont pas des employés, partenaires ou clients confirmés de FixMyDoor, et les photos ne montrent pas des travaux réalisés par FixMyDoor."
         )}
       </p>
-      <small className="fd-copyright">© {new Date().getFullYear()} FixMyDoor Services · Montréal, Québec, Canada</small>
+      <div className="fd-footer-bottom">
+        <small className="fd-copyright">© {new Date().getFullYear()} FixMyDoor Services · {local("All rights reserved.", "Tous droits réservés.")}</small>
+        <nav aria-label={local("Legal links", "Liens juridiques")}>
+          <a href="/privacy-policy">{local("Privacy policy", "Confidentialité")}</a>
+          <a href="/terms-and-conditions">{local("Terms of service", "Conditions d’utilisation")}</a>
+        </nav>
+      </div>
     </footer>
     <MobileDock label={local("Main shortcuts", "Raccourcis principaux")} links={[
       { href: "/", label: local("Home", "Accueil"), icon: House },

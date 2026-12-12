@@ -13,6 +13,8 @@ import {
   Award,
   ClipboardList,
   HardHat,
+  Languages,
+  LayoutGrid,
 } from "lucide-react";
 import {
   PublicHeader,
@@ -27,10 +29,10 @@ export const publicServices = [
   {
     image: "doors",
     icon: DoorOpen,
-    en: "Door services",
-    fr: "Services de portes",
+    en: "Door repair & installation",
+    fr: "Réparation et installation de portes",
     text: [
-      "Repair, install and maintain doors.",
+      "Repair, install or replace interior and exterior doors.",
       "Réparation, pose et entretien de portes.",
     ],
     href: "/services/door-repair",
@@ -41,7 +43,7 @@ export const publicServices = [
     en: "Furniture services",
     fr: "Services de meubles",
     text: [
-      "Assembly, repair and restoration.",
+      "Assembly, repair and restoration for home and office furniture.",
       "Montage, réparation et restauration.",
     ],
     href: "/services/furniture",
@@ -52,7 +54,7 @@ export const publicServices = [
     en: "Home repairs",
     fr: "Réparations résidentielles",
     text: [
-      "Hardware and everyday home repairs.",
+      "Reliable help with everyday home repairs and improvements.",
       "Quincaillerie et petits travaux.",
     ],
     href: "/services/home-repairs",
@@ -63,7 +65,7 @@ export const publicServices = [
     en: "Property maintenance",
     fr: "Entretien immobilier",
     text: [
-      "Ongoing care for homes and rentals.",
+      "Care for homes, rentals and multi-unit properties.",
       "Entretien des maisons et logements.",
     ],
     href: "/services/property-care",
@@ -74,10 +76,21 @@ export const publicServices = [
     en: "Commercial services",
     fr: "Services commerciaux",
     text: [
-      "Service enquiries for property managers.",
+      "Repairs for businesses and property managers.",
       "Demandes pour les gestionnaires.",
     ],
     href: "/services/commercial",
+  },
+  {
+    image: "remote",
+    icon: Video,
+    en: "Remote consultations",
+    fr: "Consultations à distance",
+    text: [
+      "Expert advice and an initial assessment online.",
+      "Obtenez des conseils et une première évaluation à distance.",
+    ],
+    href: "/services/remote",
   },
 ];
 export default function CanadianHome() {
@@ -156,14 +169,14 @@ export default function CanadianHome() {
               </span>
               <h1>
                 {local(
-                  "Door, Furniture & Property Repairs You Can Trust",
-                  "Réparation de portes, de meubles et entretien de confiance"
+                  "Professional Home, Furniture & Property Maintenance Services",
+                  "Services professionnels de réparation résidentielle, de meubles et d’entretien immobilier"
                 )}
               </h1>
               <p>
                 {local(
-                  "Request home and property repairs anywhere in Canada. On-site appointments are confirmed only where an approved local technician is available.",
-                  "Demandez des réparations résidentielles et immobilières partout au Canada. Les visites sur place sont confirmées uniquement lorsqu’un technicien local approuvé est disponible."
+                  "From door repairs and furniture work to property care, send a request from anywhere in Canada. On-site visits are confirmed only where an approved local technician is available.",
+                  "Des portes aux meubles et à l’entretien immobilier, envoyez une demande depuis partout au Canada. Les visites sont confirmées uniquement lorsqu’un technicien local approuvé est disponible."
                 )}
               </p>
               <div className="fd-benefits">
@@ -193,8 +206,9 @@ export default function CanadianHome() {
             </div>
           </div>
         </section>
-        <nav className="fd-service-shortcuts" aria-label={local("Service categories", "Catégories de services")}>
-          {publicServices.filter(service => service.image !== "doors").map(service => (
+        <nav className="fd-service-shortcuts fd-bound" aria-label={local("Service categories", "Catégories de services")}>
+          <a className="fd-shortcut-all" href="/services"><LayoutGrid aria-hidden="true" />{local("All services", "Tous les services")}</a>
+          {publicServices.map(service => (
             <a key={service.href} href={service.href}><service.icon aria-hidden="true" />{i ? service.fr : service.en}</a>
           ))}
         </nav>
@@ -203,14 +217,14 @@ export default function CanadianHome() {
             <small>{local("Our services", "Nos services")}</small>
             <h2>
               {local(
-                "Complete Home & Property Solutions",
-                "Des services pour votre maison et vos immeubles"
+                "Complete Home & Property Services",
+                "Des services complets pour la maison et l’immobilier"
               )}
             </h2>
             <p>
               {local(
-                "From door repairs to furniture assembly and ongoing property maintenance.",
-                "Réparation de portes, montage de meubles et entretien de votre propriété."
+                "Door, furniture, home and property services for households and businesses.",
+                "Portes, meubles, réparations résidentielles et entretien immobilier pour les particuliers et les entreprises."
               )}
             </p>
           </div>
@@ -226,15 +240,39 @@ export default function CanadianHome() {
                   decoding="async"
                 />
                 <div>
-                  <s.icon />
+                  <s.icon aria-hidden="true" />
                   <span>
                     <b>{i ? s.fr : s.en}</b>
                     <small>{s.text[i]}</small>
                   </span>
-                  <ArrowRight className="fd-round" />
+                  <span className="fd-card-cta">
+                    {local("Get service", "Demander ce service")} <ArrowRight aria-hidden="true" />
+                  </span>
                 </div>
               </a>
             ))}
+          </div>
+        </section>
+        <section className="fd-trust-strip fd-bound" aria-label={local("Why choose FixMyDoor", "Pourquoi choisir FixMyDoor")}>
+          <div>
+            <ShieldCheck aria-hidden="true" />
+            <span><b>{local("Approved local technicians", "Techniciens locaux approuvés")}</b><small>{local("Visits confirmed for active coverage areas", "Visites confirmées dans les secteurs actifs")}</small></span>
+          </div>
+          <div>
+            <CalendarDays aria-hidden="true" />
+            <span><b>{local("Flexible scheduling", "Horaire flexible")}</b><small>{local("Choose a time that works for you", "Choisissez un moment qui vous convient")}</small></span>
+          </div>
+          <div>
+            <MapPin aria-hidden="true" />
+            <span><b>{local("Canadian-based", "Entreprise canadienne")}</b><small>{local("Based in Montréal, Québec", "Établie à Montréal, au Québec")}</small></span>
+          </div>
+          <div>
+            <Languages aria-hidden="true" />
+            <span><b>{local("Bilingual support", "Soutien bilingue")}</b><small>{local("English and French", "En anglais et en français")}</small></span>
+          </div>
+          <div>
+            <Building2 aria-hidden="true" />
+            <span><b>{local("Homes & businesses", "Maisons et entreprises")}</b><small>{local("Residential and commercial services", "Services résidentiels et commerciaux")}</small></span>
           </div>
         </section>
         <div className="fd-promos fd-bound">

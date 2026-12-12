@@ -41,7 +41,7 @@ for (const viewport of [
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: "Door, Furniture & Property Repairs You Can Trust",
+        name: "Professional Home, Furniture & Property Maintenance Services",
       })
     ).toBeVisible();
     await expect(page).toHaveTitle(/Home & Property Services Across Canada/);
