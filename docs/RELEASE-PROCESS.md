@@ -1,6 +1,14 @@
 # Security release process
 
-Production is gated by owner approval. The security branch may deploy only to the isolated staging project. Confirm production GitHub triggers still watch main immediately before push. Commit only reviewed source/tests/docs; preserve unrelated untracked runtime fixtures.
+Production is gated by owner approval. Confirm both Railway source links still watch `main` immediately before each release. Commit only reviewed source/tests/docs; preserve unrelated untracked runtime fixtures.
+
+## FixMyDoor release parity
+
+The live service `fixmydoorservices` and isolated staging service `fixmydoor-staging` are in separate Railway projects. Both currently source `GillyPhresh/fixmydoor` from `main`, so each `main` revision triggers a deployment to both. This is the required source-of-truth rule: production code must never be deployed from a separate branch or image while staging remains on another revision.
+
+After a release-triggering `main` update, verify both Railway deployments settle successfully and compare their full commit SHAs. Report the release synchronized only when both services are healthy on the same SHA. If one deployment fails or the SHAs differ, record parity as incomplete and resolve it before the next release. These are separate projects with independent volumes and settings; matching code does not mean staging data, secrets, or configuration should be copied from production. Both projects must keep their current isolated data and credentials. The source linkage alone does not guarantee health or identical rollout timing.
+
+Read-only Railway verification on 2026-12-11 found both services on `main`, each healthy on commit `9ebd6c4168b565f6b8f05425c643b3fd5e8be7d8`. The production service is in the environment displayed as `openssl rand -base64 32`; the separate environment displayed as `production` is empty and is not the live service. Verify environment and service IDs before any Railway operation.
 
 Build the Node 24 container from the frozen lockfile using `corepack pnpm` (the project pins pnpm 10.4.1) and explicit Prisma generation. Run `corepack pnpm check`, `corepack pnpm test`, Prisma validate/deploy/status on disposable SQLite, full and production dependency audits, Docker artifact inspection and Playwright browser checks. The current dependency lockfile audits clean at all severities; recheck on every release. Synthetic SMTP verifies transactional sends; staging provider credentials stay absent. Verify exact commit/image/deployment, health, privacy, SEO and restart persistence.
 

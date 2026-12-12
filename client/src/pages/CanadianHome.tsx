@@ -83,7 +83,7 @@ export default function CanadianHome() {
   const { local, language } = useDesignLanguage();
   const i = language === "en" ? 0 : 1;
   useEffect(() => {
-    document.documentElement.lang = language;
+    document.documentElement.lang = language === "fr" ? "fr-CA" : "en-CA";
   }, [language]);
   const promotions = [
     {
@@ -155,8 +155,8 @@ export default function CanadianHome() {
               </h1>
               <p>
                 {local(
-                  "Professional repairs, installation and maintenance for homes, rentals and businesses in Montréal and nearby areas.",
-                  "Réparation, installation et entretien pour les maisons, logements et commerces à Montréal et dans les environs."
+                  "Request home and property repairs anywhere in Canada. On-site appointments are confirmed only where an approved local technician is available.",
+                  "Demandez des réparations résidentielles et immobilières partout au Canada. Les visites sur place sont confirmées uniquement lorsqu’un technicien local approuvé est disponible."
                 )}
               </p>
               <div className="fd-benefits">
@@ -262,8 +262,8 @@ export default function CanadianHome() {
             <h2>{local("Our service areas", "Nos secteurs desservis")}</h2>
             <p>
               {local(
-                "Based in Montréal. Check local coverage and follow our Canadian expansion.",
-                "Basés à Montréal. Découvrez nos secteurs et notre expansion canadienne."
+                "Requests are welcome across Canada. On-site availability depends on an approved technician serving your postal area.",
+                "Les demandes sont acceptées partout au Canada. La disponibilité sur place dépend d’un technicien approuvé dans votre secteur postal."
               )}
             </p>
             <a href="/services/regions">

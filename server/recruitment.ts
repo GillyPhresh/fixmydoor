@@ -1,4 +1,4 @@
-import { provinces } from "../shared/regions";
+import { onsiteCategories, provinces, validFsa } from "../shared/regions";
 import type { Express, RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { randomUUID } from "node:crypto";
@@ -8,10 +8,14 @@ import { prisma } from "./prisma";
 const application = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.email().trim().max(180).transform(value => value.toLowerCase()),
+  phone: z.string().trim().min(7).max(35),
   city: z.string().trim().min(2).max(100),
   province: z.enum(provinces),
+  serviceFsa: z.string().trim().toUpperCase().length(3),
+  serviceRadiusKm: z.coerce.number().int().min(10).max(500),
+  requestedCategories: z.array(z.enum(onsiteCategories)).min(1).max(onsiteCategories.length),
   experience: z.string().trim().min(10).max(2000),
-}).strict();
+}).strict().refine(value => validFsa(value.province, value.serviceFsa));
 
 const review = z.object({
   status: z.enum(["SCREENING", "INTERVIEW", "ONBOARDING", "CLOSED"]),
@@ -30,7 +34,7 @@ export function registerRecruitment(app: Express, staff: RequestHandler) {
     try {
       await prisma.technicianApplication.upsert({
         where: { email: result.data.email },
-        create: result.data,
+        create: { ...result.data, requestedCategories: JSON.stringify(result.data.requestedCategories) },
         update: {},
       });
       res.sendStatus(202);
@@ -72,7 +76,7 @@ export function registerRecruitment(app: Express, staff: RequestHandler) {
           const applicant = await tx.technicianApplication.findUniqueOrThrow({where:{id:req.params.id}});
           const existing = await tx.technician.findFirst({where:{email:{equals:applicant.email}}});
           if(existing) throw new Error("EXISTING_TECHNICIAN");
-          await tx.technician.create({data:{id:"application-"+applicant.id,name:applicant.name,city:applicant.city.toUpperCase(),province:applicant.province,email:applicant.email,phone:"",experience:applicant.experience,notes:"",available:false,status:"PENDING_VERIFICATION"}});
+          await tx.technician.create({data:{id:"application-"+applicant.id,name:applicant.name,city:applicant.city.toUpperCase(),province:applicant.province,email:applicant.email,phone:applicant.phone,baseFsa:applicant.serviceFsa,serviceRadiusKm:applicant.serviceRadiusKm,requestedCategories:applicant.requestedCategories,experience:applicant.experience,notes:"",available:false,status:"PENDING_VERIFICATION"}});
         }
         await tx.auditEvent.create({ data: {
           id: randomUUID(), actorType: "admin", actorId: String(req.session.adminId),

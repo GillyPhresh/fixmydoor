@@ -14,14 +14,14 @@ const planned: Pair = ["In development", "En développement"];
 export const areas: Division[] = [
   {
     slug: "door-repair", title: ["Door repair & installation", "Réparation et installation de portes"],
-    status: ["Montréal service", "Service à Montréal"], photo: "manus-doors",
+    status: ["Canada-wide requests · check local coverage", "Demandes partout au Canada · couverture locale à vérifier"], photo: "manus-doors",
     intro: ["Repair a sticking door, replace worn hardware or arrange installation at your property.", "Faites ajuster une porte, remplacer la quincaillerie ou installer une nouvelle porte."],
     details: [["Door alignment and hinge replacement", "Alignement et remplacement des charnières"], ["Interior and entry door installation", "Installation de portes intérieures et extérieures"], ["Locks, handles and frame repairs", "Serrures, poignées et cadres"]],
     action: ["Request door service", "Demander un service de portes"], href: "/request-a-repair?book=door-repair",
   },
   {
     slug: "furniture", title: ["Furniture services", "Services de meubles"],
-    status: ["Montréal service", "Service à Montréal"], photo: "manus-furniture",
+    status: ["Canada-wide requests · check local coverage", "Demandes partout au Canada · couverture locale à vérifier"], photo: "manus-furniture",
     intro: ["Arrange assembly, adjustment and repairs for furniture at home or at work.", "Demandez le montage, le réglage ou la réparation de vos meubles résidentiels et de bureau."],
     details: [["Assemble wardrobes and desks", "Monter des armoires et des bureaux"], ["Repair frames and joints", "Réparer les cadres et les assemblages"], ["Adjust drawers and cabinets", "Ajuster les tiroirs et les armoires"]],
     action: ["Request furniture service", "Demander un service de meubles"], href: "/request-a-repair?book=furniture-repair",
@@ -29,7 +29,7 @@ export const areas: Division[] = [
   {
     slug: "home-repairs",
     title: ["Home repairs & installation", "Réparations et installations"],
-    status: ["Montréal service", "Service à Montréal"],
+    status: ["Canada-wide requests · check local coverage", "Demandes partout au Canada · couverture locale à vérifier"],
     photo: "richard",
     intro: [
       "From a sticking door to a loose bed frame, tell us what needs attention in your home.",
@@ -205,11 +205,11 @@ export const areas: Division[] = [
   {
     slug: "regions",
     title: ["Regional expansion", "Expansion régionale"],
-    status: planned,
+    status: ["Canada-wide request intake", "Demandes acceptées partout au Canada"],
     photo: "doors",
     intro: [
-      "Montréal is our operating base. Additional Canadian service areas depend on qualified local providers and confirmed service coverage.",
-      "Montréal est notre base d’activité. L’ouverture d’autres secteurs au Canada dépend de prestataires qualifiés et d’une couverture confirmée.",
+      "Send a request from any Canadian province or territory. We confirm on-site work only after checking local technician qualifications and coverage.",
+      "Envoyez une demande de toute province ou de tout territoire canadien. Nous confirmons les travaux sur place après vérification des qualifications et de la couverture locale.",
     ],
     details: [
       ["Evaluate local demand", "Évaluer la demande locale"],

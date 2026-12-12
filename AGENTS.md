@@ -48,9 +48,10 @@
 
 ## Railway staging and release
 
-- Staging must use a separate Railway project, new service, new empty `/data` volume, synthetic data, and independent secrets. Never reuse production environment variables, volumes, or integrations.
+- Staging must use a separate Railway project, service, empty `/data` volume, synthetic data, and independent secrets. Never reuse production environment variables, volumes, or integrations.
 - Set `STAGING_MODE=true` and valid staging Basic Auth credentials before startup. Keep the Railway health route limited to generic process/database status; verify access control, noindex, cache, and referrer behavior before sharing a test URL.
 - Keep email, SMS, marketing, payment, analytics, and Web Push credentials absent from staging unless an isolated test sink is separately approved.
+- Current FixMyDoor production and staging services both source `GillyPhresh/fixmydoor@main`; a push to `main` independently triggers a deployment to each project. Keep this same-source rule so production code releases also reach staging at the identical commit. Verify both latest deployment SHAs and successful health before calling a release synchronized. If either deployment fails or the SHAs differ, report it as incomplete and repair parity before the next release. Never deploy an expansion feature branch directly to production.
 - Confirm the intended source commit, branch, builder, mount path, health check, and rollback target before deployment. Railway configuration or CLI actions that create resources, deploy, or change settings require explicit authorization.
 
 ## Future platform direction

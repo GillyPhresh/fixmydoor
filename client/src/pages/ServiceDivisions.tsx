@@ -79,8 +79,8 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
               <p>
                 {area?.intro[i] ??
                   local(
-                    "Professional repair, installation and maintenance for homes, properties and businesses in and around Montréal.",
-                    "Réparation, installation et entretien pour les résidences, immeubles et entreprises de la région de Montréal."
+                    "Request service anywhere in Canada. On-site appointments depend on approved, available technicians in your postal area.",
+                    "Demandez un service partout au Canada. Les visites sur place dépendent de la disponibilité de techniciens approuvés dans votre secteur postal."
                   )}
               </p>
               <div className="fd-ctas">

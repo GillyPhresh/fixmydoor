@@ -226,7 +226,7 @@ export default function LanguageTranslator({ className = "" }: LanguageTranslato
     if (language === "en") {
       activeLocaleRef.current = null;
       restoreEnglishText();
-      document.documentElement.lang = "en";
+      document.documentElement.lang = "en-CA";
       return;
     }
 
@@ -235,7 +235,7 @@ export default function LanguageTranslator({ className = "" }: LanguageTranslato
       const locale = await loadLocale("fr");
       activeLocaleRef.current = locale;
       applyLocale(locale);
-      document.documentElement.lang = "fr";
+      document.documentElement.lang = "fr-CA";
     } catch (error) {
       console.error("Unable to load the French language file.", error);
       activeLocaleRef.current = null;

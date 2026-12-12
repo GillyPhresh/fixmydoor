@@ -626,12 +626,14 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
   assert.ok(saved);
   assert.equal(saved.photos.length, 3);
   async function verifySyntheticMaintenance(city) {
-    const tech = await prisma.technician.create({data:{name:"Synthetic reviewer fixture",phone:"5145550101",email:"coverage-"+Date.now()+"@example.invalid",city,province:"QC",experience:"Maintenance",notes:"",available:true,status:"APPROVED"}});
-    await prisma.serviceGrant.create({data:{technicianId:tech.id,province:"QC",city,category:"MAINTENANCE",expiresOn:"2099-01-01",evidence:"Synthetic",reviewer:"staff"}});
+    const normalizedCity=city.normalize("NFD").replace(/\p{M}/gu,"").toUpperCase();
+    const tech = await prisma.technician.create({data:{name:"Synthetic reviewer fixture",phone:"5145550101",email:"coverage-"+Date.now()+"@example.invalid",city:normalizedCity,province:"QC",baseFsa:"H2X",serviceRadiusKm:50,experience:"Maintenance",notes:"",available:true,status:"APPROVED"}});
+    await prisma.serviceGrant.create({data:{technicianId:tech.id,province:"QC",city:normalizedCity,category:"MAINTENANCE",expiresOn:"2099-01-01",evidence:"Synthetic",reviewer:"staff"}});
+    await prisma.portalAccount.create({data:{email:tech.email,name:tech.name,passwordHash:"synthetic-fixture-only",kind:"TECHNICIAN",technicianId:tech.id}});
     const scope={province:"QC",city:city.normalize("NFD").replace(/\p{M}/gu,"").toUpperCase(),category:"MAINTENANCE",fsa:""};
     await prisma.regionalCoverage.upsert({where:{province_city_fsa_category:scope},create:{...scope,active:true,evidence:"Synthetic",reviewer:"staff"},update:{active:true}});
   }
-  await prisma.booking.update({where:{id:saved.id},data:{serviceProvince:"QC",city:"Montréal",repairType:"door-repair"}});
+  await prisma.booking.update({where:{id:saved.id},data:{serviceProvince:"QC",serviceFsa:"H2X",city:"Montréal",repairType:"door-repair"}});
   assert.equal((await fetch(appUrl+"/api/bookings/"+saved.id,{method:"PATCH",headers:{"content-type":"application/json",cookie:adminCookie},body:JSON.stringify({status:"CONFIRMED"})})).status,409);
   await verifySyntheticMaintenance("Montréal");
   const statusUpdate = await fetch(`${appUrl}/api/bookings/${saved.id}`, {
@@ -915,6 +917,7 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
       city: "Montréal",
       province: "QC",
       country: "CA",
+      postalCode: "H2X 1Y4",
       accessInstructions: "PRIVATE ENTRY",
     }),
     201
@@ -1125,8 +1128,9 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
     await (await fetch(track.url)).text(),
     /Private synthetic consultation outcome/
   );
-  const maintenanceTech = await prisma.technician.create({data:{name:"Agreement fixture",phone:"5145550102",email:"agreement-tech@example.invalid",province:"QC",city:"MONTRÉAL",experience:"Maintenance",notes:"",available:true,status:"APPROVED"}});
-  await prisma.serviceGrant.create({data:{technicianId:maintenanceTech.id,province:"QC",city:"MONTRÉAL",category:"MAINTENANCE",evidence:"Synthetic",expiresOn:"2099-01-01",reviewer:"fixture"}});
+  const maintenanceTech = await prisma.technician.create({data:{name:"Agreement fixture",phone:"5145550102",email:"agreement-tech@example.invalid",province:"QC",city:"MONTREAL",baseFsa:"H2X",serviceRadiusKm:50,experience:"Maintenance",notes:"",available:true,status:"APPROVED"}});
+  await prisma.serviceGrant.create({data:{technicianId:maintenanceTech.id,province:"QC",city:"MONTREAL",category:"MAINTENANCE",evidence:"Synthetic",expiresOn:"2099-01-01",reviewer:"fixture"}});
+  await prisma.portalAccount.create({data:{email:maintenanceTech.email,name:maintenanceTech.name,passwordHash:"synthetic-fixture-only",kind:"TECHNICIAN",technicianId:maintenanceTech.id}});
   await call("/delivery/coverage","PUT",{province:"QC",city:"Montréal",category:"MAINTENANCE",evidence:"Synthetic",verified:true,active:true});
   const maintenanceUrl = "/properties/" + site.id + "/agreements";
   const agreement = await ok(
@@ -1205,7 +1209,7 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
   await ok(await simulate("refund1", "REFUND", 1500), 204);
   assert.equal((await ok(await call(mb), 200)).paidCents, 3500);
   const { verifyDelivery } = await import("./helpers/delivery-lifecycle.mjs");
-  await verifyDelivery(call, endpoint, draft, body);
+  await verifyDelivery(call, endpoint, draft, body, prisma);
   const completed = await (await fetch(track.url)).text();
   assert.match(completed, /Work finished/);
   assert.doesNotMatch(

@@ -6,6 +6,7 @@ import {
   onsiteCategories,
   validFsa,
 } from "../shared/regions";
+import { fsaDistanceKm, fsaPoint } from "./geography";
 
 export const regionInput = z
   .object({
@@ -23,21 +24,23 @@ type Region = {
   fsa?: string;
   category: string;
 };
-type Store = Pick<
-  Prisma.TransactionClient,
-  "regionalCoverage" | "serviceGrant"
->;
+type Store = Pick<Prisma.TransactionClient, "regionalCoverage" | "serviceGrant" | "job">;
 
-export async function regionalTechnicians(
+export type TechnicianMatch = { technicianId: string; distanceKm: number };
+
+export async function regionalTechnicianMatches(
   db: Store,
   region: Region,
-  through = new Date()
+  through = new Date(),
+  excludeJobId?: string
 ) {
   const province = region.province.toUpperCase(),
     city = cityKey(region.city);
   const fsa = region.fsa?.trim().toUpperCase() || "";
+  const destination = fsaPoint(province, fsa);
   if (
     !city ||
+    !destination ||
     !onsiteCategories.some(c => c === region.category) ||
     (fsa && !validFsa(province, fsa))
   )
@@ -50,17 +53,72 @@ export async function regionalTechnicians(
     where: {
       category: region.category,
       province,
+      city: { in: ["", city] },
       expiresOn: { gte: through.toISOString().slice(0, 10) },
-      technician: { status: "APPROVED", available: true },
+      technician: {
+        status: "APPROVED",
+        available: true,
+        portalAccount: { is: { status: "ACTIVE" } },
+      },
     },
-    select: { technicianId: true, city: true },
+    select: {
+      technicianId: true,
+      technician: {
+        select: { province: true, baseFsa: true, serviceRadiusKm: true },
+      },
+    },
   });
-  return grants.filter(g => cityKey(g.city) === city).map(g => g.technicianId);
+  const matches = new Map<string, number>();
+  for (const grant of grants) {
+    const technician = grant.technician;
+    if (technician.serviceRadiusKm < 1 || technician.serviceRadiusKm > 500) continue;
+    const distanceKm = fsaDistanceKm(
+      technician.baseFsa,
+      technician.province,
+      fsa,
+      province
+    );
+    if (distanceKm === null || distanceKm > technician.serviceRadiusKm) continue;
+    const distance = Math.round(distanceKm * 10) / 10;
+    matches.set(
+      grant.technicianId,
+      Math.min(matches.get(grant.technicianId) ?? Number.POSITIVE_INFINITY, distance)
+    );
+  }
+  const ranked = [...matches]
+    .map(([technicianId, distanceKm]) => ({ technicianId, distanceKm }))
+    .sort((a, b) => a.distanceKm - b.distanceKm || a.technicianId.localeCompare(b.technicianId));
+  if (!ranked.length) return ranked;
+  const pending = await db.job.findMany({
+    where: {
+      id: excludeJobId ? { not: excludeJobId } : undefined,
+      status: { in: ["ASSIGNED", "SCHEDULED"] },
+      technicianResponse: "PENDING",
+      technicianId: { in: ranked.map(match => match.technicianId) },
+      OR: [
+        { technicianResponseDueAt: null },
+        { technicianResponseDueAt: { gt: through } },
+      ],
+    },
+    select: { technicianId: true },
+  });
+  const pendingIds = new Set(pending.flatMap(job => job.technicianId ? [job.technicianId] : []));
+  return ranked.filter(match => !pendingIds.has(match.technicianId));
 }
 
-export async function jobTechnicians(
+export async function regionalTechnicians(
+  db: Store,
+  region: Region,
+  through = new Date()
+) {
+  return (await regionalTechnicianMatches(db, region, through)).map(
+    match => match.technicianId
+  );
+}
+
+export async function jobTechnicianMatches(
   db: Prisma.TransactionClient,
-  job: Region & { quoteId: string },
+  job: Region & { id?: string; quoteId: string; startsAt?: Date | null; endsAt?: Date | null },
   through = new Date()
 ) {
   const quote = await db.quotation.findUnique({
@@ -89,7 +147,7 @@ export async function jobTechnicians(
       cityKey(quote.booking.city || "") !== cityKey(job.city))
   )
     return [];
-  return regionalTechnicians(
+  const ranked = await regionalTechnicianMatches(
     db,
     {
       ...job,
@@ -98,7 +156,31 @@ export async function jobTechnicians(
         quote?.booking?.serviceFsa ||
         "",
     },
-    through
+    through,
+    job.id
+  );
+  if (!ranked.length || !job.startsAt || !job.endsAt) return ranked;
+  const busy = await db.job.findMany({
+    where: {
+      id: job.id ? { not: job.id } : undefined,
+      technicianId: { in: ranked.map(match => match.technicianId) },
+      status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+      startsAt: { lt: job.endsAt },
+      endsAt: { gt: job.startsAt },
+    },
+    select: { technicianId: true },
+  });
+  const busyIds = new Set(busy.flatMap(row => row.technicianId ? [row.technicianId] : []));
+  return ranked.filter(match => !busyIds.has(match.technicianId));
+}
+
+export async function jobTechnicians(
+  db: Prisma.TransactionClient,
+  job: Region & { id?: string; quoteId: string; startsAt?: Date | null; endsAt?: Date | null },
+  through = new Date()
+) {
+  return (await jobTechnicianMatches(db, job, through)).map(
+    match => match.technicianId
   );
 }
 

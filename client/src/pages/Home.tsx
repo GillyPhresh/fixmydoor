@@ -1,6 +1,6 @@
 import { Instagram } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
-import { provinces } from "../../../shared/regions";
+import { jurisdictionNames, provinces } from "../../../shared/regions";
 import {useDesignLanguage} from "@/components/language";
 import { PublicHeader, PublicFooter, scene } from "@/components/PublicChrome";
 import ServiceHero from "@/components/ServiceHero";
@@ -325,7 +325,7 @@ function getAdvertAlt(advert: Pick<DisplayAdvert, "title" | "tag">) {
 
 const serviceAreaNotes = [
   "Based in Montreal at 10158 Rue Berri.",
-  "Serving Montreal, Laval, Longueuil, Brossard, the West Island, nearby Quebec areas, and other Canadian locations by request.",
+  "Service requests are accepted across all Canadian provinces and territories. On-site visits are confirmed only where approved, available technicians cover the postal area.",
   "Requests are accepted 24/7. Service timing depends on location, urgency, and availability.",
   "International customers can contact us for sourcing, measurements, repair advice, and product guidance.",
 ];
@@ -379,7 +379,7 @@ const faqItems = [
   },
   {
     question: "Do you work only in Montreal?",
-    answer: "FixMyDoor Services is based in Montreal and also helps nearby Quebec areas, other Canadian locations, and international sourcing requests.",
+    answer: "Yes. Service requests are welcome across all Canadian provinces and territories. We confirm an on-site appointment only when an approved, available technician covers the postal area.",
   },
   {
     question: "Do you handle urgent or emergency door issues?",
@@ -2187,9 +2187,9 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
                 {(!bookingOnly || step === 2) && <>
                   <a href="/coverage" target="_blank" rel="noreferrer">{local("Check on-site availability (opens in a new tab)","Vérifier la disponibilité sur place (nouvel onglet)")}</a>
                 {form.watch("visitMode") === "REMOTE" ? <p>We will contact you to arrange your consultation.</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
-                <label>{local("Canadian province or territory","Province ou territoire canadien")}<select {...form.register("serviceProvince")}><option value="">{local("Select if applicable","Sélectionner si applicable")}</option>{provinces.map(p=><option key={p}>{p}</option>)}</select></label>
-                <label>{local("Postal code area (first 3 characters)","Secteur postal (3 premiers caractères)")}<input {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/></label>
-                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("City","Ville")}</FormLabel><FormControl><Input placeholder="Montréal" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <label>{local("Canadian province or territory","Province ou territoire canadien")}<select {...form.register("serviceProvince")}><option value="">{local("Select if applicable","Sélectionner si applicable")}</option>{provinces.map(p=><option key={p} value={p}>{local(jurisdictionNames[p][0],jurisdictionNames[p][1])} ({p})</option>)}</select></label>
+                <label>{local("First 3 postal code characters (helps us match a nearby technician)","3 premiers caractères du code postal (pour trouver un technicien à proximité)")}<input {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/><small>{local("You can still submit without this; on-site availability will remain unconfirmed.","Vous pouvez envoyer la demande sans ces renseignements; la disponibilité sur place restera à confirmer.")}</small></label>
+                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("City or community","Ville ou communauté")}</FormLabel><FormControl><Input placeholder={local("Where is the service needed?","Où le service est-il requis?")} {...field} /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Country","Pays")}</FormLabel><FormControl><Input placeholder="Canada, USA, Ghana..." {...field} /></FormControl><FormMessage /></FormItem>)} />
                 {(showInternationalRequestDetails || form.watch("visitMode") === "REMOTE") && (
 <FormField control={form.control} name="preferredContactMethod" render={({ field }) => (
@@ -3437,7 +3437,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
                 <span className="text-primary transition group-open:rotate-45">+</span>
               </summary>
               <p className="mt-2 text-xs leading-relaxed text-foreground/70">
-                We coordinate from Montreal and welcome requests from Quebec, other parts of Canada, and international customers who need sourcing or repair guidance.
+                We accept service requests from every Canadian province and territory. On-site appointments are confirmed only where an approved, available technician covers your postal area.
               </p>
             </details>
             <details className="group rounded-[18px] border border-primary/10 bg-white p-4 shadow-sm">
@@ -3474,7 +3474,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
               <p className="text-xs font-bold uppercase tracking-[0.32em] text-primary">Service Areas</p>
               <h2 className="mt-3 font-display text-3xl font-bold md:text-4xl">Canada-based, open to international requests</h2>
               <p className="mt-3 text-sm leading-relaxed text-white/75">
-                FixMyDoor Services is organized from Montreal, but you can contact us from other locations too. Send the repair, installation, door, or hardware request and we will let you know what is realistic.
+                Request repairs from any Canadian province or territory. We check for an approved, available technician in your postal area before confirming an on-site appointment.
               </p>
               <div className="mt-4 grid gap-3 md:mt-5">
                 {serviceAreaNotes.map((note, index) => (

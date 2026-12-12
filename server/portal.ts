@@ -1,5 +1,6 @@
-import { bookingCategory } from "../shared/regions";
+import { bookingCategory, cityKey, onsiteCategories } from "../shared/regions";
 import { jobTechnicians, propertyTechnicians } from "./regions";
+import { declinedTechnicianSet, nextEligibleTechnician, technicianOfferDeadline } from "./dispatch";
 import { createStripeTestCheckout } from "./stripe-test-checkout";
 import { stripeTestWebhookSecret } from "./stripe-test-config";
 import express, { type Request, type RequestHandler, type Response } from "express";
@@ -66,7 +67,7 @@ async function accountFor(req: Request) {
     where: { id: req.session.portalAccountId },
     include: {
       customer: true,
-      technician: { select: { id: true, name: true, email: true, phone: true, city: true, province: true, experience: true, available: true, status: true } },
+      technician: { select: { id: true, name: true, email: true, phone: true, city: true, province: true, baseFsa: true, serviceRadiusKm: true, requestedCategories: true, experience: true, available: true, status: true } },
       organizationMemberships: {
         where: { status: "ACTIVE", revokedAt: null },
         include: { organization: { include: { customer: { select: { id: true } } } } },
@@ -75,7 +76,7 @@ async function accountFor(req: Request) {
   });
   if (!account || account.status !== "ACTIVE") return null;
   if (req.session.portalCredentialVersion !== account.credentialVersion) return null;
-  if (account.kind === "TECHNICIAN" && account.technician?.status !== "APPROVED") return null;
+  if (account.kind === "TECHNICIAN" && !["APPROVED", "PENDING_VERIFICATION"].includes(account.technician?.status ?? "")) return null;
   if (account.kind === "ORGANIZATION" && !account.organizationMemberships.length) return null;
   return account;
 }
@@ -101,6 +102,30 @@ function privateJson(res: Response) {
   res.set({ "Cache-Control": "private, no-store, no-cache, must-revalidate", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow, noarchive, nosnippet", "X-Content-Type-Options": "nosniff" });
 }
 
+const technicianDocumentInput = z.object({
+  kind: z.enum(["TRADE_LICENSE", "INSURANCE", "TRAINING", "IDENTITY", "OTHER"]),
+  fileName: z.string().trim().min(1).max(160),
+  media: z.string().max(7_000_000),
+  expiresOn: z.union([z.iso.date(), z.literal("")]).optional(),
+}).strict();
+
+function safeDocumentName(value: string, mediaType: string) {
+  const stem = value.split(/[\\/]/).pop()!.replace(/[\u0000-\u001f\u007f]/g, "").replace(/[^\p{L}\p{N}._ -]/gu, "_").trim().slice(0, 120) || "technician-document";
+  const extension = mediaType === "application/pdf" ? ".pdf" : ".jpg";
+  return stem.replace(/\.(pdf|jpe?g|png|webp)$/i, "") + extension;
+}
+
+async function decodeTechnicianDocument(value: string) {
+  const pdf = /^data:application\/pdf;base64,([a-z0-9+/]+={0,2})$/i.exec(value);
+  if (pdf) {
+    const content = Buffer.from(pdf[1], "base64");
+    if (!content.length || content.length > 5_000_000 || content.subarray(0, 5).toString("ascii") !== "%PDF-") throw new Error("Invalid PDF");
+    return { content, mediaType: "application/pdf" };
+  }
+  if (!/^data:image\/(?:png|jpe?g|webp);base64,/i.test(value)) throw new Error("Unsupported document");
+  return { content: await decodeDataUrl(value, 5_000_000), mediaType: "image/jpeg" };
+}
+
 function classifyRequest(repairType: string, message: string) {
   const input = `${repairType} ${message}`.normalize("NFKC").toLocaleLowerCase("en-CA");
   const has = (terms: string[]) => terms.some(term => input.includes(term));
@@ -122,8 +147,10 @@ function classifyRequest(repairType: string, message: string) {
 }
 
 async function hasCurrentTechnicianGrant(db: Pick<Prisma.TransactionClient, "serviceGrant">, technicianId: string, job: { category: string; province: string; city: string }) {
-  if (!["ASSEMBLY", "MAINTENANCE"].includes(job.category)) return false;
-  return (await db.serviceGrant.count({ where: { technicianId, category: job.category, province: job.province, city: job.city, expiresOn: { gte: new Date().toISOString().slice(0, 10) } } })) > 0;
+  if (!onsiteCategories.some(category => category === job.category)) return false;
+  const province = job.province.trim().toUpperCase();
+  const city = cityKey(job.city);
+  return (await db.serviceGrant.count({ where: { technicianId, category: job.category, province, city: { in: ["", city] }, expiresOn: { gte: new Date().toISOString().slice(0, 10) } } })) > 0;
 }
 
 export function registerPortal(
@@ -147,7 +174,7 @@ export function registerPortal(
     deny(invitation && !invitation.acceptedAt && !invitation.revokedAt && invitation.expiresAt > now, "This invitation is invalid or expired.");
     if (invitation.kind === "TECHNICIAN") {
       const tech = await prisma.technician.findUnique({ where: { id: invitation.technicianId ?? "" }, select: { status: true, email: true } });
-      deny(tech?.status === "APPROVED" && tech.email.toLowerCase() === invitation.email.toLowerCase(), "Technician access is not currently approved.");
+      deny(!!tech && ["APPROVED", "PENDING_VERIFICATION"].includes(tech.status) && tech.email.toLowerCase() === invitation.email.toLowerCase(), "Technician access is not currently approved.");
     }
     if (invitation.kind === "CUSTOMER") {
       const customer = await prisma.customer.findUnique({ where: { id: invitation.customerId ?? "" }, select: { email: true, category: true } });
@@ -183,7 +210,7 @@ export function registerPortal(
     const { email } = z.object({ email: emailSchema }).strict().parse(req.body);
     const account = await prisma.portalAccount.findUnique({ where: { email }, select: { id: true, email: true, status: true, kind: true, technician: { select: { status: true } }, organizationMemberships: { where: { status: "ACTIVE", revokedAt: null }, select: { organization: { select: { status: true } } } } } });
     const eligible = account?.status === "ACTIVE" &&
-      (account.kind !== "TECHNICIAN" || account.technician?.status === "APPROVED") &&
+      (account.kind !== "TECHNICIAN" || ["APPROVED", "PENDING_VERIFICATION"].includes(account.technician?.status ?? "")) &&
       (account.kind !== "ORGANIZATION" || account.organizationMemberships.some(membership => membership.organization.status === "ACTIVE"));
     let recoveryUrl: string | undefined;
     if (account && eligible) {
@@ -212,7 +239,7 @@ export function registerPortal(
     deny(reset && !reset.consumedAt && reset.expiresAt > now, "This recovery link is invalid or expired.");
     const account = reset.account;
     deny(account.status === "ACTIVE" &&
-      (account.kind !== "TECHNICIAN" || account.technician?.status === "APPROVED") &&
+      (account.kind !== "TECHNICIAN" || ["APPROVED", "PENDING_VERIFICATION"].includes(account.technician?.status ?? "")) &&
       (account.kind !== "ORGANIZATION" || account.organizationMemberships.some(membership => membership.organization.status === "ACTIVE")), "This account is not eligible for recovery.");
     const passwordHash = await hashPassword(password);
     await prisma.$transaction(async tx => {
@@ -229,7 +256,7 @@ export function registerPortal(
     const account = await prisma.portalAccount.findUnique({ where: { email: input.email }, include: { technician: { select: { status: true } }, organizationMemberships: { where: { status: "ACTIVE", revokedAt: null }, include: { organization: { select: { status: true } } } } } });
     const matches = account ? await verifyPassword(input.password, account.passwordHash) : false;
     const eligible = !!account && account.status === "ACTIVE" &&
-      (account.kind !== "TECHNICIAN" || account.technician?.status === "APPROVED") &&
+      (account.kind !== "TECHNICIAN" || ["APPROVED", "PENDING_VERIFICATION"].includes(account.technician?.status ?? "")) &&
       (account.kind !== "ORGANIZATION" || account.organizationMemberships.some(m => m.organization.status === "ACTIVE"));
     if (!matches || !eligible) { res.status(401).json({ error: "Email or password is incorrect, or portal access is inactive." }); return; }
     await new Promise<void>((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
@@ -253,6 +280,51 @@ export function registerPortal(
     next();
   });
 
+  portal.get("/technician/documents", safeRoute(async (req, res) => {
+    const account = await accountFor(req);
+    deny(account?.kind === "TECHNICIAN" && account.technicianId, "Technician account required.");
+    const documents = await prisma.technicianDocument.findMany({
+      where: { technicianId: account.technicianId! },
+      select: { id: true, kind: true, originalName: true, mediaType: true, status: true, reviewNote: true, expiresOn: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+    });
+    res.json(documents);
+  }));
+
+  portal.post("/technician/documents", safeRoute(async (req, res) => {
+    const account = await accountFor(req);
+    deny(account?.kind === "TECHNICIAN" && account.technicianId, "Technician account required.");
+    const input = technicianDocumentInput.parse(req.body);
+    let decoded: Awaited<ReturnType<typeof decodeTechnicianDocument>>;
+    try { decoded = await decodeTechnicianDocument(input.media); }
+    catch { res.status(400).json({ error: "Choose a valid PDF or image up to 5 MB." }); return; }
+    const id = randomUUID();
+    const document = await prisma.$transaction(async tx => {
+      const count = await tx.technicianDocument.count({ where: { technicianId: account.technicianId! } });
+      deny(count < 10, "Document limit reached. Contact FixMyDoor support.");
+      const saved = await tx.technicianDocument.create({ data: {
+        id,
+        technicianId: account.technicianId!,
+        kind: input.kind,
+        originalName: safeDocumentName(input.fileName, decoded.mediaType),
+        mediaType: decoded.mediaType,
+        content: decoded.content,
+        expiresOn: input.expiresOn || null,
+      }, select: { id: true, kind: true, originalName: true, mediaType: true, status: true, reviewNote: true, expiresOn: true, createdAt: true } });
+      await tx.auditEvent.create({ data: auditData("technician", account.id, "VERIFICATION_DOCUMENT_UPLOADED", "technician_document", id, { kind: input.kind }) });
+      return saved;
+    });
+    res.status(201).json(document);
+  }));
+
+  portal.get("/technician/documents/:documentId/download", safeRoute(async (req, res) => {
+    const account = await accountFor(req);
+    deny(account?.kind === "TECHNICIAN" && account.technicianId, "Technician account required.");
+    const document = await prisma.technicianDocument.findFirst({ where: { id: req.params.documentId, technicianId: account.technicianId! }, select: { content: true, mediaType: true, originalName: true } });
+    if (!document) { res.sendStatus(404); return; }
+    res.type(document.mediaType).set("Content-Disposition", `attachment; filename="${document.originalName.replace(/["\\\r\n]/g, "_")}"`).send(Buffer.from(document.content));
+  }));
+
   portal.get("/me", safeRoute(async (req, res) => {
     const account = await accountFor(req);
     if (!account) { res.sendStatus(401); return; }
@@ -263,11 +335,50 @@ export function registerPortal(
     const account = await accountFor(req);
     if (!account) { res.sendStatus(401); return; }
     if (account.kind === "TECHNICIAN") {
-      const assignedJobs = await prisma.job.findMany({ where: { technicianId: account.technicianId }, include: { photos: { select: { id: true, kind: true } }, quote: { include: { customer: { select: { name: true, phone: true } }, property: { select: { address: true, city: true, province: true } }, booking: { select: { phone: true, address: true, appointmentTime: true } } } } }, orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }] });
+      const documents = await prisma.technicianDocument.findMany({ where: { technicianId: account.technicianId! }, select: { id: true, kind: true, originalName: true, mediaType: true, status: true, reviewNote: true, expiresOn: true, createdAt: true }, orderBy: { createdAt: "desc" } });
+      const assignedJobs = account.technician?.status === "APPROVED" ? await prisma.job.findMany({ where: { technicianId: account.technicianId }, include: { photos: { select: { id: true, kind: true } }, quote: { include: { customer: { select: { name: true, phone: true } }, property: { select: { address: true, city: true, province: true } }, booking: { select: { phone: true, address: true, appointmentTime: true } } } } }, orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }] }) : [];
       const jobs = [] as typeof assignedJobs;
       for (const job of assignedJobs) if (await hasCurrentTechnicianGrant(prisma, account.technicianId!, job)) jobs.push(job);
       const membership = await prisma.technicianMembership.findUnique({ where: { technicianId: account.technicianId! }, select: { plan: true, status: true, billingPeriod: true, startsOn: true, renewsOn: true, includedBenefits: true } });
-      res.json({ kind: "TECHNICIAN", profile: account.technician && { id: account.technician.id, name: account.technician.name, phone: account.technician.phone, city: account.technician.city, province: account.technician.province, experience: account.technician.experience, available: account.technician.available }, membership, jobs: jobs.map(job => ({ id: job.id, reference: job.reference, category: job.category, status: job.status, technicianResponse: job.technicianResponse, startsAt: job.startsAt, endsAt: job.endsAt, location: job.location, description: job.description, version: job.version, customer: { name: job.quote.customer.name, phone: job.quote.customer.phone || job.quote.booking?.phone || "" }, property: job.quote.property ? { address: job.quote.property.address, city: job.quote.property.city, province: job.quote.property.province } : null, photos: job.photos })) });
+      res.json({
+        kind: "TECHNICIAN",
+        profile: account.technician && {
+          id: account.technician.id,
+          name: account.technician.name,
+          phone: account.technician.phone,
+          city: account.technician.city,
+          province: account.technician.province,
+          baseFsa: account.technician.baseFsa,
+          serviceRadiusKm: account.technician.serviceRadiusKm,
+          requestedCategories: account.technician.requestedCategories,
+          experience: account.technician.experience,
+          available: account.technician.available,
+          status: account.technician.status,
+        },
+        documents,
+        membership,
+        jobs: jobs.map(job => {
+          const accepted = job.technicianResponse === "ACCEPTED";
+          return {
+            id: job.id,
+            reference: job.reference,
+            category: job.category,
+            status: job.status,
+            technicianResponse: job.technicianResponse,
+            technicianResponseDueAt: job.technicianResponseDueAt,
+            startsAt: job.startsAt,
+            endsAt: job.endsAt,
+            location: accepted ? job.location : `${job.city}, ${job.province}`,
+            description: accepted ? job.description : "New service opportunity",
+            version: job.version,
+            customer: accepted ? { name: job.quote.customer.name, phone: job.quote.customer.phone || job.quote.booking?.phone || "" } : undefined,
+            property: accepted && job.quote.property
+              ? { address: job.quote.property.address, city: job.quote.property.city, province: job.quote.property.province }
+              : null,
+            photos: accepted ? job.photos : [],
+          };
+        }),
+      });
       return;
     }
     const organizationId = typeof req.query.organizationId === "string" ? req.query.organizationId : undefined;
@@ -399,7 +510,7 @@ export function registerPortal(
   portal.patch("/technician/profile", safeRoute(async (req, res) => {
     const input = z.object({ phone: z.string().trim().min(7).max(35), city: z.string().trim().min(2).max(100), province: z.string().trim().min(2).max(100), experience: z.string().trim().max(2000), available: z.boolean() }).strict().parse(req.body);
     const account = await accountFor(req);
-    deny(account?.kind === "TECHNICIAN" && account.technicianId, "Approved technician account required.");
+    deny(account?.kind === "TECHNICIAN" && account.technicianId && account.technician?.status === "APPROVED", "Approved technician account required.");
     const profile = await prisma.technician.update({ where: { id: account.technicianId! }, data: input, select: { id: true, phone: true, city: true, province: true, experience: true, available: true } });
     await prisma.auditEvent.create({ data: auditData("technician", account.id, "PROFILE_UPDATED", "technician", profile.id) });
     res.json(profile);
@@ -408,17 +519,29 @@ export function registerPortal(
   portal.post("/technician/jobs/:id/response", safeRoute(async (req, res) => {
     const { response, version } = z.object({ response: z.enum(["ACCEPTED", "DECLINED"]), version: z.number().int().positive() }).strict().parse(req.body);
     const account = await accountFor(req);
-    deny(account?.kind === "TECHNICIAN" && account.technicianId, "Approved technician account required.");
+    deny(account?.kind === "TECHNICIAN" && account.technicianId && account.technician?.status === "APPROVED", "Approved technician account required.");
     await prisma.$transaction(async tx => {
-      const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId }, select: { id: true, status: true, version: true, technicianId: true, startsAt: true, endsAt: true } });
+      const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId }, select: { id: true, quoteId: true, category: true, province: true, city: true, status: true, version: true, technicianId: true, technicianResponse: true, technicianResponseDueAt: true, declinedTechnicianIds: true, startsAt: true, endsAt: true } });
       deny(job && job.version === version && ["ASSIGNED", "SCHEDULED"].includes(job.status), "This assignment cannot be changed.");
-      if (response === "ACCEPTED") deny((await jobTechnicians(tx, await tx.job.findUniqueOrThrow({ where: { id: job.id }, select: { quoteId:true, category: true, province: true, city: true } }))).includes(account.technicianId!), "Current verified service eligibility is required to accept this assignment.");
+      deny(!job.technicianResponseDueAt || job.technicianResponseDueAt > new Date(), "This offer has expired. Refresh the job list for the next dispatch.");
+      if (response === "ACCEPTED") deny((await jobTechnicians(tx, job)).includes(account.technicianId!), "Current verified service eligibility is required to accept this assignment.");
       if (response === "DECLINED") {
-        const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version }, data: { status: "READY", technicianId: null, startsAt: null, endsAt: null, technicianResponse: "DECLINED", technicianResponseAt: new Date(), version: { increment: 1 } } });
+        deny(job.technicianResponse === "PENDING", "An accepted assignment must be changed by staff.");
+        const excluded = declinedTechnicianSet(job.declinedTechnicianIds);
+        excluded.add(account.technicianId!);
+        const next = await nextEligibleTechnician(tx, job, excluded);
+        const status = next ? "ASSIGNED" : "READY";
+        const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version, technicianResponse: "PENDING" }, data: { status, technicianId: next?.technicianId ?? null, startsAt: null, endsAt: null, technicianResponse: next ? "PENDING" : "DECLINED", technicianResponseAt: next ? null : new Date(), technicianResponseDueAt: next ? technicianOfferDeadline() : null, declinedTechnicianIds: JSON.stringify([...excluded]), version: { increment: 1 } } });
         deny(changed.count === 1, "The assignment changed. Refresh and retry.");
-        await tx.jobEvent.create({ data: { jobId: job.id, status: "READY", technicianId: account.technicianId, actor: account.id } });
+        await tx.jobEvent.create({ data: { jobId: job.id, status: "DECLINED", technicianId: account.technicianId, actor: account.id } });
+        if (next) {
+          await tx.jobEvent.create({ data: { jobId: job.id, status, technicianId: next.technicianId, actor: "dispatch" } });
+          await tx.auditEvent.create({ data: auditData("system", "national-dispatch", "JOB_REOFFERED_AFTER_DECLINE", "job", job.id, { distanceKm: next.distanceKm }) });
+        } else {
+          await tx.auditEvent.create({ data: auditData("system", "national-dispatch", "JOB_DECLINED_NO_REMAINING_TECHNICIAN", "job", job.id, { declinedTechnicianIds: JSON.stringify([...excluded]) }) });
+        }
       } else {
-        const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version }, data: { technicianResponse: "ACCEPTED", technicianResponseAt: new Date(), version: { increment: 1 } } });
+        const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version, technicianResponse: "PENDING" }, data: { technicianResponse: "ACCEPTED", technicianResponseAt: new Date(), technicianResponseDueAt: null, version: { increment: 1 } } });
         deny(changed.count === 1, "The assignment changed. Refresh and retry.");
         await tx.jobEvent.create({ data: { jobId: job.id, status: job.status, technicianId: account.technicianId, actor: account.id, startsAt: job.startsAt, endsAt: job.endsAt } });
       }
@@ -430,7 +553,7 @@ export function registerPortal(
   portal.post("/technician/jobs/:id/start", safeRoute(async (req, res) => {
     const { version } = z.object({ version: z.number().int().positive() }).strict().parse(req.body);
     const account = await accountFor(req);
-    deny(account?.kind === "TECHNICIAN" && account.technicianId, "Approved technician account required.");
+    deny(account?.kind === "TECHNICIAN" && account.technicianId && account.technician?.status === "APPROVED", "Approved technician account required.");
     await prisma.$transaction(async tx => {
       const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId, version, status: "SCHEDULED", technicianResponse: "ACCEPTED" }, select: { id: true, quoteId:true, category: true, province: true, city: true } });
       deny(job && (await jobTechnicians(tx, job)).includes(account.technicianId!), "Current verified service eligibility is required to start this assignment.");
@@ -445,7 +568,7 @@ export function registerPortal(
   portal.post("/technician/jobs/:id/complete", safeRoute(async (req, res) => {
     const input = z.object({ version: z.number().int().positive(), workPerformed: z.string().trim().min(5).max(4000), materials: z.string().trim().max(2000), customerSummary: z.string().trim().min(5).max(2000), labourMinutes: z.number().int().min(0).max(100000) }).strict().parse(req.body);
     const account = await accountFor(req);
-    deny(account?.kind === "TECHNICIAN" && account.technicianId, "Approved technician account required.");
+    deny(account?.kind === "TECHNICIAN" && account.technicianId && account.technician?.status === "APPROVED", "Approved technician account required.");
     await prisma.$transaction(async tx => {
       const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId, version: input.version, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" }, select: { id: true, quoteId:true, category: true, province: true, city: true } });
       deny(job && await hasCurrentTechnicianGrant(tx, account.technicianId!, job), "Current verified service eligibility is required to complete this assignment.");
@@ -467,7 +590,7 @@ export function registerPortal(
       const job = await tx.job.findUnique({ where: { id: req.params.id }, include: { quote: { select: { customerId: true } } } });
       deny(job, "Job not found.");
       const technicianId = account.technicianId;
-      const authorized = account.kind === "TECHNICIAN" && technicianId !== null && job.technicianId === technicianId && job.technicianResponse === "ACCEPTED" && ["SCHEDULED", "IN_PROGRESS"].includes(job.status) && await hasCurrentTechnicianGrant(tx, technicianId, job);
+      const authorized = account.kind === "TECHNICIAN" && account.technician?.status === "APPROVED" && technicianId !== null && job.technicianId === technicianId && job.technicianResponse === "ACCEPTED" && ["SCHEDULED", "IN_PROGRESS"].includes(job.status) && await hasCurrentTechnicianGrant(tx, technicianId, job);
       deny(authorized, "This job is not available to this account.");
       deny(input.kind !== "AFTER" || job.status === "IN_PROGRESS" || job.status === "COMPLETED", "After-work photos are available during or after work.");
       deny(await tx.jobPhoto.count({ where: { jobId: job.id } }) < 12, "Photo limit reached.");
@@ -483,7 +606,7 @@ export function registerPortal(
     if (!account) { res.sendStatus(401); return; }
     const photo = await prisma.jobPhoto.findFirst({ where: { id: req.params.photoId, jobId: req.params.id }, include: { job: { include: { quote: { select: { customerId: true } } } } } });
     if (!photo) { res.sendStatus(404); return; }
-    let authorized = account.kind === "TECHNICIAN" && photo.job.technicianId === account.technicianId;
+    let authorized = account.kind === "TECHNICIAN" && account.technician?.status === "APPROVED" && photo.job.technicianResponse === "ACCEPTED" && photo.job.technicianId === account.technicianId;
     if (account.kind !== "TECHNICIAN") {
       try { authorized = (await activeScope(account, typeof req.query.organizationId === "string" ? req.query.organizationId : undefined)).customerId === photo.job.quote.customerId; } catch { authorized = false; }
     }
@@ -527,7 +650,7 @@ export function registerPortal(
       email = customer.email.toLowerCase(); customerId = customer.id;
     } else if (input.kind === "TECHNICIAN") {
       const technician = await prisma.technician.findUnique({ where: { id: input.entityId }, select: { id: true, email: true, status: true } });
-      deny(technician?.status === "APPROVED" && technician.email.includes("@"), "Only an approved technician with a contact email can be invited.");
+      deny(!!technician && ["APPROVED", "PENDING_VERIFICATION"].includes(technician.status) && technician.email.includes("@"), "Only a verified applicant or approved technician with a contact email can be invited.");
       email = technician.email.toLowerCase(); technicianId = technician.id;
     } else {
       const organization = await prisma.organization.findUnique({ where: { id: input.entityId }, select: { id: true, status: true } });

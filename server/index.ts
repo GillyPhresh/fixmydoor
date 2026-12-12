@@ -31,6 +31,7 @@ import { ghanaBranchSeoPage, normalizeSeoPath, resolveSeoPage, seoRouteAliases, 
 import { assertStagingConfiguration, isStagingMode, markHtmlNoIndex, stagingAccessMiddleware, stagingRobotsTxt } from "./staging";
 import { runStartupMigrations } from "./startup";
 import { registerPortal } from "./portal";
+import { expireTechnicianOffers } from "./dispatch";
 
 declare module "express-session" {
   interface SessionData {
@@ -717,7 +718,7 @@ function renderPageStructuredData(pagePath: string) {
         "url": publicBaseUrl,
         "logo": `${publicBaseUrl}/fixmydoor-official-logo.png?v=20261211`,
         "image": getPublicImageUrl(),
-        "description": "Door repairs, door installations, furniture repairs, lock rekeying, and hardware sourcing in Montreal, Quebec, Canada.",
+        "description": "FixMyDoor Services is based in Montreal and accepts service requests from across Canada. On-site appointments are confirmed only where an approved local technician is available.",
         "telephone": "+14383471823",
         "email": "booking@fixmydoor.ca",
         "address": {
@@ -728,7 +729,7 @@ function renderPageStructuredData(pagePath: string) {
           "postalCode": "H3L 2G6",
           "addressCountry": "CA",
         },
-        "areaServed": ["Montreal", "Laval", "Longueuil", "Brossard", "West Island", "Quebec", "Canada"],
+        "areaServed": ["Montreal", "Laval", "Longueuil", "Brossard", "West Island", "Greater Montreal, Quebec"],
         "openingHours": "Mo-Su 00:00-23:59",
         "geo": {
           "@type": "GeoCoordinates",
@@ -785,8 +786,7 @@ function renderPageStructuredData(pagePath: string) {
           { "@type": "City", "name": "Laval" },
           { "@type": "City", "name": "Longueuil" },
           { "@type": "City", "name": "Brossard" },
-          { "@type": "Country", "name": "Canada" },
-          { "@type": "Place", "name": "International requests" },
+          { "@type": "Place", "name": "Greater Montreal" },
         ],
         "serviceType": servicePage.structuredServiceName,
         "url": canonicalUrl,
@@ -1527,6 +1527,15 @@ async function startServer() {
     });
   }, 60 * 60 * 1000);
   sessionCleanupTimer.unref?.();
+
+  if (process.env.NODE_ENV !== "test") {
+    const technicianOfferExpiryTimer = setInterval(() => {
+      expireTechnicianOffers().catch(error => {
+        console.error("Expired technician offer processing failed:", error);
+      });
+    }, 60 * 1000);
+    technicianOfferExpiryTimer.unref?.();
+  }
 
   app.use("/api/media", uploadLimiter, express.json({ limit: "7200kb" }));
   app.use("/api/admin/media", uploadLimiter);

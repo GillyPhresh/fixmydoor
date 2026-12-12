@@ -303,8 +303,8 @@ export const customerReviews = [
 
 export const quickHighlights = [
   {
-    title: "Montreal & Quebec Reach",
-    text: "Based in Montreal, serving nearby Quebec areas and Canada by request.",
+    title: "Requests Across Canada",
+    text: "Request service anywhere in Canada. On-site visits are confirmed only where an approved local technician is available.",
   },
   {
     title: "Trusted Workmanship",

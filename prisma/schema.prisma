@@ -245,6 +245,9 @@ model Technician {
   email String
   province String
   city String
+  baseFsa String @default("")
+  serviceRadiusKm Int @default(0)
+  requestedCategories String @default("[]")
   experience String
   notes String
   available Boolean @default(false)
@@ -253,6 +256,7 @@ model Technician {
   updatedAt DateTime @updatedAt
   grants ServiceGrant[]
   jobs Job[]
+  documents TechnicianDocument[]
   portalAccount PortalAccount?
   invitations PortalInvitation[]
   membership TechnicianMembership?
@@ -269,6 +273,22 @@ model ServiceGrant {
   reviewer String
   reviewedAt DateTime @default(now())
   @@unique([technicianId,category,province,city])
+}
+model TechnicianDocument {
+  id String @id @default(cuid())
+  technicianId String
+  technician Technician @relation(fields:[technicianId],references:[id],onDelete:Restrict)
+  kind String
+  originalName String
+  mediaType String
+  content Bytes
+  status String @default("PENDING")
+  reviewNote String @default("")
+  reviewer String?
+  reviewedAt DateTime?
+  expiresOn String?
+  createdAt DateTime @default(now())
+  @@index([technicianId,status,createdAt])
 }
 model Job {
   id String @id @default(cuid())
@@ -298,8 +318,11 @@ model Job {
   version Int @default(1)
   technicianResponse String @default("PENDING")
   technicianResponseAt DateTime?
+  technicianResponseDueAt DateTime?
+  declinedTechnicianIds String @default("[]")
   history JobEvent[]
   @@index([technicianId,status,startsAt])
+  @@index([status,technicianResponse,technicianResponseDueAt])
 }
 model JobPhoto {
   id String @id @default(cuid())
@@ -598,8 +621,12 @@ model TechnicianApplication {
   id String @id @default(cuid())
   name String
   email String @unique
+  phone String @default("")
   city String
   province String
+  serviceFsa String @default("")
+  serviceRadiusKm Int @default(50)
+  requestedCategories String @default("[]")
   experience String
   status String @default("NEW")
   reviewNote String @default("")

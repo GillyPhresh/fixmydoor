@@ -4,8 +4,9 @@ import {
   type Response,
   type RequestHandler,
 } from "express";
-import { cityKey, onsiteCategories } from "../shared/regions";
-import { regionInput, jobTechnicians } from "./regions";
+import { cityKey, onsiteCategories, validFsa } from "../shared/regions";
+import { regionInput, jobTechnicianMatches, jobTechnicians } from "./regions";
+import { declinedTechnicianSet, nextEligibleTechnician, technicianOfferDeadline } from "./dispatch";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "./prisma";
@@ -26,11 +27,14 @@ const technician = z
     email: z.email().max(180),
     province: area,
     city: area,
+    baseFsa: z.string().trim().toUpperCase().length(3),
+    serviceRadiusKm: z.coerce.number().int().min(10).max(500),
     experience: note,
     notes: note,
     available: z.boolean(),
   })
-  .strict();
+  .strict()
+  .refine(value => validFsa(value.province, value.baseFsa));
 const statuses = z.enum([
   "APPLICANT",
   "PENDING_VERIFICATION",
@@ -42,7 +46,7 @@ const grant = z
   .object({
     category,
     province: area,
-    city: area,
+    city: z.string().trim().max(100).transform(cityKey).default(""),
     evidence: text(500),
     expiresOn: z.iso.date(),
     scopeReviewed: z.literal(true),
@@ -160,6 +164,7 @@ export function deliveryRoutes() {
           orderBy: { name: "asc" },
           include: {
             grants: true,
+            documents: { select: { id: true, kind: true, originalName: true, mediaType: true, status: true, reviewNote: true, expiresOn: true, reviewer: true, reviewedAt: true, createdAt: true } },
             jobs: {
               select: {
                 id: true,
@@ -221,6 +226,23 @@ export function deliveryRoutes() {
       res.sendStatus(204);
     })
   );
+  r.get("/technicians/:id/documents/:documentId", handle(async (req, res) => {
+    const document = await prisma.technicianDocument.findFirst({ where: { id: req.params.documentId, technicianId: req.params.id }, select: { content: true, mediaType: true, originalName: true } });
+    if (!document) { res.sendStatus(404); return; }
+    res.type(document.mediaType).set("X-Content-Type-Options", "nosniff").set("Content-Disposition", `attachment; filename="${document.originalName.replace(/["\\\r\n]/g, "_")}"`).send(Buffer.from(document.content));
+  }));
+  r.post("/technicians/:id/documents/:documentId/review", handle(async (req, res) => {
+    const input = z.object({ status: z.enum(["VERIFIED", "REJECTED"]), note: text(1000), expiresOn: z.union([z.iso.date(), z.literal("")]).optional() }).strict().parse(req.body);
+    requireCondition(!input.expiresOn || input.expiresOn >= new Date().toISOString().slice(0, 10), "Document verification has expired");
+    const reviewer = String(req.session.adminId);
+    const updated = await prisma.technicianDocument.updateMany({
+      where: { id: req.params.documentId, technicianId: req.params.id },
+      data: { status: input.status, reviewNote: input.note, reviewer, reviewedAt: new Date(), expiresOn: input.expiresOn || null },
+    });
+    requireCondition(updated.count === 1, "Verification document not found");
+    await prisma.auditEvent.create({ data: { id: randomBytes(16).toString("hex"), actorType: "admin", actorId: reviewer, action: `TECHNICIAN_DOCUMENT_${input.status}`, entityType: "technician_document", entityId: req.params.documentId, metadata: JSON.stringify({ technicianId: req.params.id, note: input.note }) } });
+    res.sendStatus(204);
+  }));
   r.post(
     "/technicians/:id/grants",
     handle(async (req, res) => {
@@ -335,7 +357,7 @@ export function deliveryRoutes() {
           "Only accepted quotations can become jobs"
         );
         const { notes, ...agreement } = quote;
-        return tx.job.create({
+        const created = await tx.job.create({
           data: {
             ...data,
             reference: "FMD-" + randomBytes(8).toString("hex").toUpperCase(),
@@ -346,6 +368,42 @@ export function deliveryRoutes() {
             },
           },
         });
+        const nearest = await nextEligibleTechnician(
+          tx,
+          created,
+          declinedTechnicianSet(created.declinedTechnicianIds)
+        );
+        if (!nearest) return created;
+        const offered = await tx.job.update({
+          where: { id: created.id },
+          data: {
+            status: "ASSIGNED",
+            technicianId: nearest.technicianId,
+            technicianResponse: "PENDING",
+            technicianResponseDueAt: technicianOfferDeadline(),
+            version: { increment: 1 },
+          },
+        });
+        await tx.jobEvent.create({
+          data: {
+            jobId: created.id,
+            status: "ASSIGNED",
+            technicianId: nearest.technicianId,
+            actor: "dispatch",
+          },
+        });
+        await tx.auditEvent.create({
+          data: {
+            id: randomBytes(16).toString("hex"),
+            actorType: "system",
+            actorId: "national-dispatch",
+            action: "JOB_OFFERED_TO_NEAREST_TECHNICIAN",
+            entityType: "job",
+            entityId: created.id,
+            metadata: JSON.stringify({ distanceKm: nearest.distanceKm }),
+          },
+        });
+        return offered;
       });
       res.json(job);
     })
@@ -356,12 +414,16 @@ export function deliveryRoutes() {
       const job = await prisma.job.findUniqueOrThrow({
         where: { id: req.params.id },
       });
-      res.json(
-        await prisma.technician.findMany({
-          where: { id: { in: await jobTechnicians(prisma,job) } },
-          select: { id: true, name: true },
-        })
-      );
+      const matches = await jobTechnicianMatches(prisma, job);
+      const technicians = await prisma.technician.findMany({
+        where: { id: { in: matches.map(match => match.technicianId) } },
+        select: { id: true, name: true },
+      });
+      const byId = new Map(technicians.map(technician => [technician.id, technician]));
+      res.json(matches.flatMap(match => {
+        const technician = byId.get(match.technicianId);
+        return technician ? [{ ...technician, distanceKm: match.distanceKm }] : [];
+      }));
     })
   );
   r.post(
@@ -433,7 +495,10 @@ export function deliveryRoutes() {
             endsAt,
             version: { increment: 1 },
             ...(a.status === "ASSIGNED"
-              ? { technicianResponse: "PENDING", technicianResponseAt: null }
+              ? { technicianResponse: "PENDING", technicianResponseAt: null, technicianResponseDueAt: technicianOfferDeadline(), declinedTechnicianIds: "[]" }
+              : {}),
+            ...(a.status === "READY" || a.status === "CANCELLED" || done
+              ? { technicianResponseDueAt: null }
               : {}),
             ...(done
               ? {

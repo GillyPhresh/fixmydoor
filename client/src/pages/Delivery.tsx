@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
-import type { Technician, Job, JobEvent, ServiceGrant } from "@prisma/client";
+import type { Technician, Job, JobEvent, ServiceGrant, TechnicianDocument } from "@prisma/client";
 import { categories, nextStates } from "../../../shared/delivery";
 
 const api = axios.create({ baseURL: "/api/admin/commercial/delivery" });
 type Tech = Technician & {
   grants: ServiceGrant[];
+  documents: Pick<TechnicianDocument, "id" | "kind" | "originalName" | "mediaType" | "status" | "reviewNote" | "expiresOn" | "reviewer" | "reviewedAt" | "createdAt">[];
   jobs: Pick<Job, "id" | "description" | "status">[];
 };
 type Order = Job & {
@@ -46,7 +47,8 @@ function Input({
         defaultValue={value}
         type={type}
         required={!optional}
-        min={type === "number" ? 0 : undefined}
+        min={name === "serviceRadiusKm" ? 10 : type === "number" ? 0 : undefined}
+        max={name === "serviceRadiusKm" ? 500 : undefined}
       />
     </label>
   );
@@ -196,6 +198,8 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
         />
         <Input name="city" label={t("City", "Ville")} value={tech?.city} />
         <Input name="province" label="Province" value={tech?.province} />
+        <Input name="baseFsa" label={t("Technician service postal area (first 3 characters)", "Secteur postal du technicien (3 premiers caractères)")} value={tech?.baseFsa} />
+        <Input name="serviceRadiusKm" type="number" label={t("Maximum service radius (km)", "Rayon de service maximal (km)")} value={tech?.serviceRadiusKm ? String(tech.serviceRadiusKm) : "50"} />
         <Input
           name="experience"
           label={t("Experience", "Expérience")}
@@ -246,7 +250,7 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
           <h4>{t("Verified coverage", "Autorisations vérifiées")}</h4>
           {tech.grants.map(g => (
             <p key={g.id}>
-              {g.category} · {g.city}, {g.province} · {g.evidence} ·{" "}
+              {g.category} · {g.city || t("Province-wide", "Toute la province")}, {g.province} · {g.evidence} ·{" "}
               {g.expiresOn}
             </p>
           ))}
@@ -265,7 +269,8 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
             <Category />
             <Input
               name="city"
-              label={t("Authorized city", "Ville autorisée")}
+              label={t("Authorized city (blank for province-wide scope)", "Ville autorisée (vide pour toute la province)")}
+              optional
             />
             <Input name="province" label="Province" />
             <Input
@@ -295,6 +300,19 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
               {t("Record verification", "Consigner la vérification")}
             </button>
           </form>
+          <h4>{t("Verification documents", "Documents de vérification")}</h4>
+          {tech.documents.length ? tech.documents.map(document => <article className="cm-card" key={document.id}>
+            <p><strong>{document.kind.replaceAll("_", " ")}</strong> · {document.originalName} · {document.status}{document.expiresOn ? ` · ${document.expiresOn}` : ""}</p>
+            {document.reviewNote && <p>{document.reviewNote}</p>}
+            <a href={`${api.defaults.baseURL}/technicians/${encodeURIComponent(tech.id)}/documents/${encodeURIComponent(document.id)}`} target="_blank" rel="noreferrer">{t("Download private document", "Télécharger le document privé")}</a>
+            <form onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const note = String(f.get("note") || ""); const status = String(f.get("status") || "VERIFIED"); void save(() => api.post(`/technicians/${tech.id}/documents/${document.id}/review`, { status, note, expiresOn: String(f.get("expiresOn") || "") })); }}>
+              <label>{t("Staff review note", "Note d’examen")}<input name="note" required minLength={1} maxLength={1000} defaultValue={document.reviewNote} /></label>
+              <Input name="expiresOn" label={t("Valid through (if applicable)", "Valide jusqu’au (s’il y a lieu)")} type="date" optional />
+              <button type="submit" onClick={e => { const form = e.currentTarget.form; if (form) { const status = form.querySelector<HTMLSelectElement>("[name=status]"); if (status) status.value = "VERIFIED"; } }}>{t("Mark verified", "Marquer comme vérifié")}</button>
+              <button type="submit" onClick={e => { const form = e.currentTarget.form; if (form) { const status = form.querySelector<HTMLSelectElement>("[name=status]"); if (status) status.value = "REJECTED"; } }}>{t("Reject document", "Refuser le document")}</button>
+              <select name="status" aria-label={t("Document decision", "Décision sur le document")} defaultValue="VERIFIED" hidden><option>VERIFIED</option><option>REJECTED</option></select>
+            </form>
+          </article>) : <p>{t("No documents submitted.", "Aucun document transmis.")}</p>}
           <h4>{t("Assigned jobs", "Interventions attribuées")}</h4>
           {tech.jobs.map(j => (
             <button key={j.id} onClick={() => selectJob(j.id)}>
@@ -373,7 +391,7 @@ function JobDetail({
   save: (f: () => Promise<unknown>) => Promise<void>;
   t: T;
 }) {
-  const eligible = useList<{ id: string; name: string }>(
+  const eligible = useList<{ id: string; name: string; distanceKm: number }>(
       "/jobs/" + job.id + "/eligible",
       rev
     ),
@@ -521,7 +539,7 @@ function JobDetail({
                 </option>
                 {eligible.rows.map(p => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {p.name} · {t(`≈ ${p.distanceKm} km (postal-area estimate)`, `≈ ${p.distanceKm} km (estimation par secteur postal)`)}
                   </option>
                 ))}
               </select>

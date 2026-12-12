@@ -43,13 +43,15 @@ function printRecordedPayment(invoice: Invoice, payment: InvoicePayment, custome
   receipt.print();
   return true;
 }
-type Job = { id: string; reference?: string; category: string; status: string; startsAt?: string | null; endsAt?: string | null; customerSummary?: string; photos: { id: string; kind: string }[]; technicianResponse?: string; version?: number; location?: string; description?: string; customer?: { name: string; phone: string }; property?: { address: string; city: string; province: string } | null };
+type Job = { id: string; reference?: string; category: string; status: string; startsAt?: string | null; endsAt?: string | null; technicianResponseDueAt?: string | null; customerSummary?: string; photos: { id: string; kind: string }[]; technicianResponse?: string; version?: number; location?: string; description?: string; customer?: { name: string; phone: string }; property?: { address: string; city: string; province: string } | null };
 type Membership = { plan: string; status: string; billingPeriod: string; startsOn?: string | null; renewsOn?: string | null; includedBenefits: string };
+type TechnicianDocument = { id: string; kind: string; originalName: string; mediaType: string; status: string; reviewNote: string; expiresOn?: string | null; createdAt: string };
 type Dashboard = {
   kind: Kind;
   scope?: { customerId: string; organizationId: string | null; role: string };
   customer?: { id: string; name: string; email?: string; phone: string; preferredContactMethod?: string; category?: string; status?: string };
-  profile?: { id: string; name: string; phone: string; city: string; province: string; experience: string; available: boolean };
+  profile?: { id: string; name: string; phone: string; city: string; province: string; baseFsa: string; serviceRadiusKm: number; requestedCategories: string; experience: string; available: boolean; status: string };
+  documents?: TechnicianDocument[];
   properties?: Property[];
   bookings?: Booking[];
   quotations?: Quote[];
@@ -64,6 +66,27 @@ type Dashboard = {
 const fr: Record<string, string> = {
   "Pay deposit (test mode)": "Payer en mode test", "Stripe test refund": "Remboursement de test Stripe", "Stripe test card": "Carte de test Stripe", "Unable to start test checkout.": "Impossible de lancer le paiement test.", "Requested deposit": "Acompte demandé", "Deposit due": "Date limite de paiement", "Payment receipt": "Reçu de paiement", "Receipt number": "Numéro de reçu", "Print receipt": "Imprimer le reçu", "Allow pop-ups to print the receipt.": "Autorisez les fenêtres contextuelles pour imprimer le reçu.", "Payment history": "Historique des paiements", Cash: "Espèces", Cheque: "Chèque", "Bank transfer": "Virement bancaire", "Invoice total": "Total de la facture", "Amount paid": "Montant payé", "Invoice details": "Détails de la facture", "Due date": "Échéance", "Payment reference": "Référence de paiement", "Issued": "Émise", "Partially paid": "Partiellement payée", "Paid": "Payée", "Voided": "Annulée", "Draft": "Brouillon", "Your approved assignments, availability and work reports.": "Vos mandats approuvés, vos disponibilités et vos rapports de travail.", "Customer portal": "Portail client", "Technician portal": "Portail technicien", "Business portal": "Portail entreprise", "Sign in": "Connexion", "Email address": "Adresse courriel", Password: "Mot de passe", "Full name": "Nom complet", "Create account": "Créer un compte", "Activate your access": "Activer votre accès", "Return to sign in": "Retour à la connexion", "Sign out": "Déconnexion", "English": "English", "Français": "Français", "Welcome back": "Bon retour", "Your services, organized": "Vos services, organisés", "Active services": "Services actifs", "Quotes to review": "Devis à examiner", "Balance due": "Solde dû", Properties: "Propriétés", "Service requests": "Demandes de service", "Request a service": "Demander un service", "Service type": "Type de service", "Visit type": "Type de visite", "On-site service": "Service sur place", "Remote consultation": "Consultation à distance", "Preferred date": "Date souhaitée", "Describe the work": "Décrivez le travail", Submit: "Envoyer", "Your request is in your portal.": "Votre demande est dans votre portail.", Quotations: "Devis", Accept: "Accepter", Decline: "Refuser", Invoices: "Factures", "Online payment is unavailable for this invoice. Contact FixMyDoor to arrange payment.": "Le paiement en ligne n’est pas disponible. Communiquez avec FixMyDoor pour organiser le paiement.", "Service history": "Historique des services", "Communication preferences": "Préférences de communication", "Promotional messages are optional and currently disabled by the business.": "Les communications promotionnelles sont facultatives et désactivées par l’entreprise.", "Save preferences": "Enregistrer les préférences", "Save profile": "Enregistrer le profil", Phone: "Téléphone", "Preferred contact": "Contact préféré", "Choose a property": "Choisir une propriété", "No properties are linked to this account yet.": "Aucune propriété n’est liée à ce compte.", "Contact FixMyDoor to add a property before requesting service.": "Communiquez avec FixMyDoor pour ajouter une propriété avant de demander un service.", "Assigned work": "Travaux assignés", Availability: "Disponibilité", Available: "Disponible", Unavailable: "Indisponible", "Membership foundation": "Adhésion", "No billing is active. Membership plans are records only.": "Aucune facturation n’est active. Les adhésions sont uniquement des dossiers.", "Accept assignment": "Accepter le mandat", "Decline assignment": "Refuser le mandat", "Start work": "Commencer le travail", "Submit completion report": "Envoyer le rapport de fin", "Work performed": "Travaux effectués", Materials: "Matériaux", "Customer summary": "Résumé client", "Labour minutes": "Minutes de travail", "Upload work photo": "Téléverser une photo du travail", "Before photo": "Photo avant", "After photo": "Photo après", "No assigned work right now.": "Aucun travail assigné pour le moment.", "No requests yet.": "Aucune demande pour le moment.", "No quotations to display.": "Aucun devis à afficher.", "No invoices to display.": "Aucune facture à afficher.", "Request additional work": "Demander un autre service", "Update organization profile": "Mettre à jour le profil de l’entreprise", "Organization": "Entreprise", "Membership role": "Rôle", "Upcoming appointment": "Prochain rendez-vous", "Completed": "Terminé", "Pending": "En attente", "In progress": "En cours", "Contact email changes require staff verification.": "Le changement de courriel nécessite une vérification par le personnel.", "Forgot password?": "Mot de passe oublié?", "Recover account": "Récupérer le compte", "Send recovery instructions": "Envoyer les instructions de récupération", "Set a new password": "Définir un nouveau mot de passe", "Complete password reset": "Terminer la réinitialisation", "Recovery link": "Lien de récupération", "Enter the email address linked to your portal account. If eligible, we will provide a recovery link.": "Saisissez l’adresse courriel associée à votre compte. Si celui-ci est admissible, un lien de récupération vous sera fourni.", "Use the verified recovery link sent for your portal account.": "Utilisez le lien de récupération vérifié envoyé pour votre compte.",
 };
+fr["Respond by"] = "Répondre avant";
+Object.assign(fr, {
+  "Verification documents": "Documents de vérification",
+  "Securely upload requested licence, insurance or training documents. Staff must review them before regional service eligibility is granted.": "Téléversez de façon sécurisée les permis, preuves d’assurance ou formations demandés. L’équipe doit les examiner avant d’autoriser les services régionaux.",
+  "Verification status": "État de la vérification",
+  "Document type": "Type de document",
+  "Trade licence": "Permis professionnel",
+  "Insurance": "Assurance",
+  "Training or qualification": "Formation ou qualification",
+  "Identity document": "Pièce d’identité",
+  "Other requested document": "Autre document demandé",
+  "Expiry date (if applicable)": "Date d’expiration (s’il y a lieu)",
+  "Choose PDF or image up to 5 MB": "Choisissez un PDF ou une image de 5 Mo maximum",
+  "Upload document": "Téléverser le document",
+  "Document uploaded for review.": "Document téléversé pour examen.",
+  "No verification documents submitted yet.": "Aucun document de vérification transmis.",
+  "Your account is awaiting verification. You can submit documents; job offers and availability stay disabled until staff approves your profile and coverage.": "Votre compte est en attente de vérification. Vous pouvez transmettre des documents; les offres et disponibilités restent désactivées jusqu’à l’approbation de votre profil et de votre secteur.",
+  "Approved technician profile": "Profil de technicien approuvé",
+  "Verified": "Vérifié",
+  "Rejected": "Refusé",
+});
 const translate = (language: "EN" | "FR", value: string) => language === "FR" ? fr[value] ?? value : value;
 const money = (cents: number, currency = "CAD") => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
 const api = async <T,>(path: string, method = "GET", data?: unknown): Promise<T> => (await axios.request<T>({ url: path, method, data, withCredentials: true, headers: { "Cache-Control": "no-store" } })).data;
@@ -194,6 +217,27 @@ export default function Portal() {
     finally { setBusy(false); }
   };
 
+  const uploadTechnicianDocument = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const file = values.get("file");
+    if (!(file instanceof File) || !file.size) { setError(t("Choose PDF or image up to 5 MB")); return; }
+    if (file.size > 5_000_000) { setError(t("Choose PDF or image up to 5 MB")); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const media = String(reader.result || "");
+      if (!media.startsWith("data:application/pdf;") && !media.startsWith("data:image/")) { setError(t("Choose PDF or image up to 5 MB")); return; }
+      void mutate("/api/portal/technician/documents", {
+        kind: values.get("kind"), fileName: file.name, media,
+        expiresOn: values.get("expiresOn") || undefined,
+      }, t("Document uploaded for review."));
+      form.reset();
+    };
+    reader.onerror = () => setError(t("Choose PDF or image up to 5 MB"));
+    reader.readAsDataURL(file);
+  };
+
   const activeCount = useMemo(() => dashboard?.jobs?.filter(job => !["COMPLETED", "CANCELLED"].includes(job.status)).length ?? 0, [dashboard]);
   const balance = useMemo(() => dashboard?.invoices?.reduce((sum, item) => sum + item.balanceCents, 0) ?? 0, [dashboard]);
 
@@ -302,8 +346,30 @@ export default function Portal() {
 
     {technician ? <>
       <div className="portal-metrics"><div><span>{t("Assigned work")}</span><strong>{activeCount}</strong></div><div><span>{t("Availability")}</span><strong className={dashboard.profile?.available ? "portal-green" : "portal-muted"}>{dashboard.profile?.available ? t("Available") : t("Unavailable")}</strong></div><div><span>{t("Membership foundation")}</span><strong>{dashboard.membership?.plan || "—"}</strong></div></div>
+      {dashboard.profile?.status !== "APPROVED" && <p className="portal-notice">{t("Your account is awaiting verification. You can submit documents; job offers and availability stay disabled until staff approves your profile and coverage.")}</p>}
+      {dashboard.profile?.status === "APPROVED" && <p className="portal-help">{language === "FR" ? "Secteur de service approuvé" : "Approved service area"}: {dashboard.profile.baseFsa} · {dashboard.profile.serviceRadiusKm} km</p>}
       <div className="portal-grid">
         <Card id="portal-profile" title={t("Technician portal")}>
+          {dashboard.profile?.status === "APPROVED" ? <form className="portal-form" onSubmit={async event => { event.preventDefault(); const f = new FormData(event.currentTarget); setBusy(true); try { await api("/api/portal/technician/profile", "PATCH", { phone: f.get("phone"), city: f.get("city"), province: f.get("province"), experience: f.get("experience"), available: f.get("available") === "on" }); setNotice("Technician profile saved."); if (account) await loadDashboard(account); } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Profile could not be saved." : "Profile could not be saved."); } finally { setBusy(false); } }}>
+            <Field label={t("Phone")}><input name="phone" required defaultValue={dashboard.profile?.phone} /></Field><Field label="City"><input name="city" required defaultValue={dashboard.profile?.city} /></Field><Field label="Province"><input name="province" required defaultValue={dashboard.profile?.province} /></Field><Field label="Skills and experience"><textarea name="experience" maxLength={2000} defaultValue={dashboard.profile?.experience} /></Field><label className="portal-check"><input name="available" type="checkbox" defaultChecked={dashboard.profile?.available} />{t("Available")}</label><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button>
+          </form> : <p className="portal-empty">{t("Your account is awaiting verification. You can submit documents; job offers and availability stay disabled until staff approves your profile and coverage.")}</p>}
+          <div className="portal-membership"><h3>{t("Membership foundation")}</h3>{dashboard.membership ? <><strong>{dashboard.membership.plan}</strong><p><Badge>{dashboard.membership.status}</Badge> · {dashboard.membership.billingPeriod}</p><p>{safeBenefits(dashboard.membership.includedBenefits).join(" · ")}</p></> : <p>{t("No billing is active. Membership plans are records only.")}</p>}</div>
+        </Card>
+        <Card title={t("Verification documents")}>
+          <p className="portal-help">{t("Securely upload requested licence, insurance or training documents. Staff must review them before regional service eligibility is granted.")}</p>
+          <form className="portal-form" onSubmit={uploadTechnicianDocument}>
+            <Field label={t("Document type")}><select name="kind"><option value="TRADE_LICENSE">{t("Trade licence")}</option><option value="INSURANCE">{t("Insurance")}</option><option value="TRAINING">{t("Training or qualification")}</option><option value="IDENTITY">{t("Identity document")}</option><option value="OTHER">{t("Other requested document")}</option></select></Field>
+            <Field label={t("Expiry date (if applicable)")}><input name="expiresOn" type="date" /></Field>
+            <Field label={t("Choose PDF or image up to 5 MB")}><input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required /></Field>
+            <button className="portal-primary" disabled={busy}>{t("Upload document")}</button>
+          </form>
+          {(dashboard.documents || []).length ? <div className="portal-stack">{dashboard.documents?.map(document => {
+            const kindLabel: Record<string, string> = { TRADE_LICENSE: "Trade licence", INSURANCE: "Insurance", TRAINING: "Training or qualification", IDENTITY: "Identity document", OTHER: "Other requested document" };
+            const statusLabel: Record<string, string> = { PENDING: "Pending", VERIFIED: "Verified", REJECTED: "Rejected" };
+            return <article className="portal-list-row" key={document.id}><div><strong>{t(kindLabel[document.kind] || "Other requested document")} · {document.originalName}</strong><small>{document.createdAt.slice(0, 10)}{document.expiresOn ? ` · ${document.expiresOn}` : ""}{document.reviewNote ? ` · ${document.reviewNote}` : ""}</small><a className="portal-photo" href={`/api/portal/technician/documents/${encodeURIComponent(document.id)}/download`}>{language === "FR" ? "Télécharger mon document" : "Download my document"}</a></div><Badge>{t(statusLabel[document.status] || document.status)}</Badge></article>;
+          })}</div> : <p className="portal-empty">{t("No verification documents submitted yet.")}</p>}
+        </Card>
+        <Card id="portal-work" title={t("Assigned work")}>
           <form className="portal-form" onSubmit={async event => { event.preventDefault(); const f = new FormData(event.currentTarget); setBusy(true); try { await api("/api/portal/technician/profile", "PATCH", { phone: f.get("phone"), city: f.get("city"), province: f.get("province"), experience: f.get("experience"), available: f.get("available") === "on" }); setNotice("Technician profile saved."); if (account) await loadDashboard(account); } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Profile could not be saved." : "Profile could not be saved."); } finally { setBusy(false); } }}>
             <Field label={t("Phone")}><input name="phone" required defaultValue={dashboard.profile?.phone} /></Field><Field label="City"><input name="city" required defaultValue={dashboard.profile?.city} /></Field><Field label="Province"><input name="province" required defaultValue={dashboard.profile?.province} /></Field><Field label="Skills and experience"><textarea name="experience" maxLength={2000} defaultValue={dashboard.profile?.experience} /></Field><label className="portal-check"><input name="available" type="checkbox" defaultChecked={dashboard.profile?.available} />{t("Available")}</label><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button>
           </form>
@@ -313,6 +379,7 @@ export default function Portal() {
           {(dashboard.jobs || []).length === 0 ? <p className="portal-empty">{t("No assigned work right now.")}</p> : <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-job" key={job.id}>
             <div className="portal-card-head"><div><div className="portal-eyebrow">{job.reference || job.category}</div><h3>{job.description || job.category}</h3></div><Badge>{job.status}</Badge></div>
             <p>{job.property?.address || job.location}{job.property?.city ? ` · ${job.property.city}, ${job.property.province}` : ""}</p><p>{job.customer?.name} · {job.customer?.phone}</p>
+            {job.technicianResponse === "PENDING" && job.technicianResponseDueAt && <p className="portal-help">{t("Respond by")}: {new Date(job.technicianResponseDueAt).toLocaleString(language === "FR" ? "fr-CA" : "en-CA")}</p>}
             {job.startsAt && <p>{t("Upcoming appointment")}: {new Date(job.startsAt).toLocaleString()}</p>}
             {job.status === "ASSIGNED" && job.technicianResponse !== "ACCEPTED" && <div className="portal-actions"><button className="portal-primary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/response`, { response: "ACCEPTED", version: job.version }, "Assignment accepted.")}>{t("Accept assignment")}</button><button className="portal-secondary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/response`, { response: "DECLINED", version: job.version }, "Assignment declined and returned to dispatch.")}>{t("Decline assignment")}</button></div>}
             {job.status === "SCHEDULED" && job.technicianResponse !== "ACCEPTED" && <button className="portal-primary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/response`, { response: "ACCEPTED", version: job.version }, "Assignment accepted.")}>{t("Accept assignment")}</button>}

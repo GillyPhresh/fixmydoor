@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import sharp from "sharp";
-export async function verifyDelivery(call, endpoint, baseline, quoteInput) {
+import bcrypt from "bcrypt";
+export async function verifyDelivery(call, endpoint, baseline, quoteInput, prisma) {
   const request = (path, method, body) =>
     call("/delivery" + path, method, body);
   async function check(response, code) {
@@ -20,6 +21,8 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput) {
     email: "tech@example.invalid",
     province: "QC",
     city: "Montréal",
+    baseFsa: "H2X",
+    serviceRadiusKm: 50,
     available: true,
     experience: "Assembly",
     notes: "PRIVATE TECH",
@@ -73,6 +76,15 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput) {
     request("/technicians/" + tech.id + "/grants", "POST", grant),
     200
   );
+  await prisma.portalAccount.create({ data: {
+    id: "synthetic-delivery-technician-account",
+    email: techData.email,
+    name: techData.name,
+    passwordHash: await bcrypt.hash("SyntheticDeliveryPass-2026!", 4),
+    kind: "TECHNICIAN",
+    status: "ACTIVE",
+    technicianId: tech.id,
+  } });
   assert.deepEqual(await json(request("/jobs/" + job.id + "/eligible")), []);
   await check(request("/coverage","PUT",{...coverage,active:true,verified:true,evidence:"Synthetic operating review"}),200);
   assert.deepEqual(
@@ -86,6 +98,7 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput) {
   };
   await check(action(job, 2, "SCHEDULED", slot), 409);
   await check(action(job, 3, "SCHEDULED", slot), 204);
+  await prisma.job.update({ where: { id: job.id }, data: { technicianResponse: "ACCEPTED", technicianResponseAt: new Date(), technicianResponseDueAt: null } });
   async function another(category) {
     const quote = await json(call("/quotes", "POST", quoteInput), 201);
     await check(create(quote.id, category), 409);
@@ -100,9 +113,10 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput) {
     return json(create(quote.id, category));
   }
   const second = await another("ASSEMBLY");
-  await check(action(second, 1, "READY"), 204);
-  await check(action(second, 2, "ASSIGNED", { technicianId }), 204);
-  await check(action(second, 3, "SCHEDULED", slot), 409);
+  assert.equal(second.status, "ASSIGNED", "a new eligible job should be offered to the nearest approved technician");
+  assert.equal(second.technicianId, technicianId);
+  assert.equal(second.technicianResponse, "PENDING");
+  await check(action(second, second.version, "SCHEDULED", slot), 409);
   const regulated = await another("ELECTRICAL");
   await check(
     request("/technicians/" + tech.id + "/grants", "POST", {

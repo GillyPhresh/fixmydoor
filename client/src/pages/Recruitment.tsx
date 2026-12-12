@@ -5,16 +5,24 @@ import axios from "axios";
 import { useDesignLanguage } from "@/components/language";
 import "./commercial.css";
 
-import { provinces } from "../../../shared/regions";
+import { jurisdictionNames, onsiteCategories, provinces } from "../../../shared/regions";
 const statuses = ["NEW", "SCREENING", "INTERVIEW", "ONBOARDING", "CLOSED"] as const;
 type Status = typeof statuses[number];
 type Application = {
-  id: string; name: string; email: string; city: string; province: string;
+  id: string; name: string; email: string; phone: string; city: string; province: string;
+  serviceFsa: string; serviceRadiusKm: number; requestedCategories: string;
   experience: string; status: Status; reviewNote: string; version: number;
 };
 const labels: Record<Status, [string, string]> = {
   NEW: ["New", "Nouvelles"], SCREENING: ["Screening", "Présélection"],
   INTERVIEW: ["Interview", "Entretien"], ONBOARDING:["Qualification review","Vérification des qualifications"], CLOSED: ["Closed", "Fermées"],
+};
+const categoryLabels: Record<(typeof onsiteCategories)[number], [string, string]> = {
+  ASSEMBLY: ["Furniture assembly and installation", "Assemblage et installation de meubles"],
+  MAINTENANCE: ["Door, furniture and property maintenance", "Entretien des portes, meubles et propriétés"],
+  LOCKSMITH: ["Locksmith services", "Services de serrurerie"],
+  SECURITY_SYSTEM: ["Security systems", "Systèmes de sécurité"],
+  ELECTRICAL: ["Electrical work", "Travaux électriques"],
 };
 
 function Header({ staff = false }: { staff?: boolean }) {
@@ -38,7 +46,11 @@ export function TechnicianApplicationPage() {
   useEffect(() => { if (state === "sent") confirmation.current?.focus(); }, [state]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const formData = new FormData(event.currentTarget);
+    const data = {
+      ...Object.fromEntries(formData),
+      requestedCategories: formData.getAll("requestedCategories").map(String),
+    };
     setState("sending");
     try {
       await axios.post("/api/technician-applications", data);
@@ -69,15 +81,22 @@ export function TechnicianApplicationPage() {
             <div className="fd-field-grid">
               <Field label={local("Full name", "Nom complet")}><input name="name" autoComplete="name" required minLength={2} maxLength={120} /></Field>
               <Field label={local("Email address", "Adresse courriel")}><input name="email" type="email" autoComplete="email" required maxLength={180} /></Field>
+              <Field label={local("Phone number", "Téléphone")}><input name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={35} /></Field>
               <Field label={local("City", "Ville")}><input name="city" autoComplete="address-level2" required minLength={2} maxLength={100} /></Field>
-              <Field label={local("Province or territory", "Province ou territoire")}><select name="province" required defaultValue=""><option value="">{local("Select a province or territory", "Sélectionner une province ou un territoire")}</option>{provinces.map(p => <option key={p}>{p}</option>)}</select></Field>
+              <Field label={local("Province or territory", "Province ou territoire")}><select name="province" required defaultValue=""><option value="">{local("Select a province or territory", "Sélectionner une province ou un territoire")}</option>{provinces.map(p => <option key={p} value={p}>{jurisdictionNames[p][language === "en" ? 0 : 1]} ({p})</option>)}</select></Field>
+              <Field label={local("First 3 postal code characters", "3 premiers caractères du code postal")}><input name="serviceFsa" autoComplete="postal-code" autoCapitalize="characters" required minLength={3} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]" /></Field>
+              <Field label={local("Service radius", "Rayon de service")}><select name="serviceRadiusKm" required defaultValue="50">{[25, 50, 100, 250, 500].map(km => <option value={km} key={km}>{km} km</option>)}</select></Field>
             </div>
+            <p className="fd-help">{local("We estimate reach using postal-area centres. Staff confirm actual coverage before assigning work.", "Nous estimons la portée à partir du centre des secteurs postaux. L’équipe confirme la couverture réelle avant d’attribuer un travail.")}</p>
           </fieldset>
           <fieldset><legend>{local("Services and qualifications", "Services et qualifications")}</legend>
+            <div className="fd-field-grid">
+              {onsiteCategories.map(category => <label key={category}><input type="checkbox" name="requestedCategories" value={category} /> {local(...categoryLabels[category])}</label>)}
+            </div>
             <Field label={local("Tell us about the work you do", "Décrivez les travaux que vous réalisez")}>
               <textarea name="experience" aria-describedby="application-summary" required minLength={10} maxLength={2000} rows={4} />
             </Field>
-            <p className="fd-help" id="application-summary">{local("Include your specialties and relevant experience. Leave out licence numbers, IDs, and insurance documents.", "Précisez vos spécialités et votre expérience. N’incluez aucun numéro de permis, pièce d’identité ou document d’assurance.")}</p>
+            <p className="fd-help" id="application-summary">{local("Include your specialties and experience. Do not upload or enter licence numbers, ID, or insurance documents here; we will request required documents securely during screening.", "Précisez vos spécialités et votre expérience. Ne téléversez pas et ne saisissez pas de numéros de permis, pièces d’identité ou documents d’assurance ici; nous demanderons les documents requis de façon sécurisée pendant la présélection.")}</p>
           </fieldset>
           <p className="fd-help"><a href="/privacy-policy">{local("Privacy policy", "Politique de confidentialité")}</a></p>
           {state === "error" && <p className="fd-error" role="alert">{local("We couldn’t submit your application. Check your entries or try again shortly.", "L’envoi a échoué. Vérifiez vos renseignements ou réessayez dans quelques instants.")}</p>}
@@ -106,6 +125,8 @@ export function RecruitmentReviewPage() {
   const [hasMore, setHasMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"auth" | "load" | "save" | "conflict" | "saved" | null>(null);
+  const [invitationLinks, setInvitationLinks] = useState<Record<string, string>>({});
+  const [inviting, setInviting] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const url = "/api/admin/technician-applications";
 
@@ -143,6 +164,20 @@ export function RecruitmentReviewPage() {
     }
   }
 
+  async function inviteForVerification(row: Application) {
+    setInviting(row.id);
+    setNotice(null);
+    try {
+      const { data } = await axios.post<{ invitationUrl?: string }>("/api/admin/portal/invitations", { kind: "TECHNICIAN", entityId: "application-" + row.id });
+      if (data.invitationUrl) setInvitationLinks(current => ({ ...current, [row.id]: data.invitationUrl! }));
+      setNotice("saved");
+    } catch {
+      setNotice("save");
+    } finally {
+      setInviting(null);
+    }
+  }
+
   const notices = {
     auth: local("Sign in to review applications.", "Connectez-vous pour examiner les candidatures."),
     load: local("Unable to load applications.", "Impossible de charger les candidatures."),
@@ -173,9 +208,18 @@ export function RecruitmentReviewPage() {
             <summary>{local("Open application", "Ouvrir la candidature")}</summary>
             <dl className="fd-applicant-details">
               <div><dt>{local("Email address", "Adresse courriel")}</dt><dd>{row.email}</dd></div>
+              <div><dt>{local("Phone number", "Téléphone")}</dt><dd>{row.phone}</dd></div>
+              <div><dt>{local("Service base and radius", "Point de départ et rayon")}</dt><dd>{row.serviceFsa} · {row.serviceRadiusKm} km</dd></div>
+              <div><dt>{local("Requested service categories", "Catégories de services demandées")}</dt><dd>{(() => { try { return JSON.parse(row.requestedCategories).join(", "); } catch { return ""; } })()}</dd></div>
               <div><dt>{local("Services and qualifications", "Services et qualifications")}</dt><dd>{row.experience}</dd></div>
             </dl>
-            {["CLOSED","ONBOARDING"].includes(row.status) ? <p>{row.reviewNote}</p> : <form onSubmit={event => void save(event, row)}>
+            {["CLOSED","ONBOARDING"].includes(row.status) ? <>
+              <p>{row.reviewNote}</p>
+              {row.status === "ONBOARDING" && <div className="fd-actions">
+                <button className="fd-button fd-button-primary" type="button" disabled={busy || inviting === row.id} onClick={() => void inviteForVerification(row)}>{inviting === row.id ? local("Creating secure invitation…", "Création de l’invitation sécurisée…") : local("Invite applicant to upload verification documents", "Inviter la personne à téléverser ses documents de vérification")}</button>
+                {invitationLinks[row.id] && <a className="fd-button fd-button-outline" href={invitationLinks[row.id]}>{local("Open technician portal invitation", "Ouvrir l’invitation au portail technicien")}</a>}
+              </div>}
+            </> : <form onSubmit={event => void save(event, row)}>
               <Field label={local("Review status", "Statut de l’évaluation")}><select name="status" defaultValue={row.status === "NEW" ? "SCREENING" : row.status}>
                 {statuses.filter(value => value !== "NEW" && (value !== "ONBOARDING" || row.status==="INTERVIEW")).map(value => <option key={value} value={value}>{local(...labels[value])}</option>)}
               </select></Field>

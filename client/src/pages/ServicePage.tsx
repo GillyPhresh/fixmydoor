@@ -185,7 +185,7 @@ const serviceFaqsByPath: Record<string, ServiceFaq[]> = {
     },
     {
       question: "Do you repair both interior and exterior doors?",
-      answer: "Yes. FixMyDoor Services helps with interior doors, entry doors, exterior doors, frames, hinges, handles, latches, and alignment issues across Montreal and surrounding areas.",
+      answer: "Yes. You can request interior or exterior door repairs anywhere in Canada. We confirm an on-site appointment only when an approved, available technician covers your postal area.",
     },
     {
       question: "What should I send for a door repair request?",
@@ -259,8 +259,8 @@ function buildServiceFaqs(page: (typeof serviceSeoPages)[string]) {
       answer: "Send photos, measurements if available, your city or country, and a short note about what is not working. That helps us understand whether repair, installation, replacement, or sourcing is the right next step.",
     },
     {
-      question: "Can FixMyDoor Services help customers outside Montreal?",
-      answer: "Yes. FixMyDoor Services is based in Montreal and welcomes Quebec, Canada-wide, and international requests for door, furniture, and hardware support.",
+      question: "Can I request service outside Montreal?",
+      answer: "Yes. Service requests are welcome from every Canadian province and territory. On-site availability is confirmed after we check for an approved local technician; remote and product enquiries are reviewed separately.",
     },
     {
       question: "Will I receive clear guidance before work starts?",
@@ -290,7 +290,7 @@ export default function ServicePage() {
           "@id": `${SITE_URL}/#business`,
           name: "FixMyDoor Services",
         },
-        areaServed: ["Montreal", "Quebec", "Canada", "International requests"],
+        areaServed: ["Canada"],
       },
       {
         "@type": "FAQPage",

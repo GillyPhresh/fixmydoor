@@ -11,8 +11,8 @@ const questions = [
   [
     "What areas do you serve?",
     "Quels secteurs desservez-vous?",
-    "Our operating base is Montréal. Share the service address so we can confirm local availability.",
-    "Notre base est à Montréal. Indiquez votre adresse pour que nous puissions confirmer la couverture.",
+    "Request service anywhere in Canada. Share the postal area so we can check for an approved local technician before confirming an on-site visit.",
+    "Demandez un service partout au Canada. Indiquez le secteur postal afin que nous vérifiions la présence d’un technicien local approuvé avant de confirmer une visite.",
   ],
   [
     "How do I request a repair?",
@@ -131,8 +131,8 @@ export default function CompanyPage({
                 <h2>{local("Our service area", "Nos secteurs")}</h2>
                 <p>
                   {local(
-                    "Montréal is home. New areas open as local coverage is confirmed.",
-                    "Notre équipe est basée à Montréal. De nouveaux secteurs ouvrent lorsque la couverture locale est confirmée."
+                    "Customers can request service across Canada. On-site work is confirmed only in postal areas with approved, available technicians.",
+                    "Les demandes sont acceptées partout au Canada. Les travaux sur place sont confirmés uniquement dans les secteurs postaux couverts par des techniciens approuvés et disponibles."
                   )}
                 </p>
                 <a href="/services/regions">

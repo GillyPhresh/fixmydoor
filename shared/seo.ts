@@ -21,16 +21,16 @@ export interface ServiceSeoPage extends SeoPage {
 
 export const homeSeoPage: SeoPage = {
   path: "/",
-  title: "Door Repair Montreal | Locksmith, Rekeying & Furniture Repair",
+  title: "Home & Property Services Across Canada | FixMyDoor",
   description:
-    "FixMyDoor Services helps Montreal customers with door repair, lock rekeying, furniture repair, installation, and hardware sourcing. Send photos for fast next steps.",
+    "Request door, furniture, and property services anywhere in Canada. We check for a qualified local technician and confirm on-site availability before scheduling.",
   keywords:
-    "door repair Montreal, serrurier Montreal, locksmith Montreal, lock rekeying Montreal, door hardware replacement, furniture repair Montreal, entry door installation Montreal, FixMyDoor Services, Laval door repair, Longueuil door repair",
-  frenchTitle: "Reparation de portes Montreal | Serrurier et meubles | FixMyDoor",
+    "home services Canada, door repair Canada, furniture repair Canada, property maintenance Canada, technician network Canada, door repair Montreal, FixMyDoor Services",
+  frenchTitle: "Services résidentiels au Canada | FixMyDoor",
   frenchDescription:
-    "Reparation de portes, changement de barillet, reparation de meubles, installation et recherche de quincaillerie a Montreal. Envoyez des photos a FixMyDoor Services.",
+    "Demandez des services de portes, de meubles et d’entretien immobilier partout au Canada. Nous vérifions la disponibilité d’un technicien local qualifié avant de confirmer un rendez-vous sur place.",
   frenchKeywords:
-    "reparation de portes Montreal, serrurier Montreal, changement de barillet Montreal, reparation de meubles Montreal, quincaillerie de porte Montreal, installation de porte entree Montreal, FixMyDoor Services",
+    "services résidentiels Canada, réparation de portes Canada, réparation de meubles Canada, entretien immobilier Canada, réseau de techniciens Canada, FixMyDoor Services",
   sitemapPriority: "1.0",
   changeFrequency: "weekly",
 };
@@ -303,10 +303,42 @@ export const seoRouteAliases: Record<string, string> = {
 };
 
 const directoryPages: SeoPage[] = [
+  {
+    path: "/request-a-repair",
+    title: "Request a Repair Across Canada | FixMyDoor",
+    description: "Submit a door, furniture, or property service request from anywhere in Canada. On-site appointments are confirmed only where an approved local technician is available.",
+    keywords: "request a repair Canada, home service request Canada, FixMyDoor",
+    frenchTitle: "Demander un service partout au Canada | FixMyDoor",
+    frenchDescription: "Envoyez une demande de réparation de porte, de meuble ou d’entretien immobilier partout au Canada. Les rendez-vous sur place sont confirmés uniquement là où un technicien local approuvé est disponible.",
+    frenchKeywords: "demande de réparation Canada, services résidentiels Canada, FixMyDoor",
+    sitemapPriority: "0.7",
+    changeFrequency: "monthly",
+  },
+  {
+    path: "/technician-application",
+    title: "Join the FixMyDoor Technician Network | Canada",
+    description: "Apply to work with FixMyDoor across Canada. Share your service area and experience; staff review qualifications and regional eligibility before offering jobs.",
+    keywords: "technician jobs Canada, home repair technician network, FixMyDoor technician application",
+    frenchTitle: "Rejoindre le réseau de techniciens FixMyDoor | Canada",
+    frenchDescription: "Posez votre candidature auprès de FixMyDoor partout au Canada. Indiquez votre secteur et votre expérience; l’équipe vérifie les qualifications et l’admissibilité régionale avant toute offre de travail.",
+    frenchKeywords: "emplois de technicien Canada, réseau de réparation domiciliaire, candidature FixMyDoor",
+    sitemapPriority: "0.7",
+    changeFrequency: "monthly",
+  },
+  {
+    path: "/coverage",
+    title: "Check On-Site Service Coverage Across Canada | FixMyDoor",
+    description: "Check for an approved, available technician in your Canadian postal area. FixMyDoor accepts requests nationwide but confirms on-site service only where local coverage is active.",
+    keywords: "service coverage Canada, local home repair technician, FixMyDoor service areas",
+    frenchTitle: "Vérifier la couverture des services au Canada | FixMyDoor",
+    frenchDescription: "Vérifiez si un technicien approuvé et disponible dessert votre secteur postal au Canada. FixMyDoor accepte les demandes partout au pays et confirme les visites uniquement dans les secteurs couverts.",
+    frenchKeywords: "couverture de service Canada, technicien local en réparation, secteurs FixMyDoor",
+    sitemapPriority: "0.6",
+    changeFrequency: "monthly",
+  },
   ...[
-    ["/request-a-repair","Request a repair","Send repair details, photos and appointment preferences to FixMyDoor."],
     ["/about","About FixMyDoor Services","Learn about FixMyDoor home and property services in Montréal."],
-    ["/contact","Contact FixMyDoor","Contact the Montréal repair team about services and existing requests."],
+    ["/contact","Contact FixMyDoor","Contact FixMyDoor about services and existing requests."],
     ["/faq","Frequently asked questions","Find answers about repairs, appointments and your FixMyDoor account."],
   ].map(([path,title,description])=>({path,title,description,keywords:title,sitemapPriority:"0.6",changeFrequency:"monthly" as const})),
   {path:"/services", title:"Service directory | FixMyDoor Services", description:"Explore home repairs in Montréal, property enquiries and planned service programs.", keywords:"FixMyDoor service directory", sitemapPriority:"0.8", changeFrequency:"monthly"},
@@ -321,7 +353,7 @@ export const seoPages: Record<string, SeoPage> = {
   ...serviceSeoPages,
 };
 
-export const sitemapRoutes = [homeSeoPage.path, ...Object.keys(serviceSeoPages), ghanaBranchSeoPage.path, privacyPolicySeoPage.path, termsConditionsSeoPage.path];
+export const sitemapRoutes = [homeSeoPage.path, ...Object.keys(serviceSeoPages), ...directoryPages.map(page=>page.path), ghanaBranchSeoPage.path, privacyPolicySeoPage.path, termsConditionsSeoPage.path];
 
 export function normalizeSeoPath(pathname = "/") {
   const withoutQuery = pathname.split("?")[0].split("#")[0] || "/";

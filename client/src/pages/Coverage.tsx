@@ -1,11 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { PublicHeader, PublicFooter } from "@/components/PublicChrome";
 import { useDesignLanguage } from "@/components/language";
-import { provinces } from "../../../shared/regions";
+import { jurisdictionNames, onsiteCategories, provinces } from "../../../shared/regions";
 import "./commercial.css";
 import "./coverage.css";
 
 const staffApi = "/api/admin/commercial/delivery/coverage";
+const categoryLabels: Record<(typeof onsiteCategories)[number], [string, string]> = {
+  ASSEMBLY: ["Furniture assembly and installation", "Montage et installation de meubles"],
+  MAINTENANCE: ["Door, furniture and property maintenance", "Entretien des portes, meubles et propriétés"],
+  LOCKSMITH: ["Locksmith services", "Services de serrurier"],
+  SECURITY_SYSTEM: ["Security systems", "Systèmes de sécurité"],
+  ELECTRICAL: ["Electrical work", "Travaux électriques"],
+};
 type Rule = {
   province: string;
   city: string;
@@ -14,7 +21,7 @@ type Rule = {
   active: boolean;
 };
 export default function Coverage({ staff = false }: { staff?: boolean }) {
-  const { local } = useDesignLanguage();
+  const { local, language } = useDesignLanguage();
   const [demand, setDemand] = useState<
     {
       province: string;
@@ -96,8 +103,8 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
         </h1>
         <p>
           {local(
-            "Our first operating market is Greater Montréal. On-site requests depend on local coverage and qualified technicians.",
-            "Le Grand Montréal est notre premier marché. Les demandes sur place dépendent de la couverture locale et des techniciens qualifiés."
+            "We accept service requests across Canada. On-site appointments are confirmed only where an approved, available technician covers the postal area.",
+            "Nous acceptons les demandes partout au Canada. Les rendez-vous sur place sont confirmés uniquement là où un technicien approuvé et disponible couvre le secteur postal."
           )}
         </p>
         <form
@@ -108,9 +115,10 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
           <fieldset disabled={state === "loading"}>
             <label>
               Province / {local("Territory", "Territoire")}
-              <select name="province" defaultValue="QC">
+              <select name="province" required defaultValue="">
+                <option value="">{local("Select a province or territory", "Sélectionner une province ou un territoire")}</option>
                 {provinces.map(p => (
-                  <option key={p}>{p}</option>
+                  <option key={p} value={p}>{jurisdictionNames[p][language === "en" ? 0 : 1]} ({p})</option>
                 ))}
               </select>
             </label>
@@ -120,20 +128,19 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
             </label>
             <label>
               {local(
-                "First three postal code characters (optional)",
-                "Trois premiers caractères du code postal (facultatif)"
+                "First three postal code characters",
+                "Trois premiers caractères du code postal"
               )}
-              <input name="fsa" maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]" />
+              <input name="fsa" required={!staff} autoCapitalize="characters" autoComplete="postal-code" maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]" />
             </label>
             <label>
               {local("Service category", "Catégorie de service")}
-              <select name="category">
-                <option value="MAINTENANCE">
-                  {local("General maintenance", "Entretien général")}
-                </option>
-                <option value="ASSEMBLY">
-                  {local("Furniture assembly", "Montage de meubles")}
-                </option>
+              <select name="category" defaultValue="MAINTENANCE">
+                {onsiteCategories.map(category => (
+                  <option key={category} value={category}>
+                    {local(...categoryLabels[category])}
+                  </option>
+                ))}
               </select>
             </label>
             {staff && (
