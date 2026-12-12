@@ -18,6 +18,7 @@ import {
   PublicHeader,
   PublicFooter,
   bookingUrl,
+  sceneAlt,
   scene,
 } from "@/components/PublicChrome";
 import { useDesignLanguage } from "@/components/language";
@@ -136,8 +137,14 @@ export default function CanadianHome() {
       <main>
         <section className="fd-photo-hero">
           <picture>
-            <source media="(max-width: 760px)" srcSet={scene("porch")} />
-            <img alt="" fetchPriority="high" src={scene("technician")} />
+            <source media="(max-width: 760px)" srcSet={scene("doors", "mobile")} />
+            <img
+              alt={sceneAlt("doors", language)}
+              fetchPriority="high"
+              width="1920"
+              height="1080"
+              src={scene("doors", "hero")}
+            />
           </picture>
           <div className="fd-hero-inner">
             <div>
@@ -210,7 +217,14 @@ export default function CanadianHome() {
           <div className="fd-service-cards">
             {publicServices.map(s => (
               <a key={s.href} href={s.href}>
-                <img src={scene(s.image)} alt="" />
+                <img
+                  src={scene(s.image)}
+                  alt={sceneAlt(s.image, language)}
+                  width="960"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
                 <div>
                   <s.icon />
                   <span>
@@ -226,7 +240,14 @@ export default function CanadianHome() {
         <div className="fd-promos fd-bound">
           {promotions.map(p => (
             <a href={p.href} key={p.href}>
-              <img alt="" src={scene(p.image)} />
+              <img
+                alt={sceneAlt(p.image, language)}
+                src={scene(p.image)}
+                width="960"
+                height="720"
+                loading="lazy"
+                decoding="async"
+              />
               <div>
                 <p.icon />
                 <h3>{p.title}</h3>
@@ -256,7 +277,14 @@ export default function CanadianHome() {
           ))}
         </section>
         <section className="fd-coverage">
-          <img alt="Montréal" src={scene("montreal")} />
+          <img
+            alt={sceneAlt("montreal", language)}
+            src={scene("montreal")}
+            width="960"
+            height="720"
+            loading="lazy"
+            decoding="async"
+          />
           <div>
             <MapPin />
             <h2>{local("Our service areas", "Nos secteurs desservis")}</h2>

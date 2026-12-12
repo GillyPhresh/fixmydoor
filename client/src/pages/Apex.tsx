@@ -17,7 +17,7 @@ import "./apex.css";
 const services = [
   {
     slug: "door-repair",
-    image: "manus-doors",
+    image: "door-repair",
     title: ["Door repairs", "Réparation de portes"],
     detail: [
       "Sticking doors, uneven gaps and worn hinges.",
@@ -26,7 +26,7 @@ const services = [
   },
   {
     slug: "furniture-repair",
-    image: "manus-furniture",
+    image: "furniture-repair",
     title: ["Furniture repairs", "Réparation de meubles"],
     detail: [
       "Loose joints, damaged frames and drawers that catch.",
@@ -35,7 +35,7 @@ const services = [
   },
   {
     slug: "furniture-installation",
-    image: "manus-repairs",
+    image: "furniture-assembly",
     title: ["Assembly & installation", "Montage et installation"],
     detail: [
       "Furniture assembly, cabinetry and hardware fitting.",
@@ -89,12 +89,16 @@ export default function Apex() {
       </header>
       <main>
         <section className="handoff-hero" aria-labelledby="repair-title">
-          <img
-            className="handoff-photo"
-            alt=""
-            fetchPriority="high"
-            src="/service-preview/manus-door-installation.webp"
-          />
+          <picture className="handoff-photo">
+            <source media="(max-width: 760px)" srcSet="/service-photography/door-repair-mobile.webp" />
+            <img
+              alt="Illustrative stock photo of a worker fitting a metal hinge."
+              fetchPriority="high"
+              width="1920"
+              height="1080"
+              src="/service-photography/door-repair-hero.webp"
+            />
+          </picture>
           <div className="handoff-inner wrap">
             <div className="handoff-lead">
               <p>
@@ -181,8 +185,12 @@ export default function Apex() {
               {services.map(s => (
                 <a className="card" key={s.slug} href={"/" + s.slug}>
                   <img
-                    src={"/service-preview/" + s.image + ".webp"}
-                    alt=""
+                    src={"/service-photography/" + s.image + "-card.webp"}
+                    alt={s.image === "door-repair"
+                      ? "Illustrative stock photo of a worker fitting a metal hinge."
+                      : s.image === "furniture-repair"
+                        ? "Illustrative stock photo of a person repairing a wooden chair."
+                        : "Illustrative stock photo of a person assembling furniture."}
                     loading="lazy"
                     width="600"
                     height="380"
@@ -196,8 +204,8 @@ export default function Apex() {
               ))}
               <a className="card" href="/services/property-care">
                 <img
-                  src="/service-preview/manus-property.webp"
-                  alt=""
+                  src="/service-photography/property-maintenance-card.webp"
+                  alt="Illustrative stock photo of an inspector checking a residential interior."
                   width="600"
                   height="380"
                   loading="lazy"
@@ -300,6 +308,12 @@ export default function Apex() {
         <a href="/portal/login">
           {local("Client portal", "Espace client")} <ArrowUpRight size={15} />
         </a>
+        <small className="photo-note">
+          {local(
+            "Illustrative stock photos are licensed for this website. People pictured are not verified FixMyDoor staff, partners, or customers, and the photos do not show FixMyDoor jobs.",
+            "Les photos illustratives sous licence sont utilisées sur ce site. Les personnes photographiées ne sont pas des employés, partenaires ou clients confirmés de FixMyDoor, et les photos ne montrent pas des travaux réalisés par FixMyDoor."
+          )}
+        </small>
       </footer>
     </div>
   );

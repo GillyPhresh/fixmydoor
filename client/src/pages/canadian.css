@@ -580,7 +580,7 @@
 .fd-book-banner {
   background:
     linear-gradient(90deg, #331a0df0 5%, #512b12d9 48%, transparent),
-    url("/brand-scenes/booking-door.webp") right center / cover;
+    url("/service-photography/door-repair-hero.webp") right center / cover;
   color: white;
   padding: 45px 0;
 }
@@ -690,7 +690,7 @@
 .fd-recruit .fd-recruit-intro {
   background:
     linear-gradient(90deg, #fff3e2 48%, transparent 77%),
-    url("/brand-scenes/network.webp") right 35% / auto 145% no-repeat,
+    url("/service-photography/technician-recruitment-hero.webp") right 35% / auto 145% no-repeat,
     #f7e8d6;
 }
 .fd-recruit .fd-recruit-intro .fd-wrap > * {
@@ -1116,8 +1116,13 @@
 @media (max-width: 760px) {
   .fd-recruit:not(.fd-review) .fd-recruit-intro {
     background: linear-gradient(90deg, #28180eee, #28180ea6 68%, #28180e88),
-      url("/brand-scenes/network.webp") center 32% / cover;
+      url("/service-photography/technician-recruitment-mobile.webp") center 32% / cover;
     color: white;
+  }
+  .fd-book-banner {
+    background-image: linear-gradient(90deg, #331a0df0 5%, #512b12d9 62%, #331a0d70),
+      url("/service-photography/door-repair-mobile.webp");
+    background-position: center 40%;
   }
   .fd-recruit:not(.fd-review) .fd-recruit-intro :is(h1,p) { color: white; }
   .fd-wizard aside:first-child ol {
@@ -1136,6 +1141,15 @@
     display: grid;
     grid-template-columns: repeat(2,minmax(0,1fr));
   }
+}
+
+.fd-photo-disclosure {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 12px 24px 0;
+  color: #f6e5d1;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 @media (min-width: 761px) {

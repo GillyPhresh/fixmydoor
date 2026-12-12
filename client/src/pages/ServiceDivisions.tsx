@@ -6,6 +6,7 @@ import {
   PublicHeader,
   PublicFooter,
   bookingUrl,
+  sceneAlt,
   scene,
 } from "@/components/PublicChrome";
 import NotFound from "./NotFound";
@@ -20,7 +21,7 @@ const images: Record<string, string> = {
   commercial: "commercial",
   remote: "remote",
   recurring: "maintenance",
-  parts: "repairs",
+  parts: "door-lever",
   technicians: "network",
   regions: "montreal",
 };
@@ -49,6 +50,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
   const title =
     area?.title[i] ??
     local("FixMyDoor Services Directory", "Répertoire des services FixMyDoor");
+  const heroScene = !area || area.slug === "door-repair" ? "doors" : images[area.slug];
   useEffect(() => {
     const prev = document.title;
     document.title = title + " | FixMyDoor Services";
@@ -62,14 +64,16 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
       <PublicHeader />
       <main>
         <section className="fd-photo-hero">
-          <img
-            src={scene(
-              !area || area.slug === "door-repair"
-                ? "technician"
-                : images[area.slug]
-            )}
-            alt=""
-          />
+          <picture>
+            <source media="(max-width: 760px)" srcSet={scene(heroScene, "mobile")} />
+            <img
+              src={scene(heroScene, "hero")}
+              alt={sceneAlt(heroScene, language)}
+              width="1920"
+              height="1080"
+              fetchPriority="high"
+            />
+          </picture>
           <div className="fd-hero-inner">
             <div>
               <span className="fd-ribbon">
@@ -143,7 +147,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                   ],
                 ].map(([service, photo, label]) => (
                   <a key={service} href={bookingUrl + "?book=" + service}>
-                    <img alt="" src={scene(photo)} />
+                    <img alt={sceneAlt(photo, language)} src={scene(photo)} width="960" height="720" loading="lazy" decoding="async" />
                     <b>{label} →</b>
                   </a>
                 ))}
@@ -184,7 +188,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                 )
                 .map(a => (
                   <a key={a.slug} href={"/services/" + a.slug}>
-                    <img src={scene(images[a.slug])} alt="" loading="lazy" />
+                    <img src={scene(images[a.slug])} alt={sceneAlt(images[a.slug], language)} width="960" height="720" loading="lazy" decoding="async" />
                     <div>
                       <small>{a.status[i]}</small>
                       <h3>{a.title[i]}</h3>

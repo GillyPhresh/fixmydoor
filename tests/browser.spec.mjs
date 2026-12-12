@@ -208,3 +208,93 @@ test("staff can review nationwide demand and regional coverage controls on mobil
   ).toBe(true);
   await page.screenshot({ path: "test-results/national-admin-coverage-375.png", fullPage: true });
 });
+
+const photoReviewPages = [
+  ["home", "/"],
+  ["service-directory", "/services"],
+  ["door-repair", "/services/door-repair"],
+  ["furniture", "/services/furniture"],
+  ["home-repairs", "/services/home-repairs"],
+  ["property-care", "/services/property-care"],
+  ["commercial", "/services/commercial"],
+  ["remote", "/services/remote"],
+  ["recurring", "/services/recurring"],
+  ["hardware-parts", "/services/parts"],
+  ["technicians", "/services/technicians"],
+  ["service-areas", "/services/regions"],
+  ["booking", "/request-a-repair"],
+  ["technician-application", "/technician-application"],
+  ["entrance-preview", "/entrance.html"],
+];
+
+for (const [name, path] of photoReviewPages) {
+  for (const viewport of [
+    { width: 1440, height: 1000 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`approved photos load on ${name} at ${viewport.width}px without layout shift`, async ({
+      page,
+    }) => {
+      test.setTimeout(60000);
+      await page.setViewportSize(viewport);
+      await page.addInitScript(() => {
+        let total = 0;
+        new PerformanceObserver(entries => {
+          for (const entry of entries.getEntries()) {
+            if (!entry.hadRecentInput) total += entry.value;
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+        Object.defineProperty(window, "__photoLayoutShift", {
+          get: () => total,
+        });
+      });
+      const badPhotoResponses = [];
+      page.on("response", response => {
+        if (
+          new URL(response.url()).pathname.startsWith("/service-photography/") &&
+          response.status() !== 200
+        ) {
+          badPhotoResponses.push(`${response.status()} ${response.url()}`);
+        }
+      });
+
+      await page.goto(path);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        const step = Math.max(300, Math.floor(window.innerHeight * 0.7));
+        for (let top = 0; top < document.documentElement.scrollHeight; top += step) {
+          window.scrollTo(0, top);
+          await new Promise(resolve => setTimeout(resolve, 80));
+        }
+        window.scrollTo(0, 0);
+        await new Promise(resolve => requestAnimationFrame(() => resolve(undefined)));
+      });
+      await page.waitForLoadState("networkidle");
+
+      const failedPhotos = await page.evaluate(() =>
+        [...document.images]
+          .filter(
+            photo =>
+              photo.src.includes("/service-photography/") &&
+              photo.complete && photo.naturalWidth === 0
+          )
+          .map(photo => ({
+            src: photo.currentSrc || photo.src,
+            complete: photo.complete,
+            width: photo.naturalWidth,
+            loading: photo.loading,
+          }))
+      );
+      expect(failedPhotos).toEqual([]);
+      expect(badPhotoResponses).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
+      ).toBe(true);
+      expect(await page.evaluate(() => window.__photoLayoutShift ?? 0)).toBeLessThan(0.1);
+      await page.screenshot({
+        path: `test-results/real-photo-${name}-${viewport.width}.png`,
+        fullPage: true,
+      });
+    });
+  }
+}

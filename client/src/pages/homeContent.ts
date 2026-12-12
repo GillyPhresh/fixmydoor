@@ -1,5 +1,5 @@
-import heroImage from "./Images/Why Rekeying Your Locks in Columbus, Ohio Is Essential for Your Home's Security.jpg";
-import heroImageMobile from "./Images/hero-rekeying-mobile.jpg";
+const heroImage = "/service-photography/door-repair-hero.webp";
+const heroImageMobile = "/service-photography/door-repair-mobile.webp";
 import technicianImage from "./Images/richard-ampofo.jpg";
 import frontDoorLocksmithImage from "./Images/real/front-door-locksmith-rekeying.jpg";
 import fixmydoorDoorShowroomImage from "./Images/real/fixmydoor-door-showroom.png";

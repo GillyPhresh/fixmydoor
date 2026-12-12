@@ -1,4 +1,4 @@
-const CACHE_NAME = "fixmydoor-v12";
+const CACHE_NAME = "fixmydoor-v13";
 const URLS_TO_CACHE = [
   "/",
   "/door-repair",

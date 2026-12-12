@@ -5,7 +5,96 @@ import { useDesignLanguage } from "./language";
 import "../pages/canadian.css";
 
 export const bookingUrl = "/request-a-repair";
-export const scene = (name: string) => "/brand-scenes/" + name + ".webp";
+const photoByScene: Record<string, string> = {
+  technician: "door-repair",
+  doors: "door-repair",
+  porch: "door-repair",
+  "door-repair": "door-repair",
+  "door-lever": "hardware-parts",
+  "door-install": "door-installation",
+  hinge: "door-repair",
+  entry: "door-repair",
+  furniture: "furniture-assembly",
+  repairs: "home-repairs",
+  property: "property-maintenance",
+  commercial: "commercial-services",
+  maintenance: "recurring-maintenance",
+  remote: "remote-consultations",
+  helpdesk: "remote-consultations",
+  faq: "remote-consultations",
+  network: "technician-network",
+  montreal: "service-areas",
+  "booking-door": "door-repair",
+};
+
+const photoAlt: Record<string, [string, string]> = {
+  "door-repair": [
+    "Illustrative stock photo of a worker fitting a metal hinge.",
+    "Photo illustrative sous licence d’un ouvrier qui ajuste une charnière métallique.",
+  ],
+  "door-installation": [
+    "Illustrative stock photo of a worker fitting a window hinge during renovation.",
+    "Photo illustrative sous licence d’un ouvrier qui pose une charnière de fenêtre pendant des travaux.",
+  ],
+  "furniture-assembly": [
+    "Illustrative stock photo of a person assembling furniture.",
+    "Photo illustrative sous licence d’une personne qui assemble un meuble.",
+  ],
+  "furniture-repair": [
+    "Illustrative stock photo of a person repairing a wooden chair.",
+    "Photo illustrative sous licence d’une personne qui répare une chaise en bois.",
+  ],
+  "home-repairs": [
+    "Illustrative stock photo of a person drilling during a home repair.",
+    "Photo illustrative sous licence d’une personne qui perce un mur pendant une réparation résidentielle.",
+  ],
+  "property-maintenance": [
+    "Illustrative stock photo of an inspector checking a residential interior.",
+    "Photo illustrative sous licence d’un inspecteur qui vérifie l’intérieur d’une résidence.",
+  ],
+  "commercial-services": [
+    "Illustrative stock photo of a commercial site inspector with a clipboard.",
+    "Photo illustrative sous licence d’un inspecteur de site commercial avec un porte-documents.",
+  ],
+  "remote-consultations": [
+    "Illustrative stock photo of a person using a laptop for a video call.",
+    "Photo illustrative sous licence d’une personne qui utilise un ordinateur portable pour un appel vidéo.",
+  ],
+  "recurring-maintenance": [
+    "Illustrative stock photo of a worker inspecting a building.",
+    "Photo illustrative sous licence d’un ouvrier qui inspecte un immeuble.",
+  ],
+  "hardware-parts": [
+    "Illustrative stock photo of hands fitting a hinge into wood.",
+    "Photo illustrative sous licence de mains qui posent une charnière dans le bois.",
+  ],
+  "technician-recruitment": [
+    "Illustrative stock photo of carpenters assembling a wooden frame; they are not FixMyDoor staff.",
+    "Photo illustrative sous licence de menuisiers qui assemblent un cadre en bois; ils ne font pas partie de l’équipe FixMyDoor.",
+  ],
+  "technician-network": [
+    "Illustrative stock photo of technicians collaborating in a workshop; they are not FixMyDoor staff.",
+    "Photo illustrative sous licence de techniciens qui collaborent dans un atelier; ils ne font pas partie de l’équipe FixMyDoor.",
+  ],
+  "service-areas": [
+    "Montréal skyline at night; FixMyDoor is based in Montréal.",
+    "Silhouette de Montréal la nuit; FixMyDoor est établi à Montréal.",
+  ],
+  "business-contracts": [
+    "Illustrative stock photo of two people reviewing a clipboard.",
+    "Photo illustrative sous licence de deux personnes qui consultent un porte-documents.",
+  ],
+};
+
+export type ServicePhotoSize = "card" | "hero" | "mobile";
+export const scene = (name: string, size: ServicePhotoSize = "card") => {
+  const slug = photoByScene[name] ?? name;
+  return `/service-photography/${slug}-${size}.webp`;
+};
+export const sceneAlt = (name: string, language: "en" | "fr" = "en") => {
+  const slug = photoByScene[name] ?? name;
+  return photoAlt[slug]?.[language === "fr" ? 1 : 0] ?? "";
+};
 
 export function Wordmark() {
   return (
@@ -169,6 +258,12 @@ export function PublicFooter() {
           <a href="/coverage">{local("Check my area", "Vérifier mon secteur")} →</a>
         </section>
       </div>
+      <p className="fd-photo-disclosure">
+        {local(
+          "Some website photos are licensed stock images for illustration. People pictured are not verified FixMyDoor staff, partners, or customers, and the photos do not show FixMyDoor jobs.",
+          "Certaines photos du site sont des images d’illustration sous licence. Les personnes photographiées ne sont pas des employés, partenaires ou clients confirmés de FixMyDoor, et les photos ne montrent pas des travaux réalisés par FixMyDoor."
+        )}
+      </p>
       <small className="fd-copyright">© {new Date().getFullYear()} FixMyDoor Services · Montréal, Québec, Canada</small>
     </footer>
     <MobileDock label={local("Main shortcuts", "Raccourcis principaux")} links={[
