@@ -77,3 +77,7 @@ playwright-report
 **/r2-staging.env
 **/.fmd-backup-*
 scripts/manus-design.mjs
+
+# Canada postal-area centroids are immutable runtime source data, not a database.
+!shared/data/
+!shared/data/canada-fsa-centroids.json
