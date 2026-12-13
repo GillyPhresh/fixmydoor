@@ -1581,3 +1581,37 @@
 .fd-home-catalog .fd-service-cards img {
   border-radius: 0 0 28px 0;
 }
+
+/* Shared dashboard surfaces and navigation */
+.fd-dashboard .portal-header { align-items:center; gap:1rem; background:#fffcf7; }
+.portal-role-title { margin-right:auto; border-left:1px solid #d2b99d; padding-left:1rem; color:#522b15; }
+.fd-dashboard .portal-card, .fd-dashboard-summary article, .fd-ops-overview .fd-ops-metrics a {
+  border:1px solid #e6d6c5; border-radius:12px; background:#fffcf8; box-shadow:0 2px 5px #4425120c;
+}
+.fd-dashboard .portal-card-head { border-bottom:1px solid #eddfd1; padding-bottom:.65rem; }
+.fd-dashboard .portal-primary { background:#bf380e; border-color:#bf380e; }
+.fd-dashboard .portal-metrics { margin:14px auto; gap:10px; }
+.fd-dashboard .portal-metrics > div { background:linear-gradient(120deg,#fffdf8,#fbefdf); border-radius:12px; }
+.fd-dashboard .portal-recent ul { list-style:none; margin:0; padding:0; }
+.fd-dashboard .portal-recent li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 10px; align-items:center; padding:.6rem 0; border-top:1px solid #eee1d3; }
+.portal-recent li a { color:#412517; font-weight:700; }
+.portal-recent li small { grid-column:1; color:#735c4c; }
+.portal-recent li .portal-badge { grid-column:2; grid-row:span 2; }
+.portal-rail-title { color:#ffe2a3; padding:1rem .75rem; border-bottom:1px solid #89613e; }
+.fd-wizard progress { width:100%; accent-color:#98601f; margin:.5rem 0; }
+.fd-admin-header { text-align:left; border-radius:12px; }
+.fd-admin-header > div:first-child { display:flex; align-items:center; justify-content:flex-start; gap:1rem; }
+.fd-admin-header > div:first-child p { margin-left:0; }
+@media(min-width:960px){
+  .fd-dashboard .fd-work-nav,.fd-operations.cm-shell > nav { position:fixed; height:100dvh; overflow:auto; z-index:3; background:linear-gradient(158deg,#52301c,#2f1c12); }
+  .fd-dashboard .fd-work-nav a:first-of-type { background:#925d23; }
+  .fd-dashboard-summary { grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); }
+  .fd-dashboard .portal-grid > #portal-work, .fd-dashboard .portal-grid > #portal-bookings { order:-2; }
+  .fd-dashboard .portal-grid > #portal-profile, .fd-dashboard .portal-grid > #portal-properties { order:-1; }
+}
+@media(max-width:959px){
+  .portal-rail-title { display:none; }
+  .fd-dashboard .fd-work-nav { display:flex; flex-wrap:nowrap; overflow-x:auto; background:#402516; padding:.4rem; border-radius:.65rem; }
+  .fd-dashboard .fd-work-nav a { flex:none; background:transparent; border:0; color:white; }
+  .portal-role-title { padding-left:0; border:0; }
+}

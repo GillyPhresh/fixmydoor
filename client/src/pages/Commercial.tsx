@@ -688,7 +688,7 @@ export default function Commercial() {
         {view === "delivery" && <Delivery quoteId={id} t={t} />}
         {view === "overview" && overview.data && (
           <section className="fd-ops-overview">
-            <h2>{t("Commercial overview", "Vue d’ensemble commerciale")}</h2>
+            <h2>{t("Operations overview", "Vue d’ensemble des opérations")}</h2>
             <div className="fd-ops-metrics">{[
               ["bookings", "New requests", "Nouvelles demandes"],
               [
