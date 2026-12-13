@@ -104,6 +104,7 @@ function Card({ title, children, action, id }: { title: string; children: ReactN
 }
 
 export default function Portal() {
+  const [searchTerm, setSearchTerm] = useState("");
   const [location, setLocation] = useLocation();
   const { language: locale, setLanguage } = useDesignLanguage();
   const language = locale === "fr" ? "FR" : "EN";
@@ -308,10 +309,30 @@ export default function Portal() {
   const recentRows = technician
     ? (dashboard.jobs ?? []).slice(0, 3).map(job => ({id: job.id, title: job.category, detail: job.reference, status: job.status}))
     : (dashboard.bookings ?? []).slice(0, 3).map(booking => ({id: booking.id, title: booking.repairType, detail: booking.createdAt.slice(0, 10), status: booking.status}));
+  const isBusiness = Boolean(organizationId || account.kind === "ORGANIZATION");
+  const nextJob = (dashboard.jobs ?? []).filter(job => job.startsAt && Date.parse(job.startsAt) >= Date.now() && ["ASSIGNED","SCHEDULED"].includes(job.status))
+    .sort((a,b) => Date.parse(a.startsAt!) - Date.parse(b.startsAt!))[0];
+  const links = [
+    ...(dashboard.jobs ?? []).map(row => ({title: row.category, detail: row.reference ?? "", target: technician ? "portal-work" : "portal-history"})),
+    ...(dashboard.bookings ?? []).map(row => ({title: row.repairType, detail: row.status, target: "portal-bookings"})),
+    ...properties.map(row => ({title: row.label, detail: row.address, target: "portal-properties"})),
+    ...(dashboard.invoices ?? []).map(row => ({title: row.number, detail: row.description, target: "portal-invoices"})),
+    ...(dashboard.quotations ?? []).map(row => ({title: row.description, detail: t("Quotations"), target: "portal-quotes"}))
+  ];
+  const matches = links.filter(row => (row.title+" "+row.detail).toLowerCase().includes(searchTerm.trim().toLowerCase())).slice(0,6);
+
   return <main className="portal-page fd-dashboard" lang={language === "FR" ? "fr" : "en"}>
     <header className="portal-header">
       <a className="portal-brand" href="/"><Wordmark/></a>
       <strong className="portal-role-title">{portalTitle}</strong>
+      <div className="portal-search">
+        <input type="search" aria-label={locale === "fr" ? "Rechercher dans mon portail" : "Search my portal"}
+          placeholder={locale === "fr" ? "Rechercher dans mon portail…" : "Search my portal…"}
+          value={searchTerm} onChange={e => setSearchTerm(e.target.value)} onKeyDown={e => {if(e.key === "Escape") setSearchTerm("");}} />
+        {searchTerm.trim() && <div className="portal-search-results">{matches.length ? matches.map((row,i) =>
+          <a key={i} href={"#"+row.target} onClick={() => setSearchTerm("")}>{row.title}<small>{row.detail}</small></a>) :
+          <p>{locale === "fr" ? "Aucun résultat" : "No matches"}</p>}</div>}
+      </div>
       <div className="portal-header-actions">
         {account.organizations.length > 0 && <label className="portal-org-select"><span>{t("Organization")}</span><select value={organizationId} onChange={event => void switchOrganization(event.target.value)}>{account.kind === "CUSTOMER" && <option value="">Personal account</option>}{account.organizations.map(org => <option key={org.id} value={org.id}>{org.name} · {t(org.role)}</option>)}</select></label>}
         <button className="portal-quiet" onClick={() => setLanguage(locale === "en" ? "fr" : "en")}>{t(language === "EN" ? "Français" : "English")}</button>
@@ -341,6 +362,13 @@ export default function Portal() {
       <div className="portal-metrics"><div><span>{t("Active services")}</span><strong>{activeCount}</strong></div><div><span>{t("Quotes to review")}</span><strong>{dashboard.quotations?.filter(q => q.status === "SENT").length ?? 0}</strong></div><div><span>{t("Balance due")}</span><strong>{money(balance)}</strong></div><div><span>{t("Properties")}</span><strong>{properties.length}</strong></div></div>
     )}
     <section className="fd-dashboard-summary">
+      <article className="portal-highlight">
+        <img alt="" src={scene(isBusiness ? "commercial" : technician ? "repairs" : "doors")}/>
+        <div><h2>{isBusiness ? t("Properties") : technician ? (locale === "fr" ? "Prochaine intervention" : "My next job") : t("Upcoming appointment")}</h2>
+        {isBusiness ? <><strong>{properties[0]?.label ?? t("No properties are linked to this account yet.")}</strong><p>{properties[0]?.address}</p><a href="#portal-properties">{t("Properties")} →</a></> :
+          nextJob ? <><strong>{nextJob.category}</strong><p>{new Date(nextJob.startsAt!).toLocaleString(locale === "fr" ? "fr-CA" : "en-CA")}</p><Badge>{t(nextJob.status)}</Badge></> :
+          <p>{locale === "fr" ? "Aucun rendez-vous à venir." : "No upcoming appointments."}</p>}</div>
+      </article>
       <article className="portal-recent">
         <h2>{technician ? t("Assigned work") : t("Service requests")}</h2>
         {recentRows.length ? <ul>{recentRows.map(row => <li key={row.id}>
@@ -438,7 +466,7 @@ export default function Portal() {
           {properties.map(property => <article className="portal-list-row" key={property.id}><div><strong>{property.label}</strong><small>{property.type} · {property.address}, {property.city}, {property.province} {property.postalCode}</small></div><Badge>{property.country}</Badge></article>)}
           {dashboard.agreements?.map(agreement => <article className="portal-list-row" key={agreement.id}><div><strong>{t("Maintenance agreement")}</strong><small>{agreement.scope} · {agreement.startOn} – {agreement.endOn}</small></div><Badge>{agreement.status}</Badge></article>)}
         </Card>
-        {dashboard.customer?.category === "Individual" && <Card title={t("Your profile")}>
+        {dashboard.customer?.category === "Individual" && <Card id="portal-contact-profile" title={t("Your profile")}>
           <form className="portal-form" onSubmit={submitProfile}><Field label={t("Full name")}><input name="name" required defaultValue={dashboard.customer.name} /></Field><Field label={t("Email address")}><input value={dashboard.customer.email || account.email} readOnly /></Field><p className="portal-help">{t("Contact email changes require staff verification.")}</p><Field label={t("Phone")}><input name="phone" defaultValue={dashboard.customer.phone} /></Field><Field label={t("Preferred contact")}><select name="preferredContactMethod" defaultValue={dashboard.customer.preferredContactMethod || "Email"}><option>Email</option><option>Phone</option><option>SMS</option><option>Email or phone</option></select></Field><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button></form>
           <form className="portal-preferences" onSubmit={savePreferences}><h3>{t("Communication preferences")}</h3><p>{t("Promotional messages are optional and currently disabled by the business.")}</p><label className="portal-check"><input type="checkbox" name="emailMarketing" defaultChecked={dashboard.communicationPreferences?.EMAIL?.granted || false} />Email promotions</label><label className="portal-check"><input type="checkbox" name="smsMarketing" defaultChecked={dashboard.communicationPreferences?.SMS?.granted || false} />SMS promotions</label><button className="portal-secondary" disabled={busy}>{t("Save preferences")}</button></form>
         </Card>}

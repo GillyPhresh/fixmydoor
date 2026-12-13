@@ -1615,3 +1615,18 @@
   .fd-dashboard .fd-work-nav a { flex:none; background:transparent; border:0; color:white; }
   .portal-role-title { padding-left:0; border:0; }
 }
+.portal-search { position:relative; flex:1 1 220px; max-width:24rem; }
+.portal-search input { width:100%; border:1px solid #dbcbb9; border-radius:10px; background:white; padding:.65rem .85rem; }
+.portal-search-results { position:absolute; z-index:9; width:100%; background:#fff; border:1px solid #dfc9af; border-radius:10px; box-shadow:0 8px 25px #48271026; }
+.portal-search-results a,.portal-search-results p { display:block; padding:.55rem .8rem; }
+.portal-search-results small { display:block; color:#785d48; }
+.fd-dashboard-summary .portal-highlight { display:flex; align-items:center; gap:14px; }
+.portal-highlight img { width:clamp(70px,8vw,130px); height:108px; object-fit:cover; border-radius:9px; }
+.portal-highlight a { display:inline-block; margin-top:.5rem; color:#954619; text-decoration:underline; }
+@media(min-width:741px){
+  .fd-dashboard-summary .portal-recent { grid-row:2; grid-column:1/-1; }
+}
+@media(max-width:740px){
+  .fd-dashboard .portal-header { display:flex; flex-wrap:wrap; flex-direction:row; }
+  .portal-search { order:4; flex-basis:100%; max-width:none; }
+}
