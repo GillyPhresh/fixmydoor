@@ -418,16 +418,13 @@ class EmailService {
     this.lastSendError = "";
 
     if (this.canUseResend()) {
-      this.transporter = null;
-      this.config = null;
-      this.resendVerified = true;
+      // A configured key alone does not confirm sender verification.
       console.log("Email service configured for Resend HTTPS delivery.");
       if (isEnabledEnv(process.env.RESEND_SETUP_AUTOMATION_EVENTS)) {
         this.ensureResendAutomationEvents().catch((error) => {
           console.warn("Resend automation event setup skipped:", summarizeEmailError(error));
         });
       }
-      return true;
     }
 
     const rawHost = normalizeEnvValue(process.env.SMTP_HOST);
@@ -444,7 +441,7 @@ class EmailService {
         this.lastVerifyError = "Email service is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL in Railway, or set SMTP_USER and SMTP_PASS on a Railway plan that supports SMTP.";
         console.warn(this.lastVerifyError);
       }
-      return false;
+      return this.canUseResend();
     }
 
     this.config = {
@@ -565,6 +562,11 @@ class EmailService {
       clearTimeout(timeout);
       const responseBody = await response.text();
 
+      if (response.status === 403 && /domain is not verified/i.test(responseBody) && this.verified && this.transporter && this.config) {
+        this.resendVerified = false;
+        this.lastSendError = "Resend sender domain requires verification.";
+        return sendMailWithRetry(this.transporter, { ...options, from: this.config.from }, label, onError);
+      }
       if (!response.ok) {
         throw new Error(`Resend ${response.status}: ${responseBody.slice(0, 260)}`);
       }

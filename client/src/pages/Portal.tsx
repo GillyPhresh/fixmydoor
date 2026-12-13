@@ -272,6 +272,7 @@ export default function Portal() {
           <Field label="Confirm password"><input name="confirmPassword" required type="password" minLength={12} maxLength={100} autoComplete="new-password" /></Field>
           <button className="portal-primary" disabled={busy}>{busy ? "Working…" : t("Complete password reset")}</button>
         </form> : null}
+        {registering && error && <div className="portal-actions"><a href="/request-a-repair">{locale === "fr" ? "Demander une réparation" : "Request a repair"}</a><a href="/contact">{locale === "fr" ? "Nous contacter" : "Contact support"}</a></div>}
         {registering && <form className="portal-form" onSubmit={async event => {
           event.preventDefault();
           const email = new FormData(event.currentTarget).get("email");
@@ -279,7 +280,12 @@ export default function Portal() {
           try {
             await api("/api/portal/auth/register", "POST", { email });
             setNotice(locale === "fr" ? "Consultez votre courriel pour activer votre nouveau compte. Déjà inscrit? Connectez-vous ou réinitialisez votre mot de passe." : "Check your email for a new account activation link. Already registered? Sign in or reset your password.");
-          } catch { setError(locale === "fr" ? "Impossible d’envoyer le lien. Réessayez plus tard." : "We couldn’t send the link. Please try again later."); }
+          } catch (cause) {
+            const status = axios.isAxiosError(cause) ? cause.response?.status : undefined;
+            if (status === 429) setError(locale === "fr" ? "Trop de demandes. Réessayez dans 15 minutes." : "Too many attempts. Please try again in 15 minutes.");
+            else if (status === 503) setError(locale === "fr" ? "Le courriel d’activation est indisponible. Vous pouvez demander une réparation sans compte." : "Activation email is unavailable. You can still request a repair without an account.");
+            else setError(locale === "fr" ? "Impossible de traiter votre demande. Vérifiez votre connexion ou contactez-nous." : "We couldn’t process your request. Check your connection or contact us.");
+          }
           finally { setBusy(false); }
         }}>
           <Field label={t("Email address")}><input name="email" type="email" autoComplete="email" maxLength={180} required /></Field>

@@ -690,6 +690,7 @@ export default function Admin() {
   const [emailStatusLoading, setEmailStatusLoading] = useState(false);
   const [emailStatus, setEmailStatus] = useState<EmailRuntimeStatus | null>(null);
   const [contentUploadLoading, setContentUploadLoading] = useState(false);
+  const [pushAvailable, setPushAvailable] = useState(false);
   const [pushTitle, setPushTitle] = useState("");
   const [pushMessage, setPushMessage] = useState("");
   const [pushLoading, setPushLoading] = useState(false);
@@ -972,11 +973,13 @@ export default function Admin() {
     setPushRefreshLoading(true);
     try {
       const response = await axios.get<{
+        enabled: boolean;
         subscriberCount: number;
         visitorSubscriberCount: number;
         adminSubscriberCount: number;
         notifications: PushNotificationLogEntry[];
       }>("/api/admin/notifications");
+      setPushAvailable(response.data.enabled === true);
       setPushSubscriberCount(response.data.subscriberCount || 0);
       setVisitorSubscriberCount(response.data.visitorSubscriberCount || 0);
       setAdminSubscriberCount(response.data.adminSubscriberCount || 0);
@@ -2596,6 +2599,7 @@ export default function Admin() {
           )}
         </Card>
 
+        {!pushAvailable ? <Card id="push-notification-manager" className={mobileSectionClass("alerts")}><CardHeader><CardTitle>Browser notifications</CardTitle></CardHeader><CardContent>Browser push is paused. Open the bookings dashboard for current service requests.</CardContent></Card> : (
         <Card id="push-notification-manager" className={`${mobileSectionClass("alerts")} mb-4 scroll-mt-20 border-[#ead8bf] bg-white shadow-sm md:mb-6 md:scroll-mt-8`}>
           <CardHeader className="p-4 md:p-6">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -2703,7 +2707,7 @@ export default function Admin() {
             </div>
           </CardContent>
         </Card>
-
+        )}
         <Card id="sms-message-manager" className={`${mobileSectionClass("sms")} mb-4 scroll-mt-20 overflow-hidden border-[#ead8bf] bg-white shadow-sm md:mb-6 md:scroll-mt-8`}>
           <CardHeader className="bg-gradient-to-r from-[#fff8ec] to-white p-3 md:p-5">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
