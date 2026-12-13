@@ -192,7 +192,7 @@ export function PublicHeader() {
           {language === "en" ? "FR" : "EN"}
         </button>
         <a className="fd-sign" href="/portal/login">
-          {local("Sign in", "Connexion")}
+          {local("Client account", "Espace client")}
         </a>
         <a className="fd-hot fd-nav-request" href={bookingUrl}>
           {local("Request a repair", "Demander un service")} <ArrowRight />
@@ -237,6 +237,7 @@ export function PublicFooter() {
           <a href="/portal/login">
             {local("Account sign in", "Espace client")}
           </a>
+          <a href="/portal/register">{local("Create a customer account", "Créer un compte client")}</a>
           <a href="/faq">FAQ</a>
         </section>
         <section>

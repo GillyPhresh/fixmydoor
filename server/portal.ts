@@ -167,6 +167,25 @@ export function registerPortal(
   app.use("/api/portal", portal);
   portal.use((_req, res, next) => { privateJson(res); next(); });
 
+  portal.post("/auth/register", invitationCreateLimit, safeRoute(async (req, res) => {
+    const { email } = z.object({ email: emailSchema }).strict().parse(req.body);
+    const exists = await prisma.portalAccount.findUnique({ where: { email }, select: { id: true } });
+    if (!exists) {
+      const token = randomBytes(32).toString("base64url");
+      const invitation = await prisma.portalInvitation.create({ data: {
+        email, kind: "CUSTOMER", createdBy: "public-customer-registration", tokenHash: tokenHash(token),
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000)
+      } });
+      let delivered = false;
+      try { delivered = await sendInvitation(email, emailLink(token), "CUSTOMER"); }
+      finally {
+        if (!delivered) await prisma.portalInvitation.update({ where: { id: invitation.id }, data: { revokedAt: new Date() } });
+      }
+      if (!delivered) { res.status(503).json({ error: "Activation email is temporarily unavailable. Please try again later." }); return; }
+    }
+    res.sendStatus(202);
+  }));
+
   portal.post("/invitations/accept", invitationAcceptLimit, safeRoute(async (req, res) => {
     const input = z.object({ token: z.string().min(40).max(120), name: z.string().trim().min(1).max(120), password: passwordSchema }).strict().parse(req.body);
     const now = new Date();
@@ -176,7 +195,8 @@ export function registerPortal(
       const tech = await prisma.technician.findUnique({ where: { id: invitation.technicianId ?? "" }, select: { status: true, email: true } });
       deny(!!tech && ["APPROVED", "PENDING_VERIFICATION"].includes(tech.status) && tech.email.toLowerCase() === invitation.email.toLowerCase(), "Technician access is not currently approved.");
     }
-    if (invitation.kind === "CUSTOMER") {
+    const selfRegistration = invitation.kind === "CUSTOMER" && !invitation.customerId && invitation.createdBy === "public-customer-registration";
+    if (invitation.kind === "CUSTOMER" && !selfRegistration) {
       const customer = await prisma.customer.findUnique({ where: { id: invitation.customerId ?? "" }, select: { email: true, category: true } });
       deny(customer?.category === "Individual" && customer.email.toLowerCase() === invitation.email.toLowerCase(), "Customer invitation is no longer valid.");
     }
@@ -189,12 +209,15 @@ export function registerPortal(
       const used = await tx.portalInvitation.updateMany({ where: { id: invitation.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } }, data: { acceptedAt: now } });
       deny(used.count === 1, "This invitation was already used or expired.");
       deny(!(await tx.portalAccount.findUnique({ where: { email: invitation.email } })), "An account already exists for this email address.");
+      const customerId = selfRegistration ? (await tx.customer.create({ data: {
+        name: input.name, email: invitation.email, category: "Individual", phone: "", preferredContactMethod: "Email", notes: ""
+      } })).id : invitation.customerId;
       const created = await tx.portalAccount.create({ data: {
         email: invitation.email,
         name: input.name,
         passwordHash,
         kind: invitation.kind,
-        ...(invitation.kind === "CUSTOMER" ? { customerId: invitation.customerId } : {}),
+        ...(invitation.kind === "CUSTOMER" ? { customerId } : {}),
         ...(invitation.kind === "TECHNICIAN" ? { technicianId: invitation.technicianId } : {}),
       } });
       if (invitation.kind === "ORGANIZATION") {

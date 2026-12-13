@@ -96,7 +96,8 @@ registerCommercial(app, staffAuth);
 const { registerRecruitment } = await import("../server/recruitment.ts");
 registerRecruitment(app, staffAuth);
 const recoveryLinks = new Map();
-registerPortal(app, staffAuth, undefined, async (email, url) => { recoveryLinks.set(email, url); return true; });
+const activationLinks = new Map();
+registerPortal(app, staffAuth, async (email, url) => { activationLinks.set(email, url); return true; }, async (email, url) => { recoveryLinks.set(email, url); return true; });
 const server = app.listen(0, "127.0.0.1");
 await new Promise(resolve => server.once("listening", resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -139,6 +140,19 @@ test("customer, organization, technician, AI and membership portal workflows enf
   });
 
   assert.equal((await call("/api/portal/dashboard")).status, 401, "anonymous users cannot access portal data");
+
+  const signupEmail = "new.client@example.invalid";
+  const priorCustomer = await businessRecord("prior-customer", "Previous record", "Individual", signupEmail);
+  const registration = await call("/api/portal/auth/register", { method: "POST", body: { email: signupEmail } });
+  assert.equal(registration.status, 202);
+  assert.equal(await prisma.portalAccount.findUnique({ where: { email: signupEmail } }), null);
+  const token = new URL(activationLinks.get(signupEmail)).hash.slice(1);
+  const activation = await call("/api/portal/invitations/accept", { method: "POST", body: { token, name: "New client", password: "Portal-User-2026!Secure" } });
+  assert.equal(activation.status, 201);
+  const newAccount = await prisma.portalAccount.findUniqueOrThrow({ where: { email: signupEmail } });
+  assert.equal(newAccount.kind, "CUSTOMER");
+  assert.ok(newAccount.customerId && newAccount.customerId !== priorCustomer.id);
+  assert.equal(newAccount.technicianId, null);
 
   const customerEmail = await invite("CUSTOMER", individualA.id);
   const customerCookie = await login(customerEmail);

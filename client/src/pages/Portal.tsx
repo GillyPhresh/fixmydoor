@@ -243,14 +243,15 @@ export default function Portal() {
   const balance = useMemo(() => dashboard?.invoices?.reduce((sum, item) => sum + item.balanceCents, 0) ?? 0, [dashboard]);
 
   if (!account) {
+    const registering = location === "/portal/register";
     const inviteMode = location === "/portal/invite";
     const recoveryMode = location === "/portal/recover";
     return <main className="portal-page" lang={language === "FR" ? "fr" : "en"}>
       <div className="portal-topline"><a className="portal-brand" href="/"><Wordmark/></a><button className="portal-quiet" onClick={() => setLanguage(locale === "en" ? "fr" : "en")}>{t(language === "EN" ? "Français" : "English")}</button></div>
-      <section className="portal-auth-card">
-        <div className="portal-eyebrow">FIXMYDOOR SERVICES</div>
-        <h1>{inviteMode ? t("Activate your access") : recoveryMode ? recoveryToken ? t("Set a new password") : t("Recover account") : t("Your services, organized")}</h1>
-        <p>{inviteMode ? "Create a secure password to activate your staff-issued invitation." : recoveryMode ? recoveryToken ? t("Use the verified recovery link sent for your portal account.") : t("Enter the email address linked to your portal account. If eligible, we will provide a recovery link.") : "Access service requests, quotations, appointments and property history in one place."}</p>
+      <section className="portal-auth-card customer-access">
+        <div className="customer-access-banner" style={{ backgroundImage: "url(" + scene("doors") + ")" }} /><div className="portal-eyebrow">FixMyDoor Services</div>
+        <h1>{registering ? t("Create account") : inviteMode ? t("Activate your access") : recoveryMode ? recoveryToken ? t("Set a new password") : t("Recover account") : t("Sign in")}</h1>
+        <p>{registering ? (locale === "fr" ? "Recevez un lien par courriel pour créer votre compte client." : "Enter your email to receive a link to create your customer account.") : inviteMode ? (locale === "fr" ? "Choisissez un mot de passe pour activer votre accès." : "Choose a password to activate your portal access.") : recoveryMode ? recoveryToken ? t("Use the verified recovery link sent for your portal account.") : t("Enter the email address linked to your portal account. If eligible, we will provide a recovery link.") : "Access service requests, quotations, appointments and property history in one place."}</p>
         {notice && <div className="portal-notice">{notice}</div>}{error && <div className="portal-error" role="alert">{error}</div>}
         {inviteMode && !invitationToken && !invitationAccepted ? <p className="portal-error">This invitation link is missing or has expired. Ask FixMyDoor staff for a new invitation.</p> : null}
         {inviteMode && invitationToken && !invitationAccepted ? <form className="portal-form" onSubmit={onAcceptInvite}>
@@ -271,13 +272,26 @@ export default function Portal() {
           <Field label="Confirm password"><input name="confirmPassword" required type="password" minLength={12} maxLength={100} autoComplete="new-password" /></Field>
           <button className="portal-primary" disabled={busy}>{busy ? "Working…" : t("Complete password reset")}</button>
         </form> : null}
-        {!inviteMode && !recoveryMode || invitationAccepted ? <form className="portal-form" onSubmit={onLogin}>
+        {registering && <form className="portal-form" onSubmit={async event => {
+          event.preventDefault();
+          const email = new FormData(event.currentTarget).get("email");
+          setBusy(true); setError(""); setNotice("");
+          try {
+            await api("/api/portal/auth/register", "POST", { email });
+            setNotice(locale === "fr" ? "Consultez votre courriel pour activer votre nouveau compte. Déjà inscrit? Connectez-vous ou réinitialisez votre mot de passe." : "Check your email for a new account activation link. Already registered? Sign in or reset your password.");
+          } catch { setError(locale === "fr" ? "Impossible d’envoyer le lien. Réessayez plus tard." : "We couldn’t send the link. Please try again later."); }
+          finally { setBusy(false); }
+        }}>
+          <Field label={t("Email address")}><input name="email" type="email" autoComplete="email" maxLength={180} required /></Field>
+          <button className="portal-primary" disabled={busy}>{locale === "fr" ? "Envoyer le lien d’activation" : "Email my activation link"}</button>
+        </form>}
+        {!registering && !inviteMode && !recoveryMode || invitationAccepted ? <form className="portal-form" onSubmit={onLogin}>
           <Field label={t("Email address")}><input name="email" type="email" required autoComplete="username" defaultValue={inviteEmail} /></Field>
           <Field label={t("Password")}><input name="password" type="password" required maxLength={100} autoComplete="current-password" /></Field>
           <button className="portal-primary" disabled={busy}>{busy ? "Working…" : t("Sign in")}</button>
           <a href="/portal/recover">{t("Forgot password?")}</a>
         </form> : null}
-        {recoveryMode ? <a className="portal-auth-foot" href="/portal/login">{t("Return to sign in")}</a> : <div className="portal-auth-foot">Portal access is issued by FixMyDoor staff. Booking references alone cannot create an account.</div>}
+        {registering || recoveryMode || inviteMode ? <a className="portal-auth-foot" href="/portal/login">{t("Return to sign in")}</a> : <a className="portal-auth-foot customer-register-link" href="/portal/register">{locale === "fr" ? "Nouveau client? Créer un compte" : "New customer? Create an account"} →</a>}
       </section>
     </main>;
   }
@@ -356,7 +370,15 @@ export default function Portal() {
         <a href="#portal-invoices"><FileText aria-hidden="true" />{t("Invoices")}</a>
       </>}
     </nav>
-    {technician ? (
+    {!technician && !isBusiness ? <div className="customer-overview-metrics">
+      {[
+        [ClipboardList, t("Service requests"), dashboard.bookings?.filter(b => !["COMPLETED","CANCELLED"].includes(b.status)).length ?? 0, "#portal-bookings"],
+        [CalendarDays, t("Upcoming appointment"), dashboard.jobs?.filter(j => j.startsAt && Date.parse(j.startsAt) >= Date.now() && ["ASSIGNED","SCHEDULED"].includes(j.status)).length ?? 0, "#portal-history"],
+        [FileText, t("Quotes to review"), dashboard.quotations?.filter(q => q.status === "SENT").length ?? 0, "#portal-quotes"],
+        [FileText, t("Balance due"), money(balance), "#portal-invoices"],
+        [Wrench, t("Completed"), dashboard.jobs?.filter(j => j.status === "COMPLETED").length ?? 0, "#portal-history"]
+      ].map(entry => { const [Icon, title, value, target] = entry as [typeof Wrench,string,string | number,string]; return <a href={target} key={target + title}><Icon aria-hidden="true"/><span><strong>{value}</strong>{title}</span></a>; })}
+    </div> : technician ? (
       <div className="portal-metrics"><div><span>{t("Assigned work")}</span><strong>{activeCount}</strong></div><div><span>{t("Availability")}</span><strong className={dashboard.profile?.available ? "portal-green" : "portal-muted"}>{dashboard.profile?.available ? t("Available") : t("Unavailable")}</strong></div><div><span>{t("Membership foundation")}</span><strong>{dashboard.membership?.plan || "—"}</strong></div></div>
     ) : (
       <div className="portal-metrics"><div><span>{t("Active services")}</span><strong>{activeCount}</strong></div><div><span>{t("Quotes to review")}</span><strong>{dashboard.quotations?.filter(q => q.status === "SENT").length ?? 0}</strong></div><div><span>{t("Balance due")}</span><strong>{money(balance)}</strong></div><div><span>{t("Properties")}</span><strong>{properties.length}</strong></div></div>
@@ -381,6 +403,11 @@ export default function Portal() {
         <>{canRequest && <a className="fd-hot" href={properties.length ? "#portal-requests" : "/request-a-repair"}>{t("Request a service")}</a>}<a className="fd-outline" href="#portal-bookings">{language === "FR" ? "Mes demandes" : "My bookings"}</a><a className="fd-outline" href="#portal-quotes">{t("Quotations")}</a><a className="fd-outline" href="#portal-invoices">{t("Invoices")}</a></>}
       </div></article>
     </section>
+    {!technician && !isBusiness && <section className="customer-ledger">
+      <article><FileText/><h2>{t("Quotations")}</h2><p>{dashboard.quotations?.[0]?.description || t("No quotations to display.")}</p><a href="#portal-quotes">{t("Quotations")} →</a></article>
+      <article><FileText/><h2>{t("Invoices & payments")}</h2><p>{dashboard.invoices?.[0]?.number || t("No invoices to display.")}</p><a href="#portal-invoices">{t("Invoices")} →</a></article>
+      <article><Wrench/><h2>{t("Service history")}</h2><p>{locale === "fr" ? "Consultez vos interventions passées." : "Review work completed at your property."}</p><a href="#portal-history">{t("Service history")} →</a></article>
+    </section>}
     {notice && <div className="portal-notice" role="status">{notice}</div>}{error && <div className="portal-error" role="alert">{error}</div>}
 
     {technician ? <>

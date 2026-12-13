@@ -2663,6 +2663,7 @@ async function startServer() {
       normalizedPath === "/admin/portals" ||
       normalizedPath === "/portal" ||
       normalizedPath === "/portal/login" ||
+      normalizedPath === "/portal/register" ||
       normalizedPath === "/portal/invite" ||
       normalizedPath === "/portal/recover" ||
       normalizedPath === "/privacy-policy" ||
