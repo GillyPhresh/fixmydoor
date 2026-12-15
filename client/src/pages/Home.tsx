@@ -1,3 +1,4 @@
+import type { areas } from "@shared/service-divisions";
 import { Instagram } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
 import { jurisdictionNames, provinces } from "../../../shared/regions";
@@ -527,7 +528,7 @@ function YellowPagesReviewWidget() {
   );
 }
 
-export default function Home({bookingOnly = false, doorService = false}: {bookingOnly?: boolean; doorService?: boolean}) {
+export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?: boolean; selectedArea?: (typeof areas)[number]}) {
   const {local,language} = useDesignLanguage();
   const [step, setStep] = useState(0);
   const [confirmation, setConfirmation] = useState<{tracking?: string; enquiry?:boolean} | null>(null);
@@ -572,6 +573,9 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
   const lightboxPinchRef = useRef<{ distance: number; zoom: number } | null>(null);
   const lightboxDragRef = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null);
   const lightboxTapRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+  const selectedTypes = selectedArea?.slug === "door-repair"
+    ? ["door-repair", "entry-door-installation", "door-alignment", "lock-rekeying"]
+    : selectedArea?.slug === "furniture" ? ["furniture-repair", "furniture-installation"] : undefined;
   const form = useForm<BookingFormData>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
@@ -582,12 +586,12 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
       city: "",
       country: "Canada",
       timeZone: "",
-      visitMode: (bookingOnly || window.location.hash === "#booking-form") && new URLSearchParams(window.location.search).get("visit") === "remote" ? "REMOTE" : "ONSITE",
+      visitMode: selectedArea?.slug === "remote" || (bookingOnly || window.location.hash === "#booking-form") && new URLSearchParams(window.location.search).get("visit") === "remote" ? "REMOTE" : "ONSITE",
       preferredContactMethod: "WhatsApp",
       urgency: "Standard",
       requestScope: isQuote ? "Quotation request" : "Repair or service request",
       currency: "CAD",
-      repairType: "",
+      repairType: selectedTypes?.[0] ?? selectedArea?.title[0] ?? "",
       preferredDate: "",
       message: "",
       dimensions: "",
@@ -1780,11 +1784,12 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (selectedArea) return;
     const requestedService = params.get("book") || params.get("service") || params.get("repairType");
     const normalizedPath = normalizeSeoPath(window.location.pathname);
     const canonicalPath = seoRouteAliases[normalizedPath] || normalizedPath;
     const servicePage = serviceSeoPages[canonicalPath];
-    const bookingValue = requestedService || servicePage?.bookingValue || (doorService ? "door-repair" : undefined);
+    const bookingValue = requestedService || servicePage?.bookingValue;
 
     if (!bookingValue) {
       return;
@@ -1799,7 +1804,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
     }, 250);
 
     return () => window.clearTimeout(timer);
-  }, [applyBookingContext]);
+  }, [applyBookingContext, selectedArea]);
   useEffect(() => {
     if (window.location.hash !== "#booking-form") {
       return;
@@ -2109,7 +2114,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
             </ol>}
             <Form {...form}>
               <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
-                {bookingOnly && step === 0 && <div className="fd-book-choices">{[
+                {bookingOnly && !selectedArea && step === 0 && <div className="fd-book-choices">{[
                   ["door-repair","doors","Door repair"], ["entry-door-installation","entry","Door installation"],
                   ["furniture-repair","furniture","Furniture repair"], ["furniture-installation","repairs","Furniture assembly"],
                 ].map(([slug,photo,label]) => {
@@ -2178,7 +2183,7 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
                 </>}
                 {(!bookingOnly || step === 0) && <>
                 <FormField control={form.control} name="visitMode" render={({ field }) => (
-                  <FormItem><FormLabel>{local("Appointment preference","Type de rendez-vous")}</FormLabel><Select value={field.value} onValueChange={field.onChange}>
+                  <FormItem><FormLabel>{local("Appointment preference","Type de rendez-vous")}</FormLabel><Select disabled={selectedArea?.slug === "remote"} value={field.value} onValueChange={field.onChange}>
                     <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                     <SelectContent><SelectItem value="ONSITE">On-site visit</SelectItem><SelectItem value="REMOTE">Remote consultation</SelectItem></SelectContent>
                   </Select><FormMessage /></FormItem>
@@ -2270,14 +2275,14 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
                 </div>
                 )}
                 </>}
-                {(!bookingOnly || step === 0) && <>
+                {(!selectedArea || selectedTypes) && (!bookingOnly || step === 0) && <>
                 <FormField control={form.control} name="repairType" render={({ field }) => (
                   <FormItem>
                     <FormLabel className="font-semibold text-foreground">{local("What Do You Need? *","De quel service avez-vous besoin? *")}</FormLabel>
-                    <Select onValueChange={(value) => applyBookingContext(value, { scroll: false })} value={field.value || undefined}>
+                    <Select onValueChange={(value) => selectedArea ? field.onChange(value) : applyBookingContext(value, { scroll: false })} value={field.value || undefined}>
                       <FormControl><SelectTrigger id="repair-type-trigger"><SelectValue placeholder="Choose what you need help with" /></SelectTrigger></FormControl>
                       <SelectContent>
-                        {bookingServices.map((service) => (
+                        {bookingServices.filter(service => !selectedTypes || selectedTypes.includes(service.bookingValue)).map((service) => (
                           <SelectItem key={service.slug} value={service.bookingValue}>{service.title}</SelectItem>
                         ))}
                       </SelectContent>
@@ -2427,10 +2432,14 @@ export default function Home({bookingOnly = false, doorService = false}: {bookin
     {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Our team will review your request and confirm the next steps.","Notre équipe examinera votre demande et confirmera les prochaines étapes.")}</p>{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
     <div className="fd-wizard fd-bound"><aside><h2>{local("Booking progress","Progression de la demande")}</h2><p>{local("Step","Étape")} {step+1} / {steps.length}</p><progress value={step+1} max={steps.length} aria-label={local("Booking progress","Progression de la demande")}/><ol>{steps.map((label,i)=><li key={label} aria-current={i===step?"step":undefined}><span>{i+1}</span>{i<step?<button onClick={()=>moveStep(i)}>{label}</button>:label}</li>)}</ol></aside>{bookingForm}<aside><img alt="" src={scene("entry")}/><h2>{local("What happens next?","Prochaines étapes")}</h2><p>{local("We review your details, discuss the quote and confirm scheduling with you.","Nous examinons votre demande, discutons du devis et confirmons le rendez-vous avec vous.")}</p><a href="tel:+14383471823">+1 (438) 347-1823</a></aside></div>}
     </>;
-    if (doorService) return <section className="fd-inline-request">
-      <h2>{local("Request a door service", "Demander un service de portes")}</h2>
+    if (selectedArea) return <div className="fd-inline-request">
+      {!confirmation && <header className="fd-selected-service">
+        <strong>{selectedArea.title[language === "fr" ? 1 : 0]}</strong>
+        <span>{local("Step", "Étape")} {step + 1} / {steps.length}</span>
+        <progress value={step + 1} max={steps.length} aria-label={local("Booking progress", "Progression de la demande")} />
+      </header>}
       {request}
-    </section>;
+    </div>;
     return <div className="fd-public"><PublicHeader/><main>
       <section className="fd-book-banner"><div className="fd-bound"><h1>{isQuote ? local("Request a quotation","Demander un devis") : local("Request a Repair","Demander une réparation")}</h1><p>{local("Tell us what needs fixing. We’ll check local availability and follow up with the next steps.","Décrivez le problème. Nous vérifierons la disponibilité dans votre secteur et vous indiquerons la suite.")}</p></div></section>
       {request}

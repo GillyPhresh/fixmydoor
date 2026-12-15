@@ -47,6 +47,8 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
   };
   const i = language === "fr" ? 1 : 0;
   const area = areas.find(a => a.slug === slug);
+  const inlineBooking = area?.href.startsWith("/request-a-repair");
+  const actionHref = inlineBooking ? "#service-request" : area?.href;
   const title =
     area?.title[i] ??
     local("FixMyDoor Services Directory", "Répertoire des services FixMyDoor");
@@ -88,7 +90,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                   )}
               </p>
               <div className="fd-ctas">
-                <a className="fd-hot" href={area?.href ?? bookingUrl}>
+                <a className="fd-hot" href={actionHref ?? bookingUrl}>
                   {area?.action[i] ??
                     local("Request a repair", "Demander une réparation")}{" "}
                   <ArrowRight />
@@ -107,64 +109,24 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
         </section>
         <div className="fd-bound">
           {area && (
-            <section className="fd-service-detail">
-              <h2>{local("Service details", "Détails du service")}</h2>
-              <ul>
-                {area.details.map(d => (
-                  <li key={d[0]}>
-                    <Check />
-                    {d[i]}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {area?.slug === "door-repair" && (
-            <div className="fd-door-layout">
-            <section className="fd-door-options">
-              <h2>{local("Our door services", "Nos services de portes")}</h2>
-              <div>
-                {[
-                  [
-                    "door-repair",
-                    "door-lever",
-                    local("Door repair", "Réparation de portes"),
-                  ],
-                  [
-                    "entry-door-installation",
-                    "door-install",
-                    local("Door installation", "Installation de portes"),
-                  ],
-                  [
-                    "door-alignment",
-                    "hinge",
-                    local("Door alignment", "Réglage de portes"),
-                  ],
-                  [
-                    "lock-rekeying",
-                    "door-lever",
-                    local("Locks & hardware", "Serrures et quincaillerie"),
-                  ],
-                ].map(([service, photo, label]) => (
-                  <a key={service} href={bookingUrl + "?book=" + service}>
-                    <img alt={sceneAlt(photo, language)} src={scene(photo)} width="960" height="720" loading="lazy" decoding="async" />
-                    <b>{label} →</b>
-                  </a>
-                ))}
-              </div>
-            </section>
-            <Suspense fallback={<a href={area.href}>{area.action[i]}</a>}>
-              <Booking bookingOnly doorService />
-            </Suspense>
+            <div className="fd-service-journey">
+              <section className="fd-service-guide">
+                <h2>{local("Before you start", "Avant de commencer")}</h2>
+                <ul>{area.details.map(detail => (
+                  <li key={detail[0]}><Check size={18} aria-hidden="true" />{detail[i]}</li>
+                ))}</ul>
+                {inlineBooking && <p>{local("Send your request here. Our team will review the details and contact you about availability and next steps.", "Envoyez votre demande ici. Notre équipe examinera les détails et vous contactera pour discuter des disponibilités et de la suite.")}</p>}
+              </section>
+              <section id="service-request" className="fd-service-start">
+                <h2>{area.action[i]}</h2>
+                {inlineBooking ? <Suspense fallback={<p role="status">{local("Loading request form…", "Chargement du formulaire…")}</p>}>
+                  <Booking key={area.slug} bookingOnly selectedArea={area} />
+                </Suspense> : <a className="fd-hot" href={area.href}>{area.action[i]} <ArrowRight /></a>}
+              </section>
             </div>
           )}
-          <section className="fd-directory">
-            <h2>
-              {area
-                ? local("Other services", "Autres services")
-                : local("Explore our services", "Explorer nos services")}
-            </h2>
-            {!area && (
+          {!area && <section className="fd-directory">
+            <h2>{local("Explore our services", "Explorer nos services")}</h2>
               <div className="fd-filters">
                 {categories.map(([value, label]) => (
                   <button
@@ -176,16 +138,9 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                   </button>
                 ))}
               </div>
-            )}
             <div className="fd-directory-grid">
               {areas
-                .filter(
-                  a =>
-                    a !== area &&
-                    (area ||
-                      category === "all" ||
-                      groups[category]?.includes(a.slug))
-                )
+                .filter(a => category === "all" || groups[category]?.includes(a.slug))
                 .map(a => (
                   <a key={a.slug} href={"/services/" + a.slug}>
                     <img src={scene(images[a.slug])} alt={sceneAlt(images[a.slug], language)} width="960" height="720" loading="lazy" decoding="async" />
@@ -201,7 +156,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                   </a>
                 ))}
             </div>
-          </section>
+          </section>}
         </div>
       </main>
       <PublicFooter />

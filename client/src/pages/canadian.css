@@ -1630,3 +1630,15 @@
   .fd-dashboard .portal-header { display:flex; flex-wrap:wrap; flex-direction:row; }
   .portal-search { order:4; flex-basis:100%; max-width:none; }
 }
+
+.fd-service-journey { display:grid; grid-template-columns:minmax(220px,1fr) minmax(0,1.8fr); gap:clamp(20px,4vw,56px); align-items:start; margin-block:clamp(28px,4vw,56px); }
+.fd-service-guide { border-top:3px solid #b67c34; padding:20px 0; }
+.fd-service-guide ul { list-style:none; padding:0; margin:18px 0; display:grid; gap:14px; }
+.fd-service-guide li { display:flex; gap:10px; align-items:baseline; }
+.fd-service-guide svg { flex:none; color:#99551a; align-self:flex-start; margin-top:3px; }
+.fd-service-guide p { color:#684e3c; line-height:1.6; }
+.fd-service-start { scroll-margin-top:110px; min-width:0; }
+.fd-service-start > h2 { margin-bottom:16px; }
+.fd-selected-service { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px 14px; }
+.fd-selected-service progress { width:100%; height:6px; accent-color:#ad490e; }
+@media(max-width:760px) { .fd-service-journey { grid-template-columns:minmax(0,1fr); } .fd-service-start { grid-row:1; } }
