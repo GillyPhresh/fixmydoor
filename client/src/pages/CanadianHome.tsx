@@ -1,3 +1,4 @@
+import ServiceCard from "@/components/ServiceCard";
 import { useEffect } from "react";
 import {
   ArrowRight,
@@ -212,7 +213,7 @@ export default function CanadianHome() {
             <a key={service.href} href={service.href}><service.icon aria-hidden="true" />{i ? service.fr : service.en}</a>
           ))}
         </nav>
-        <section className="fd-home-catalog fd-bound">
+        <section className="fd-home-catalog fd-bound fd-service-ui">
           <div className="fd-section-intro">
             <small>{local("Our services", "Nos services")}</small>
             <h2>
@@ -228,28 +229,11 @@ export default function CanadianHome() {
               )}
             </p>
           </div>
-          <div className="fd-service-cards">
+          <div className="service-card-grid">
             {publicServices.map(s => (
-              <a key={s.href} href={s.href}>
-                <img
-                  src={scene(s.image)}
-                  alt={sceneAlt(s.image, language)}
-                  width="960"
-                  height="720"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div>
-                  <s.icon aria-hidden="true" />
-                  <span>
-                    <b>{i ? s.fr : s.en}</b>
-                    <small>{s.text[i]}</small>
-                  </span>
-                  <span className="fd-card-cta">
-                    {local("Get service", "Demander ce service")} <ArrowRight aria-hidden="true" />
-                  </span>
-                </div>
-              </a>
+              <ServiceCard key={s.href} href={s.href} image={scene(s.image)}
+                alt={sceneAlt(s.image, language)} title={i ? s.fr : s.en}
+                description={s.text[i]} action={local("Get service", "Demander ce service")} />
             ))}
           </div>
         </section>

@@ -1,3 +1,4 @@
+import ServiceCard from "@/components/ServiceCard";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { areas } from "@shared/service-divisions";
@@ -107,7 +108,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
             </div>
           </div>
         </section>
-        <div className="fd-bound">
+        <div className="fd-bound fd-service-ui">
           {area && (
             <div className="fd-service-journey">
               <section className="fd-service-guide">
@@ -138,23 +139,13 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                   </button>
                 ))}
               </div>
-            <div className="fd-directory-grid">
-              {areas
-                .filter(a => category === "all" || groups[category]?.includes(a.slug))
-                .map(a => (
-                  <a key={a.slug} href={"/services/" + a.slug}>
-                    <img src={scene(images[a.slug])} alt={sceneAlt(images[a.slug], language)} width="960" height="720" loading="lazy" decoding="async" />
-                    <div>
-                      <small>{a.status[i]}</small>
-                      <h3>{a.title[i]}</h3>
-                      <p>{a.details[0][i]}</p>
-                      <span>
-                        {local("View service", "Voir le service")}{" "}
-                        <ArrowRight size={16} />
-                      </span>
-                    </div>
-                  </a>
-                ))}
+            <div className="service-card-grid">
+              {areas.filter(a => category === "all" || groups[category]?.includes(a.slug)).map(a => (
+                <ServiceCard key={a.slug} href={"/services/" + a.slug}
+                  image={scene(images[a.slug])} alt={sceneAlt(images[a.slug], language)}
+                  title={a.title[i]} description={a.details[0][i]} status={a.status[i]}
+                  action={local("View service", "Voir le service")} />
+              ))}
             </div>
           </section>}
         </div>

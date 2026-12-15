@@ -1,0 +1,62 @@
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/mixins/breakpoints";
+@import "bootstrap/scss/mixins/grid";
+@import "bootstrap/scss/mixins/border-radius";
+@import "bootstrap/scss/mixins/box-shadow";
+
+.fd-service-ui {
+  --bs-body-color: #372519;
+  --bs-body-bg: #fffdf9;
+  --bs-border-width: 1px;
+  --bs-border-color-translucent: #e2d1bd;
+  --bs-border-radius: 1rem;
+
+  @import "bootstrap/scss/card";
+
+  .service-card-grid {
+    @include make-row(1.25rem);
+    row-gap: 1.25rem;
+  }
+  .service-card-column {
+    @include make-col-ready();
+    @include media-breakpoint-up(sm) { @include make-col(6); }
+    @include media-breakpoint-up(lg) { @include make-col(4); }
+  }
+  .service-card {
+    height: 100%;
+    overflow: hidden;
+    color: var(--bs-body-color);
+    box-shadow: 0 4px 14px rgb(68 39 17 / 7%);
+    text-decoration: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+    &:hover, &:focus-visible {
+      border-color: #a8652c;
+      box-shadow: 0 6px 18px rgb(68 39 17 / 14%);
+    }
+    &:focus-visible { outline: 3px solid #804314; outline-offset: 3px; }
+    .card-img-top { aspect-ratio: 2.2; height: auto; object-fit: cover; }
+    .card-body { display: flex; flex-direction: column; padding: clamp(1rem, 2vw, 1.4rem); }
+    small { margin-bottom: .5rem; color: #755136; font-size: .8rem; }
+    h3 { font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.22; font-weight: 750; }
+    p { color: #604d40; margin-bottom: 1rem; line-height: 1.5; }
+    .service-card-action {
+      display: inline-flex; align-items: center; gap: .5rem; margin-top: auto;
+      color: #96380d; font-weight: 700;
+    }
+    @include media-breakpoint-down(sm) {
+      display: grid; grid-template-columns: 32% 1fr;
+      .card-img-top { height: 100%; aspect-ratio: auto; border-radius: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { transition: none; }
+  }
+  .fd-service-guide {
+    padding: clamp(1rem, 2.5vw, 2rem);
+    border: 1px solid var(--bs-border-color-translucent);
+    border-top: 4px solid #a8652c;
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-body-bg);
+  }
+  .fd-filters button { min-height: 44px; }
+}
+
