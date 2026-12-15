@@ -1,3 +1,4 @@
+import CustomerWorkspace from "./CustomerWorkspace";
 import {MobileDock, Wordmark, scene} from "@/components/PublicChrome";
 import { CalendarDays, ClipboardList, FileText, Printer, Wrench, House, UserRound } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
@@ -8,14 +9,14 @@ import "./portal.css";
 
 
 type Kind = "CUSTOMER" | "TECHNICIAN" | "ORGANIZATION";
-type Account = { id: string; name: string; email: string; kind: Kind; organizations: { id: string; name: string; role: string }[] };
+export type Account = { id: string; name: string; email: string; kind: Kind; organizations: { id: string; name: string; role: string }[] };
 type Property = { id: string; label: string; type: string; address: string; city: string; province: string; postalCode: string; country: string };
 type Booking = { id: string; visitMode: string; repairType: string; status: string; preferredDate?: string | null; appointmentTime?: string | null; createdAt: string; propertyId?: string | null };
 type QuoteLine = { id: string; kind: string; description: string; quantity: number; unitCents: number };
 type Quote = { id: string; description: string; status: string; currency: string; expiresOn: string; subtotalCents: number; taxLabel: string; taxCents: number; totalCents: number; version: number; lines: QuoteLine[]; testCheckoutAvailable?: boolean; depositRequest?: { amountCents: number; dueOn: string } | null; job?: { id: string; status: string } | null };
 type InvoicePayment = { id: string; cents: number; method: string; reference: string; createdAt: string };
 type Invoice = { id: string; number: string; description: string; totalCents: number; paidCents: number; balanceCents: number; currency: string; status: string; dueOn: string; lines?: string; onlinePaymentAvailable: boolean; payments: InvoicePayment[] };
-function printRecordedPayment(invoice: Invoice, payment: InvoicePayment, customer: string, translate: (label: string) => string) {
+export function printRecordedPayment(invoice: Invoice, payment: InvoicePayment, customer: string, translate: (label: string) => string) {
   const receipt = window.open("", "_blank", "popup,width=620,height=650");
   if (!receipt) return false;
   receipt.opener = null;
@@ -46,7 +47,7 @@ function printRecordedPayment(invoice: Invoice, payment: InvoicePayment, custome
 type Job = { id: string; reference?: string; category: string; status: string; startsAt?: string | null; endsAt?: string | null; technicianResponseDueAt?: string | null; customerSummary?: string; photos: { id: string; kind: string }[]; technicianResponse?: string; version?: number; location?: string; description?: string; customer?: { name: string; phone: string }; property?: { address: string; city: string; province: string } | null };
 type Membership = { plan: string; status: string; billingPeriod: string; startsOn?: string | null; renewsOn?: string | null; includedBenefits: string };
 type TechnicianDocument = { id: string; kind: string; originalName: string; mediaType: string; status: string; reviewNote: string; expiresOn?: string | null; createdAt: string };
-type Dashboard = {
+export type Dashboard = {
   kind: Kind;
   scope?: { customerId: string; organizationId: string | null; role: string };
   customer?: { id: string; name: string; email?: string; phone: string; preferredContactMethod?: string; category?: string; status?: string };
@@ -341,6 +342,60 @@ export default function Portal() {
   ];
   const matches = links.filter(row => (row.title+" "+row.detail).toLowerCase().includes(searchTerm.trim().toLowerCase())).slice(0,6);
 
+  const accountPanels = technician ? <></> : <>
+        <Card id="portal-requests" title={t("Request a service")}>
+          {properties.length === 0 ? <p className="portal-empty">{t("No properties are linked to this account yet.")} {t("Contact FixMyDoor to add a property before requesting service.")}</p> : canRequest ? <form className="portal-form" onSubmit={submitRequest}>
+            <Field label={t("Choose a property")}><select name="propertyId" required defaultValue=""><option value="" disabled>{t("Choose a property")}</option>{properties.map(property => <option key={property.id} value={property.id}>{property.label} · {property.address}</option>)}</select></Field>
+            <Field label={t("Service type")}><input name="service" required minLength={2} maxLength={160} list="portal-services" placeholder="e.g. Door adjustment" /><datalist id="portal-services"><option>Door repair</option><option>Furniture assembly</option><option>Property maintenance</option><option>Remote consultation</option></datalist></Field>
+            <Field label={t("Visit type")}><select name="visitMode"><option value="ONSITE">{t("On-site service")}</option><option value="REMOTE">{t("Remote consultation")}</option></select></Field>
+            <Field label={t("Preferred date")}><input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} /></Field>
+            <Field label={t("Describe the work")}><textarea name="message" maxLength={5000} /></Field>
+            <button className="portal-primary" disabled={busy}>{t("Submit")}</button>
+          </form> : <p className="portal-empty">This account has billing-only access. Ask an organization administrator to submit requests.</p>}
+        </Card>
+        <Card id="portal-bookings" title={t("Service requests")}>
+          {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" key={booking.id}><div><strong>{isBusiness ? booking.repairType : <a href={"#portal-booking/"+booking.id}>{booking.repairType} →</a>}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${booking.preferredDate}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
+        </Card>
+        <Card id="portal-quotes" title={t("Quotations")}>
+          {(dashboard.quotations || []).length ? <div className="portal-stack">{dashboard.quotations?.map(quote => <article className="portal-job" key={quote.id}><div className="portal-card-head"><h3>{quote.description}</h3><Badge>{quote.status}</Badge></div><p>Valid through {quote.expiresOn} · {money(quote.totalCents, quote.currency)}</p>{quote.depositRequest && quote.status === "ACCEPTED" && <p>{t("Requested deposit")}: {money(quote.depositRequest.amountCents, quote.currency)} · {t("Deposit due")}: {quote.depositRequest.dueOn}</p>}<ul className="portal-lines">{quote.lines.map(line => <li key={line.id}>{line.description} · {line.quantity} × {money(line.unitCents, quote.currency)}</li>)}</ul>{quote.testCheckoutAvailable && <button type="button" className="portal-primary" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  setError("");
+                  try {
+                    const { data } = await axios.post<{ url: string }>("/api/portal/quotes/" + encodeURIComponent(quote.id) + "/deposit-checkout", organizationId ? { organizationId } : {});
+                    const destination = new URL(data.url);
+                    if (destination.origin !== "https://checkout.stripe.com") throw new Error("Unexpected checkout destination");
+                    window.location.assign(destination.href);
+                  } catch {
+                    setError(t("Unable to start test checkout."));
+                    setBusy(false);
+                  }
+                }}>{t("Pay deposit (test mode)")}</button>}{quote.status === "SENT" && <div className="portal-actions"><button className="portal-primary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "ACCEPTED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation accepted.")}>{t("Accept")}</button><button className="portal-secondary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "DECLINED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation declined.")}>{t("Decline")}</button></div>}</article>)}</div> : <p className="portal-empty">{t("No quotations to display.")}</p>}
+        </Card>
+        <Card id="portal-invoices" title={t("Invoices")}>
+          {(dashboard.invoices || []).length ? <div className="portal-stack">
+            {dashboard.invoices?.map(invoice => <InvoiceCard key={invoice.id} invoice={invoice} t={t} customer={dashboard.customer?.name ?? ""} />)}
+          </div> : <p className="portal-empty">{t("No invoices to display.")}</p>}
+        </Card>
+        <Card id="portal-history" title={t("Service history")}>
+          {(dashboard.jobs || []).length ? <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-list-row" key={job.id}><div><strong>{job.reference || job.category}</strong><small>{job.category} · {job.startsAt ? new Date(job.startsAt).toLocaleString() : ""}</small>{job.customerSummary && <small>{job.customerSummary}</small>}{job.photos.map(photo => <a className="portal-photo" key={photo.id} href={`/api/portal/jobs/${job.id}/photos/${photo.id}${organizationId ? `?organizationId=${organizationId}` : ""}`} target="_blank" rel="noreferrer">{photo.kind} photo</a>)}</div><Badge>{job.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
+        </Card>
+        <Card id="portal-properties" title={t("Properties")}>
+          {properties.map(property => <article className="portal-list-row" key={property.id}><div><strong>{property.label}</strong><small>{property.type} · {property.address}, {property.city}, {property.province} {property.postalCode}</small></div><Badge>{property.country}</Badge></article>)}
+          {dashboard.agreements?.map(agreement => <article className="portal-list-row" key={agreement.id}><div><strong>{t("Maintenance agreement")}</strong><small>{agreement.scope} · {agreement.startOn} – {agreement.endOn}</small></div><Badge>{agreement.status}</Badge></article>)}
+        </Card>
+        {dashboard.customer?.category === "Individual" && <Card id="portal-contact-profile" title={t("Your profile")}>
+          <form className="portal-form" onSubmit={submitProfile}><Field label={t("Full name")}><input name="name" required defaultValue={dashboard.customer.name} /></Field><Field label={t("Email address")}><input value={dashboard.customer.email || account.email} readOnly /></Field><p className="portal-help">{t("Contact email changes require staff verification.")}</p><Field label={t("Phone")}><input name="phone" defaultValue={dashboard.customer.phone} /></Field><Field label={t("Preferred contact")}><select name="preferredContactMethod" defaultValue={dashboard.customer.preferredContactMethod || "Email"}><option>Email</option><option>Phone</option><option>SMS</option><option>Email or phone</option></select></Field><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button></form>
+          <form className="portal-preferences" onSubmit={savePreferences}><h3>{t("Communication preferences")}</h3><p>{t("Promotional messages are optional and currently disabled by the business.")}</p><label className="portal-check"><input type="checkbox" name="emailMarketing" defaultChecked={dashboard.communicationPreferences?.EMAIL?.granted || false} />Email promotions</label><label className="portal-check"><input type="checkbox" name="smsMarketing" defaultChecked={dashboard.communicationPreferences?.SMS?.granted || false} />SMS promotions</label><button className="portal-secondary" disabled={busy}>{t("Save preferences")}</button></form>
+        </Card>}
+        {dashboard.customer?.status && <Card title={t("Update organization profile")}>
+          <p>{dashboard.customer.name} · {role.replaceAll("_", " ")}</p>
+          {role === "ORG_ADMIN" && <form className="portal-form" onSubmit={async event => { event.preventDefault(); const f = new FormData(event.currentTarget); setBusy(true); try { await api(`/api/portal/organizations/${organizationId}`, "PATCH", { name: f.get("name"), email: f.get("email"), phone: f.get("phone") }); setNotice("Organization profile saved."); if (account) await loadDashboard(account, organizationId); } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Organization could not be saved." : "Organization could not be saved."); } finally { setBusy(false); } }}><Field label="Organization name"><input name="name" defaultValue={dashboard.customer.name} required /></Field><Field label={t("Email address")}><input name="email" type="email" defaultValue={dashboard.customer.email} required /></Field><Field label={t("Phone")}><input name="phone" defaultValue={dashboard.customer.phone} /></Field><button className="portal-secondary">{t("Save profile")}</button></form>}
+        </Card>}
+</>;
+  if (!technician && !isBusiness) return <CustomerWorkspace data={dashboard} account={account} panels={accountPanels.props.children}
+    locale={locale} setLanguage={setLanguage} logout={logout} switchOrganization={switchOrganization}
+    notice={notice} error={error} translate={t} printReceipt={printRecordedPayment}/>;
+
   return <main className="portal-page fd-dashboard" lang={language === "FR" ? "fr" : "en"}>
     <header className="portal-header">
       <a className="portal-brand" href="/"><Wordmark/></a>
@@ -376,15 +431,7 @@ export default function Portal() {
         <a href="#portal-invoices"><FileText aria-hidden="true" />{t("Invoices")}</a>
       </>}
     </nav>
-    {!technician && !isBusiness ? <div className="customer-overview-metrics">
-      {[
-        [ClipboardList, t("Service requests"), dashboard.bookings?.filter(b => !["COMPLETED","CANCELLED"].includes(b.status)).length ?? 0, "#portal-bookings"],
-        [CalendarDays, t("Upcoming appointment"), dashboard.jobs?.filter(j => j.startsAt && Date.parse(j.startsAt) >= Date.now() && ["ASSIGNED","SCHEDULED"].includes(j.status)).length ?? 0, "#portal-history"],
-        [FileText, t("Quotes to review"), dashboard.quotations?.filter(q => q.status === "SENT").length ?? 0, "#portal-quotes"],
-        [FileText, t("Balance due"), money(balance), "#portal-invoices"],
-        [Wrench, t("Completed"), dashboard.jobs?.filter(j => j.status === "COMPLETED").length ?? 0, "#portal-history"]
-      ].map(entry => { const [Icon, title, value, target] = entry as [typeof Wrench,string,string | number,string]; return <a href={target} key={target + title}><Icon aria-hidden="true"/><span><strong>{value}</strong>{title}</span></a>; })}
-    </div> : technician ? (
+    {technician ? (
       <div className="portal-metrics"><div><span>{t("Assigned work")}</span><strong>{activeCount}</strong></div><div><span>{t("Availability")}</span><strong className={dashboard.profile?.available ? "portal-green" : "portal-muted"}>{dashboard.profile?.available ? t("Available") : t("Unavailable")}</strong></div><div><span>{t("Membership foundation")}</span><strong>{dashboard.membership?.plan || "—"}</strong></div></div>
     ) : (
       <div className="portal-metrics"><div><span>{t("Active services")}</span><strong>{activeCount}</strong></div><div><span>{t("Quotes to review")}</span><strong>{dashboard.quotations?.filter(q => q.status === "SENT").length ?? 0}</strong></div><div><span>{t("Balance due")}</span><strong>{money(balance)}</strong></div><div><span>{t("Properties")}</span><strong>{properties.length}</strong></div></div>
@@ -409,11 +456,6 @@ export default function Portal() {
         <>{canRequest && <a className="fd-hot" href={properties.length ? "#portal-requests" : "/request-a-repair"}>{t("Request a service")}</a>}<a className="fd-outline" href="#portal-bookings">{language === "FR" ? "Mes demandes" : "My bookings"}</a><a className="fd-outline" href="#portal-quotes">{t("Quotations")}</a><a className="fd-outline" href="#portal-invoices">{t("Invoices")}</a></>}
       </div></article>
     </section>
-    {!technician && !isBusiness && <section className="customer-ledger">
-      <article><FileText/><h2>{t("Quotations")}</h2><p>{dashboard.quotations?.[0]?.description || t("No quotations to display.")}</p><a href="#portal-quotes">{t("Quotations")} →</a></article>
-      <article><FileText/><h2>{t("Invoices & payments")}</h2><p>{dashboard.invoices?.[0]?.number || t("No invoices to display.")}</p><a href="#portal-invoices">{t("Invoices")} →</a></article>
-      <article><Wrench/><h2>{t("Service history")}</h2><p>{locale === "fr" ? "Consultez vos interventions passées." : "Review work completed at your property."}</p><a href="#portal-history">{t("Service history")} →</a></article>
-    </section>}
     {notice && <div className="portal-notice" role="status">{notice}</div>}{error && <div className="portal-error" role="alert">{error}</div>}
 
     {technician ? <>
@@ -457,58 +499,8 @@ export default function Portal() {
           </article>)}</div>}
         </Card>
       </div>
-    </> : <>
-      <div className="portal-grid">
-        <Card id="portal-requests" title={t("Request a service")}>
-          {properties.length === 0 ? <p className="portal-empty">{t("No properties are linked to this account yet.")} {t("Contact FixMyDoor to add a property before requesting service.")}</p> : canRequest ? <form className="portal-form" onSubmit={submitRequest}>
-            <Field label={t("Choose a property")}><select name="propertyId" required defaultValue=""><option value="" disabled>{t("Choose a property")}</option>{properties.map(property => <option key={property.id} value={property.id}>{property.label} · {property.address}</option>)}</select></Field>
-            <Field label={t("Service type")}><input name="service" required minLength={2} maxLength={160} list="portal-services" placeholder="e.g. Door adjustment" /><datalist id="portal-services"><option>Door repair</option><option>Furniture assembly</option><option>Property maintenance</option><option>Remote consultation</option></datalist></Field>
-            <Field label={t("Visit type")}><select name="visitMode"><option value="ONSITE">{t("On-site service")}</option><option value="REMOTE">{t("Remote consultation")}</option></select></Field>
-            <Field label={t("Preferred date")}><input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} /></Field>
-            <Field label={t("Describe the work")}><textarea name="message" maxLength={5000} /></Field>
-            <button className="portal-primary" disabled={busy}>{t("Submit")}</button>
-          </form> : <p className="portal-empty">This account has billing-only access. Ask an organization administrator to submit requests.</p>}
-        </Card>
-        <Card id="portal-bookings" title={t("Service requests")}>
-          {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" key={booking.id}><div><strong>{booking.repairType}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${booking.preferredDate}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
-        </Card>
-        <Card id="portal-quotes" title={t("Quotations")}>
-          {(dashboard.quotations || []).length ? <div className="portal-stack">{dashboard.quotations?.map(quote => <article className="portal-job" key={quote.id}><div className="portal-card-head"><h3>{quote.description}</h3><Badge>{quote.status}</Badge></div><p>Valid through {quote.expiresOn} · {money(quote.totalCents, quote.currency)}</p>{quote.depositRequest && quote.status === "ACCEPTED" && <p>{t("Requested deposit")}: {money(quote.depositRequest.amountCents, quote.currency)} · {t("Deposit due")}: {quote.depositRequest.dueOn}</p>}<ul className="portal-lines">{quote.lines.map(line => <li key={line.id}>{line.description} · {line.quantity} × {money(line.unitCents, quote.currency)}</li>)}</ul>{quote.testCheckoutAvailable && <button type="button" className="portal-primary" disabled={busy} onClick={async () => {
-                  setBusy(true);
-                  setError("");
-                  try {
-                    const { data } = await axios.post<{ url: string }>("/api/portal/quotes/" + encodeURIComponent(quote.id) + "/deposit-checkout", organizationId ? { organizationId } : {});
-                    const destination = new URL(data.url);
-                    if (destination.origin !== "https://checkout.stripe.com") throw new Error("Unexpected checkout destination");
-                    window.location.assign(destination.href);
-                  } catch {
-                    setError(t("Unable to start test checkout."));
-                    setBusy(false);
-                  }
-                }}>{t("Pay deposit (test mode)")}</button>}{quote.status === "SENT" && <div className="portal-actions"><button className="portal-primary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "ACCEPTED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation accepted.")}>{t("Accept")}</button><button className="portal-secondary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "DECLINED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation declined.")}>{t("Decline")}</button></div>}</article>)}</div> : <p className="portal-empty">{t("No quotations to display.")}</p>}
-        </Card>
-        <Card id="portal-invoices" title={t("Invoices")}>
-          {(dashboard.invoices || []).length ? <div className="portal-stack">
-            {dashboard.invoices?.map(invoice => <InvoiceCard key={invoice.id} invoice={invoice} t={t} customer={dashboard.customer?.name ?? ""} />)}
-          </div> : <p className="portal-empty">{t("No invoices to display.")}</p>}
-        </Card>
-        <Card id="portal-history" title={t("Service history")}>
-          {(dashboard.jobs || []).length ? <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-list-row" key={job.id}><div><strong>{job.reference || job.category}</strong><small>{job.category} · {job.startsAt ? new Date(job.startsAt).toLocaleString() : ""}</small>{job.customerSummary && <small>{job.customerSummary}</small>}{job.photos.map(photo => <a className="portal-photo" key={photo.id} href={`/api/portal/jobs/${job.id}/photos/${photo.id}${organizationId ? `?organizationId=${organizationId}` : ""}`} target="_blank" rel="noreferrer">{photo.kind} photo</a>)}</div><Badge>{job.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
-        </Card>
-        <Card id="portal-properties" title={t("Properties")}>
-          {properties.map(property => <article className="portal-list-row" key={property.id}><div><strong>{property.label}</strong><small>{property.type} · {property.address}, {property.city}, {property.province} {property.postalCode}</small></div><Badge>{property.country}</Badge></article>)}
-          {dashboard.agreements?.map(agreement => <article className="portal-list-row" key={agreement.id}><div><strong>{t("Maintenance agreement")}</strong><small>{agreement.scope} · {agreement.startOn} – {agreement.endOn}</small></div><Badge>{agreement.status}</Badge></article>)}
-        </Card>
-        {dashboard.customer?.category === "Individual" && <Card id="portal-contact-profile" title={t("Your profile")}>
-          <form className="portal-form" onSubmit={submitProfile}><Field label={t("Full name")}><input name="name" required defaultValue={dashboard.customer.name} /></Field><Field label={t("Email address")}><input value={dashboard.customer.email || account.email} readOnly /></Field><p className="portal-help">{t("Contact email changes require staff verification.")}</p><Field label={t("Phone")}><input name="phone" defaultValue={dashboard.customer.phone} /></Field><Field label={t("Preferred contact")}><select name="preferredContactMethod" defaultValue={dashboard.customer.preferredContactMethod || "Email"}><option>Email</option><option>Phone</option><option>SMS</option><option>Email or phone</option></select></Field><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button></form>
-          <form className="portal-preferences" onSubmit={savePreferences}><h3>{t("Communication preferences")}</h3><p>{t("Promotional messages are optional and currently disabled by the business.")}</p><label className="portal-check"><input type="checkbox" name="emailMarketing" defaultChecked={dashboard.communicationPreferences?.EMAIL?.granted || false} />Email promotions</label><label className="portal-check"><input type="checkbox" name="smsMarketing" defaultChecked={dashboard.communicationPreferences?.SMS?.granted || false} />SMS promotions</label><button className="portal-secondary" disabled={busy}>{t("Save preferences")}</button></form>
-        </Card>}
-        {dashboard.customer?.status && <Card title={t("Update organization profile")}>
-          <p>{dashboard.customer.name} · {role.replaceAll("_", " ")}</p>
-          {role === "ORG_ADMIN" && <form className="portal-form" onSubmit={async event => { event.preventDefault(); const f = new FormData(event.currentTarget); setBusy(true); try { await api(`/api/portal/organizations/${organizationId}`, "PATCH", { name: f.get("name"), email: f.get("email"), phone: f.get("phone") }); setNotice("Organization profile saved."); if (account) await loadDashboard(account, organizationId); } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Organization could not be saved." : "Organization could not be saved."); } finally { setBusy(false); } }}><Field label="Organization name"><input name="name" defaultValue={dashboard.customer.name} required /></Field><Field label={t("Email address")}><input name="email" type="email" defaultValue={dashboard.customer.email} required /></Field><Field label={t("Phone")}><input name="phone" defaultValue={dashboard.customer.phone} /></Field><button className="portal-secondary">{t("Save profile")}</button></form>}
-        </Card>}
-      </div>
-    </>}
+    </> : <div className="portal-grid">{accountPanels.props.children}</div>}
+
     <MobileDock label={t("Your services, organized")} links={[
       { href: "#portal-overview", label: language === "FR" ? "Accueil" : "Home", icon: House },
       ...(technician ? [
