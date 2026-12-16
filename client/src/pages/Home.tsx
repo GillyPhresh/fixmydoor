@@ -279,7 +279,7 @@ const bookingContextPresets: Record<string, BookingContext> = {
     bookingValue: "international-request",
     title: "International Request",
     image: projectGallery[3]?.src || heroImage,
-    message: "I am outside Montreal or Canada and need door, furniture, or hardware support. Please review my location, time zone, photos, and measurements.",
+    message: "I am outside Canada and need door, furniture, or hardware support. Please review my location, time zone, photos, and measurements.",
   },
 };
 
@@ -380,7 +380,7 @@ const faqItems = [
     answer: "Yes. Share the size, finish, swing direction, and installation needs. We will help you choose before you buy.",
   },
   {
-    question: "Do you work only in Montreal?",
+    question: "Do you provide services across Canada?",
     answer: "Yes. Service requests are welcome across all Canadian provinces and territories. We confirm an on-site appointment only when an approved, available technician covers the postal area.",
   },
   {
@@ -1217,7 +1217,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
         url: `${SITE_URL}/`,
         logo: `${SITE_URL}/fixmydoor-official-logo.png?v=20261211`,
         image: `${SITE_URL}/og-fixmydoor-service.jpg`,
-        description: "Door repairs, door installations, furniture repairs, lock rekeying, and hardware sourcing in Montreal, Quebec, Canada.",
+        description: "Door repairs, door installations, furniture repairs, lock rekeying, and hardware sourcing across Canada.",
         telephone: "+1-438-347-1823",
         email: "booking@fixmydoor.ca",
         address: {
@@ -1227,7 +1227,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
           addressRegion: "QC",
           addressCountry: "CA",
         },
-        areaServed: ["Montreal", "Laval", "Longueuil", "Brossard", "West Island", "Quebec", "Canada"],
+        areaServed: ["Canada"],
         openingHours: "Mo-Su 00:00-23:59",
         openingHoursSpecification: [
           {
@@ -1238,7 +1238,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
           },
         ],
         priceRange: "$$",
-        sameAs: [...SOCIAL_LINKS.map((link) => link.href), YELLOWPAGES_PROFILE_URL],
+        sameAs: [...SOCIAL_LINKS.flatMap(link => link.href && link.platform !== "whatsapp" ? [link.href] : []), YELLOWPAGES_PROFILE_URL],
         ...(reviewSchemaItems.length > 0
           ? {
               aggregateRating: {
@@ -3643,9 +3643,9 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10"><Instagram className="h-5 w-5 text-primary" /></div>
                 <div>
                   <p className="font-semibold text-secondary">Follow Us</p>
-                  <p className="mt-1 text-xs leading-relaxed text-foreground/60">Montreal, Quebec, Canada updates. Click any profile to message or follow FixMyDoor Services.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-foreground/60">Updates from across Canada. Click any profile to message or follow FixMyDoor Services.</p>
                   <div className="mt-2 flex gap-3">
-                    {SOCIAL_LINKS.map(({ platform, label, href, Icon }) => (
+                    {SOCIAL_LINKS.map(({ platform, label, href, Icon }) => !href ? <span key={platform} role="img" aria-label={label}><Icon aria-hidden="true" /></span> : (
                       <a
                         key={platform}
                         href={href}
@@ -3653,8 +3653,8 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                         rel="noreferrer"
                         onClick={() => trackSocialClick(platform, label)}
                         className="text-primary transition hover:text-primary/80"
-                        aria-label={`${label} - FixMyDoor Services Montreal, Quebec, Canada`}
-                        title={`Open FixMyDoor Services on ${label} from Montreal, Quebec, Canada`}
+                        aria-label={`${label} - FixMyDoor Services Canada`}
+                        title={`Open FixMyDoor Services on ${label} across Canada`}
                       >
                         <Icon className="h-5 w-5" />
                       </a>
@@ -3764,7 +3764,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 </div>
               </div>
               <div className="flex gap-1.5">
-                {SOCIAL_LINKS.map(({ platform, label, href, Icon }) => (
+                {SOCIAL_LINKS.map(({ platform, label, href, Icon }) => !href ? <span key={platform} role="img" aria-label={label}><Icon aria-hidden="true" /></span> : (
                   <a
                     key={platform}
                     href={href}
@@ -3772,7 +3772,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     rel="noreferrer"
                     onClick={() => trackSocialClick(platform, label)}
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80"
-                    aria-label={`${label} - FixMyDoor Services Montreal, Quebec, Canada`}
+                    aria-label={`${label} - FixMyDoor Services Canada`}
                     title={`Open FixMyDoor Services on ${label}`}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -3851,7 +3851,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 </a>
               </div>
               <div className="mt-3 flex gap-2">
-                {SOCIAL_LINKS.map(({ platform, label, href, Icon }) => (
+                {SOCIAL_LINKS.map(({ platform, label, href, Icon }) => !href ? <span key={platform} role="img" aria-label={label}><Icon aria-hidden="true" /></span> : (
                   <a
                     key={platform}
                     href={href}
@@ -3859,7 +3859,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     rel="noreferrer"
                     onClick={() => trackSocialClick(platform, label)}
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/80 transition hover:bg-primary hover:text-white"
-                    aria-label={`${label} - FixMyDoor Services Montreal, Quebec, Canada`}
+                    aria-label={`${label} - FixMyDoor Services Canada`}
                     title={`Open FixMyDoor Services on ${label}`}
                   >
                     <Icon className="h-4 w-4" />

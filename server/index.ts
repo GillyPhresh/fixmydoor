@@ -718,7 +718,7 @@ function renderPageStructuredData(pagePath: string) {
         "url": publicBaseUrl,
         "logo": `${publicBaseUrl}/fixmydoor-official-logo.png?v=20261211`,
         "image": getPublicImageUrl(),
-        "description": "FixMyDoor Services is based in Montreal and accepts service requests from across Canada. On-site appointments are confirmed only where an approved local technician is available.",
+        "description": "FixMyDoor Services provides door repair and installation, furniture assembly and property maintenance across all 10 Canadian provinces and 3 territories.",
         "telephone": "+14383471823",
         "email": "booking@fixmydoor.ca",
         "address": {
@@ -729,7 +729,7 @@ function renderPageStructuredData(pagePath: string) {
           "postalCode": "H3L 2G6",
           "addressCountry": "CA",
         },
-        "areaServed": ["Montreal", "Laval", "Longueuil", "Brossard", "West Island", "Greater Montreal, Quebec"],
+        "areaServed": {"@type":"Country","name":"Canada"},
         "openingHours": "Mo-Su 00:00-23:59",
         "geo": {
           "@type": "GeoCoordinates",
@@ -747,13 +747,13 @@ function renderPageStructuredData(pagePath: string) {
           },
         ],
         "knowsAbout": [
-          "door repair Montreal",
-          "serrurier Montreal",
-          "locksmith Montreal",
-          "lock rekeying Montreal",
+          "door repair Canada",
+          "serrurier Canada",
+          "locksmith Canada",
+          "lock rekeying Canada",
           "door hardware replacement",
-          "furniture repair Montreal",
-          "entry door installation Montreal",
+          "furniture repair Canada",
+          "entry door installation Canada",
         ],
         "openingHoursSpecification": [
           {
@@ -780,14 +780,7 @@ function renderPageStructuredData(pagePath: string) {
         "provider": {
           "@id": `${publicBaseUrl}/#business`,
         },
-        "areaServed": [
-          { "@type": "City", "name": "Montreal" },
-          { "@type": "AdministrativeArea", "name": "Quebec" },
-          { "@type": "City", "name": "Laval" },
-          { "@type": "City", "name": "Longueuil" },
-          { "@type": "City", "name": "Brossard" },
-          { "@type": "Place", "name": "Greater Montreal" },
-        ],
+        "areaServed": { "@type": "Country", "name": "Canada" },
         "serviceType": servicePage.structuredServiceName,
         "url": canonicalUrl,
       },
@@ -836,7 +829,7 @@ function buildServiceFaqs(servicePage: (typeof serviceSeoPages)[string]) {
       },
       {
         question: "Do you repair both interior and exterior doors?",
-        answer: "Yes. FixMyDoor Services helps with interior doors, entry doors, exterior doors, frames, hinges, handles, latches, and alignment issues across Montreal and surrounding areas.",
+        answer: "Yes. FixMyDoor Services helps with interior doors, entry doors, exterior doors, frames, hinges, handles, latches, and alignment issues across Canada.",
       },
       {
         question: "What should I send for a door repair request?",
@@ -909,8 +902,8 @@ function buildServiceFaqs(servicePage: (typeof serviceSeoPages)[string]) {
       answer: `Send clear photos, your city or country, measurements if available, and a short note about the issue. FixMyDoor Services reviews those details before recommending repair, installation, replacement, or sourcing.`,
     },
     {
-      question: "Can FixMyDoor Services help in Montreal and outside Canada?",
-      answer: "Yes. The business is based in Montreal, Quebec, supports Canadian requests, and can also review international product sourcing or repair guidance requests.",
+      question: "Can FixMyDoor Services help across Canada and internationally?",
+      answer: "Yes. The business operates across Canada, and can also review international product sourcing or repair guidance requests.",
     },
     {
       question: "Will I know the next step before work starts?",
@@ -963,7 +956,7 @@ function renderServiceFallbackMain(pagePath: string) {
         <h2>Frequently asked questions</h2>
         ${faqs.map((item) => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join("")}
         <h2>Service areas</h2>
-        <p>FixMyDoor Services is based in Montreal, Quebec and welcomes requests from Montreal, Laval, Longueuil, Brossard, nearby Quebec communities, other Canadian locations, and international customers who need door, furniture, or hardware sourcing guidance.</p>
+        <p>FixMyDoor Services repairs and installs doors, assembles furniture and maintains homes and commercial properties across Canada.</p>
         <h2>Contact FixMyDoor Services</h2>
         <p>Phone: <a href="tel:+14383471823">+1 (438) 347-1823</a></p>
         <p>Email: <a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a></p>
@@ -1064,7 +1057,7 @@ function renderLlmsTxt() {
   return [
     "# FixMyDoor Services",
     "",
-    "FixMyDoor Services is a Montreal, Quebec business helping customers with door repair, lock rekeying, entry door installation, furniture repair, furniture installation, door hardware, furniture hardware, and product sourcing.",
+    "FixMyDoor Services helps customers across Canada with door repair, lock rekeying, entry door installation, furniture repair, furniture installation, door hardware, furniture hardware, and product sourcing.",
     "",
     `Primary website: ${publicBaseUrl}/`,
     `Booking form: ${publicBaseUrl}/#contact`,
@@ -1073,11 +1066,11 @@ function renderLlmsTxt() {
     "Address: 10158 Rue Berri, Montreal, Quebec H3L 2G6, Canada",
     "",
     "Important pages:",
-    `- Door repair Montreal: ${publicBaseUrl}/door-repair`,
+    `- Door repair across Canada: ${publicBaseUrl}/door-repair`,
     `- Lock rekeying and locksmith help: ${publicBaseUrl}/lock-rekeying`,
-    `- Furniture repair Montreal: ${publicBaseUrl}/furniture-repair`,
-    `- Furniture installation Montreal: ${publicBaseUrl}/furniture-installation`,
-    `- Entry door installation Montreal: ${publicBaseUrl}/entry-door-installation`,
+    `- Furniture repair across Canada: ${publicBaseUrl}/furniture-repair`,
+    `- Furniture installation across Canada: ${publicBaseUrl}/furniture-installation`,
+    `- Entry door installation across Canada: ${publicBaseUrl}/entry-door-installation`,
     `- Door buying support: ${publicBaseUrl}/door-purchase`,
     `- Door hardware sourcing: ${publicBaseUrl}/buy-door-hardware`,
     `- Furniture hardware sourcing: ${publicBaseUrl}/furniture-hardware-purchase`,
@@ -1602,7 +1595,7 @@ async function startServer() {
 
     return [
       `Hi, thank you for choosing FixMyDoor Services for your ${jobLabel}.`,
-      "If you were happy with the work, please leave us an honest Google review. Your feedback helps other customers in Montreal find reliable door, lock, furniture, and hardware help.",
+      "If you were happy with the work, please leave us an honest Google review. Your feedback helps other customers across Canada find reliable door, lock, furniture, and hardware help.",
       "",
       "Review link:",
       "https://g.page/r/CeZinY_kV0VcEAE/review",

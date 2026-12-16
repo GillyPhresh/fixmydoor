@@ -111,7 +111,7 @@
   aspect-ratio: 2.72;
 }
 @each $name in doors, furniture, repairs, property, commercial {
-  .fd-public .art-#{$name} { background-image:url("/brand-scenes/#{$name}.webp"); }
+  .fd-public .art-#{$name} { background-image:url("/brand-scenes/#{$name}-4x.webp"); }
 }
 .fd-catalog .service-art {
   container-type: size;

@@ -45,8 +45,13 @@ for (const viewport of [
       })
     ).toBeVisible();
     await expect(page).toHaveTitle(/Home & Property Services Across Canada/);
+    const social = page.locator(".fd-footer-social > *");
+    await expect(social).toHaveCount(6);
+    expect(await social.evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-label")))).toEqual(["Instagram","Facebook","X","TikTok","LinkedIn","WhatsApp"]);
+    await expect(page.locator("body")).not.toContainText("Expanding Across Canada");
+    await expect(page.locator(".fd-photo-disclosure")).toHaveCount(0);
     await expect(
-      page.getByText(/On-site appointments are confirmed only where an approved local technician is available/i)
+      page.getByText(/We serve all 10 provinces and 3 territories/i)
     ).toBeVisible();
     expect(
       await page.evaluate(

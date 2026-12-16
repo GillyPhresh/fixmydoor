@@ -143,12 +143,12 @@ export function PublicHeader() {
       <div className="fd-utility">
         <div>
           <span className="fd-utility-location">
-            <MapPin /> Montréal, Québec, Canada
+            <MapPin /> {local("Serving all of Canada","Partout au Canada")}
           </span>
-          <span className="fd-utility-expansion">
+          <span className="fd-utility-services">
             {local(
-              "Requests welcome across Canada · on-site visits where approved local coverage is available",
-              "Demandes acceptées partout au Canada · visites selon la couverture locale approuvée"
+              "Door repair & installation · Furniture assembly · Property maintenance",
+              "Réparation et pose de portes · Montage de meubles · Entretien immobilier"
             )}
           </span>
           <a href="tel:+14383471823">
@@ -209,10 +209,12 @@ export function PublicFooter() {
       <div className="fd-footer-grid">
         <section className="fd-footer-brand">
           <a href="/"><Wordmark /></a>
-          <p>{local("Your Montréal-based team for door, furniture and property repairs across Canada. On-site visits depend on approved local coverage.", "Votre équipe établie à Montréal pour les réparations de portes, de meubles et immobilières partout au Canada. Les visites dépendent de la couverture locale approuvée.")}</p>
+          <p>{local("We repair and install doors, assemble and restore furniture, and maintain homes and commercial properties across Canada.", "Partout au Canada, nous réparons et installons les portes, montons et restaurons les meubles et entretenons les propriétés résidentielles et commerciales.")}</p>
           <div className="fd-footer-social">
-            {SOCIAL_LINKS.map(({ href, label, Icon }) => (
-              <a key={href} href={href} aria-label={label}><Icon aria-hidden="true" /></a>
+            {SOCIAL_LINKS.map(({ href, label, Icon }) => href ? (
+              <a key={label} href={href} aria-label={label} title={label}><Icon aria-hidden="true" /></a>
+            ) : (
+              <span key={label} role="img" aria-label={label} title={label}><Icon aria-hidden="true" /></span>
             ))}
           </div>
         </section>
@@ -244,21 +246,15 @@ export function PublicFooter() {
           <b>{local("Contact us", "Nous joindre")}</b>
           <a href="tel:+14383471823">+1 (438) 347-1823</a>
           <a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a>
-          <span>{local("Montréal, Québec, Canada", "Montréal, Québec, Canada")}</span>
+          <span>{local("All 10 provinces and 3 territories", "Les 10 provinces et les 3 territoires")}</span>
           <a href="/coverage">{local("Check service availability", "Vérifier la disponibilité")}</a>
         </section>
         <section className="fd-footer-updates">
           <b>{local("Find service in your area", "Trouver un service dans votre secteur")}</b>
-          <p>{local("Check whether an approved technician currently serves your postal area before requesting an on-site visit.", "Vérifiez si un technicien approuvé dessert actuellement votre secteur postal avant de demander une visite.")}</p>
+          <p>{local("Enter your postal code to check appointment availability for the work you need.", "Entrez votre code postal pour vérifier les disponibilités pour vos travaux.")}</p>
           <a className="fd-footer-coverage" href="/coverage">{local("Check service coverage", "Vérifier les secteurs desservis")} <ArrowRight aria-hidden="true" /></a>
         </section>
       </div>
-      <p className="fd-photo-disclosure">
-        {local(
-          "Some website photos are licensed stock images for illustration. People pictured are not verified FixMyDoor staff, partners, or customers, and the photos do not show FixMyDoor jobs.",
-          "Certaines photos du site sont des images d’illustration sous licence. Les personnes photographiées ne sont pas des employés, partenaires ou clients confirmés de FixMyDoor, et les photos ne montrent pas des travaux réalisés par FixMyDoor."
-        )}
-      </p>
       <div className="fd-footer-bottom">
         <small className="fd-copyright">© {new Date().getFullYear()} FixMyDoor Services · {local("All rights reserved.", "Tous droits réservés.")}</small>
         <nav aria-label={local("Legal links", "Liens juridiques")}>

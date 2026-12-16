@@ -65,7 +65,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
           <picture>
             <source media="(max-width: 760px)" srcSet={scene(heroScene, "mobile")} />
             <img
-              src={!area || area.slug === "door-repair" ? "/brand-scenes/craft.webp" : scene(heroScene, "hero")}
+              src={!area || area.slug === "door-repair" ? "/brand-scenes/craft-uniform.svg" : scene(heroScene, "hero")}
               alt=""
               width="1920"
               height="1080"

@@ -151,9 +151,9 @@ export default function CanadianHome() {
       <main>
         <section className="fd-photo-hero">
           <picture><source media="(max-width: 760px)" srcSet={scene("doors","mobile")} />
-            <img alt="" src="/brand-scenes/craft.webp" fetchPriority="high" width="1903" height="826" />
+            <img alt="" src="/brand-scenes/craft-uniform.svg" fetchPriority="high" width="1903" height="826" />
           </picture>
-          <a className="fd-region" href="/services/regions"><MapPin/>{local("Montréal & surrounding areas","Montréal et ses environs")}<ArrowRight/></a>
+          <a className="fd-region" href="/services/regions"><MapPin/>{local("Serving all of Canada","Partout au Canada")}<ArrowRight/></a>
           <div className="fd-hero-inner">
             <div>
               <span className="fd-ribbon">
@@ -231,7 +231,7 @@ export default function CanadianHome() {
             <a href={p.href} key={p.href}>
               <img
                 alt=""
-                src={p.image==="network" ? "/brand-scenes/craft.webp" : scene(p.image)}
+                src={p.image==="network" ? "/brand-scenes/craft-uniform.svg" : scene(p.image)}
                 width="960"
                 height="720"
                 loading="lazy"
@@ -268,7 +268,7 @@ export default function CanadianHome() {
         </section>
         <section className="fd-coverage">
           <img
-            alt={sceneAlt("montreal", language)}
+            alt=""
             src={scene("montreal")}
             width="960"
             height="720"
@@ -277,11 +277,11 @@ export default function CanadianHome() {
           />
           <div>
             <MapPin />
-            <h2>{local("Expanding Across Canada", "Nos secteurs desservis")}</h2>
+            <h2>{local("Service Across Canada", "Partout au Canada")}</h2>
             <p>
               {local(
-                "On-site appointments are confirmed only where an approved local technician is available.",
-                "Les demandes sont acceptées partout au Canada. La disponibilité sur place dépend d’un technicien approuvé dans votre secteur postal."
+                "We serve all 10 provinces and 3 territories. Check your postal code for local appointments.",
+                "Nous desservons les 10 provinces et les 3 territoires. Vérifiez les disponibilités avec votre code postal."
               )}
             </p>
             <a href="/services/regions">
@@ -300,7 +300,7 @@ export default function CanadianHome() {
           </div>
           <div>
             <MapPin aria-hidden="true" />
-            <span><b>{local("Canadian-based", "Entreprise canadienne")}</b><small>{local("Based in Montréal, Québec", "Établie à Montréal, au Québec")}</small></span>
+            <span><b>{local("Canadian-based", "Entreprise canadienne")}</b><small>{local("Serving Canada coast to coast", "D’un océan à l’autre")}</small></span>
           </div>
           <div>
             <Languages aria-hidden="true" />

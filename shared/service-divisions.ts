@@ -204,23 +204,17 @@ export const areas: Division[] = [
   },
   {
     slug: "regions",
-    title: ["Regional expansion", "Expansion régionale"],
-    status: ["Canada-wide request intake", "Demandes acceptées partout au Canada"],
+    title: ["Service across Canada", "Services partout au Canada"],
+    status: ["All 10 provinces and 3 territories", "Les 10 provinces et les 3 territoires"],
     photo: "doors",
     intro: [
-      "Send a request from any Canadian province or territory. We confirm on-site work only after checking local technician qualifications and coverage.",
-      "Envoyez une demande de toute province ou de tout territoire canadien. Nous confirmons les travaux sur place après vérification des qualifications et de la couverture locale.",
+      "We repair and install doors, assemble furniture and maintain homes, rentals and commercial properties throughout Canada.",
+      "Partout au Canada, nous réparons et installons des portes, montons des meubles et entretenons les maisons, les logements locatifs et les immeubles commerciaux.",
     ],
     details: [
-      ["Evaluate local demand", "Évaluer la demande locale"],
-      [
-        "Review trade and insurance requirements",
-        "Vérifier les exigences de qualification et d’assurance",
-      ],
-      [
-        "Confirm regional coverage before accepting work",
-        "Confirmer la couverture avant d’accepter des travaux",
-      ],
+      ["Choose the service you need", "Choisissez le service souhaité"],
+      ["Enter your postal code to check local availability", "Entrez votre code postal pour vérifier les disponibilités"],
+      ["Request a quote and choose a preferred date", "Demandez un devis et indiquez la date souhaitée"],
     ],
     action: [
       "Check local coverage",

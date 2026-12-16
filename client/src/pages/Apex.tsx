@@ -51,8 +51,8 @@ export default function Apex() {
     document.documentElement.lang = language === "fr" ? "fr-CA" : "en-CA";
     document.title =
       language === "fr"
-        ? "Réparations à Montréal | FixMyDoor Services"
-        : "Home repairs in Montréal | FixMyDoor Services";
+        ? "Réparations partout au Canada | FixMyDoor Services"
+        : "Home repairs across Canada | FixMyDoor Services";
   }, [language]);
   return (
     <div className="repair">
@@ -102,7 +102,7 @@ export default function Apex() {
           <div className="handoff-inner wrap">
             <div className="handoff-lead">
               <p>
-                <MapPin size={16} /> Montréal, Québec
+                <MapPin size={16} /> Canada
               </p>
               <h1 id="repair-title">
                 {local(
@@ -112,8 +112,8 @@ export default function Apex() {
               </h1>
               <p>
                 {local(
-                  "Repairs and installations for homes, rentals and businesses in Montréal.",
-                  "Réparations et installations pour les résidences, logements locatifs et commerces de Montréal."
+                  "Repairs and installations for homes, rentals and businesses across Canada.",
+                  "Réparations et installations pour les résidences, logements locatifs et commerces du Canada."
                 )}
               </p>
               <a className="handoff-book" href="#request">
@@ -237,8 +237,8 @@ export default function Apex() {
           <div>
             <p>
               {local(
-                "A door that sticks. A drawer that slips. A piece of furniture worth keeping. We help Montréal homeowners and businesses put the things they use every day back in working order.",
-                "Une porte qui frotte. Un tiroir qui coince. Un meuble qu’on tient à garder. Nous aidons les particuliers et les commerces de Montréal à remettre en état ce qui leur sert tous les jours."
+                "A door that sticks. A drawer that slips. A piece of furniture worth keeping. We help Canadian homeowners and businesses put the things they use every day back in working order.",
+                "Une porte qui frotte. Un tiroir qui coince. Un meuble qu’on tient à garder. Nous aidons les particuliers et les commerces du Canada à remettre en état ce qui leur sert tous les jours."
               )}
             </p>
             <a className="text-link" href="#services">
@@ -304,7 +304,7 @@ export default function Apex() {
       </main>
       <footer className="wrap">
         <strong>FixMyDoor Services</strong>
-        <span>Montréal, Québec</span>
+        <span>Canada</span>
         <a href="/portal/login">
           {local("Client portal", "Espace client")} <ArrowUpRight size={15} />
         </a>

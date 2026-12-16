@@ -430,7 +430,7 @@ export default function Portal() {
       </div>
     </header>
     <section className="portal-hero" id="portal-overview">
-      <img className="fd-portal-scene" alt="" src={technician ? "/brand-scenes/craft.webp" : "/brand-scenes/commercial.webp"}/>
+      <img className="fd-portal-scene" alt="" src={technician ? "/brand-scenes/craft-uniform.svg" : "/brand-scenes/commercial-4x.webp"}/>
       <div><div className="portal-eyebrow">{technician ? t("Technician portal") : account.kind === "ORGANIZATION" || organizationId ? t("Business portal") : t("Customer portal")}</div><h1>{t("Welcome back")}, {technician ? dashboard.profile?.name : dashboard.customer?.name || account.name}</h1><p>{technician ? t("Your approved assignments, availability and work reports.") : t("Your services, organized")}</p></div>
       <div className="portal-hero-mark" aria-hidden="true">{technician ? <Wrench /> : <ClipboardList />}</div>
     </section>
@@ -454,7 +454,7 @@ export default function Portal() {
     )}
     <section className="fd-dashboard-summary">
       <article className="portal-highlight">
-        <img alt="" src={isBusiness ? "/brand-scenes/property.webp" : "/brand-scenes/repairs.webp"}/>
+        <img alt="" src={isBusiness ? "/brand-scenes/property-4x.webp" : "/brand-scenes/repairs.webp"}/>
         <div><h2>{isBusiness ? t("Properties") : technician ? (locale === "fr" ? "Prochaine intervention" : "My next job") : t("Upcoming appointment")}</h2>
         {isBusiness ? <><strong>{properties[0]?.label ?? t("No properties are linked to this account yet.")}</strong><p>{properties[0]?.address}</p><a href="#portal-properties">{t("Properties")} →</a></> :
           nextJob ? <><strong>{nextJob.category}</strong><p>{new Date(nextJob.startsAt!).toLocaleString(locale === "fr" ? "fr-CA" : "en-CA")}</p><Badge>{t(nextJob.status)}</Badge></> :
