@@ -635,7 +635,7 @@
 .fd-review {
   grid-column: 1/-1;
 }
-.fd-review div {
+dl.fd-review div {
   display: grid;
   grid-template-columns: 1fr 2fr;
   padding: 8px;

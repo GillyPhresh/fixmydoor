@@ -173,7 +173,7 @@
 .mg-bar button span {
   display: none;
 }
-.mg-bar b,
+.mg-bar button > b,
 .mg-line b {
   display: grid;
   place-items: center;
@@ -185,7 +185,7 @@
   color: #76370b;
   font-size: 14px;
 }
-.mg-bar b {
+.mg-bar button > b {
   background: #76370b;
   color: white;
 }
@@ -235,7 +235,7 @@
   margin-bottom: 16px;
 }
 .mg-intro small,
-.mg-bar small,
+.mg-bar button small,
 .mg-line small {
   display: block;
   color: #745c49;
@@ -368,7 +368,7 @@
     .fd-mobile-dock,
     .cm-section-links,
     .portal-hero-mark,
-    .cm-shell > header > a:first-child:has(.fd-brand)
+    .cm-shell > header > a:first-child:has(.fd-wordmark)
   ) {
   display: none !important;
 }
@@ -528,5 +528,117 @@
 @media (min-width: 1250px) {
   .mg-counts {
     grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.mg-bar .fd-wordmark b {
+  font-size: 19px;
+}
+.mg-bar .fd-wordmark small {
+  font-size: 15px;
+}
+.mg-bar .fd-house-mark {
+  width: 34px;
+}
+.mg .cm-shell > header:has(.fd-wordmark) {
+  float: right;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+.mg .cm-shell > header:has(.fd-wordmark) button {
+  font-size: 13px;
+  min-height: 40px;
+}
+.mg .cm-shell.fd-operations > h1 {
+  font-size: clamp(19px, 3vw, 28px) !important;
+  padding-block: 8px;
+  max-width: 65%;
+}
+.mg .cm-shell.fd-operations > fieldset {
+  clear: both;
+}
+.mg .cm-shell fieldset fieldset,
+.mg .fd-coverage form fieldset {
+  border: none;
+  padding: 0;
+}
+.mg .cm-shell .cm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mg .cm-shell .cm-row > a {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-height: 44px;
+  text-decoration: none;
+  gap: 10px;
+  font-weight: 700;
+}
+.mg .cm-row > a:before {
+  content: "›";
+  font-size: 20px;
+  color: #a34a08;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  min-width: 31px;
+  height: 33px;
+  background: #fff0d7;
+}
+.mg .cm-row small {
+  background: #f8ebd7;
+  color: #733e16;
+  padding: 4px 8px;
+  border-radius: 9px;
+}
+.mg .cm-shell:not(.fd-operations) > form {
+  padding: 18px;
+  margin-block: 18px;
+  border: 1px solid var(--line);
+  background: #fffdfa;
+  border-radius: 16px;
+  display: grid;
+  gap: 14px;
+}
+.mg .cm-shell:not(.fd-operations) > form > button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  font-weight: bold;
+  padding: 12px;
+}
+.mg .cm-shell.fd-coverage {
+  gap: 5px;
+}
+.mg .cm-shell.fd-coverage p {
+  margin-bottom: 12px;
+}
+.mg .portal-page .portal-grid {
+  align-items: start;
+}
+.mg .portal-page .portal-hero {
+  margin-bottom: 15px;
+}
+.mg .portal-page .portal-brand {
+  display: none;
+}
+.mg .fd-review-list {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 410px) {
+  .mg-bar .fd-house-mark {
+    width: 28px;
+  }
+  .mg-bar .fd-wordmark b {
+    font-size: 17px;
+  }
+  .mg .cm-shell.fd-operations > h1 {
+    max-width: 60%;
   }
 }

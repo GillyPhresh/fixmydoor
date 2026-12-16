@@ -757,25 +757,25 @@ export default function Admin() {
 
   useEffect(() => {
     if (authenticated) {
-      fetchStats();
-      fetchReviews();
-      fetchContentItems();
-      fetchEmailStatus();
-      fetchPushNotifications();
-      fetchSmsDrafts();
+      if (activeMobileSection === "jobs") fetchStats();
+      if (activeMobileSection === "reviews") fetchReviews();
+      if (activeMobileSection === "content" || activeMobileSection === "overview") fetchContentItems();
+      if (activeMobileSection === "overview") fetchEmailStatus();
+      if (activeMobileSection === "alerts") fetchPushNotifications();
+      if (activeMobileSection === "sms") fetchSmsDrafts();
       if (adminNotificationSupported && Notification.permission === "granted") {
         subscribeAdminAlerts().catch((error) => {
           console.error("Admin push re-subscribe error:", error);
         });
       }
-      if (window.location.pathname === "/admin/notify") {
+      if (window.location.pathname === "/admin/notify" && activeMobileSection === "alerts") {
         setActiveMobileSection("alerts");
         window.setTimeout(() => {
           document.getElementById("push-notification-manager")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }, 250);
       }
     }
-  }, [authenticated, adminNotificationSupported]);
+  }, [authenticated, adminNotificationSupported, activeMobileSection]);
 
   useEffect(() => {
     window.localStorage.setItem(SECURITY_AUTH_DRAFT_KEY, JSON.stringify(securityAuthorizationDraft));
@@ -792,10 +792,10 @@ export default function Admin() {
   }, [search]);
 
   useEffect(() => {
-    if (authenticated && debouncedSearch !== undefined) {
+    if (authenticated && activeMobileSection === "jobs" && debouncedSearch !== undefined) {
       fetchBookings();
     }
-  }, [authenticated, debouncedSearch, statusFilter, workflowFilter, currentPage]);
+  }, [authenticated, activeMobileSection, debouncedSearch, statusFilter, workflowFilter, currentPage]);
 
   useEffect(() => {
     if (!ownerPhotoDialogOpen) {
@@ -1785,15 +1785,6 @@ export default function Admin() {
     );
   }
 
-  const statsCards = stats ? [
-    { label: "Total", value: stats.totalBookings, color: "text-secondary", action: { status: "ALL", workflow: "ALL" } },
-    { label: "Pending", value: stats.pendingBookings, color: "text-yellow-700", action: { status: "PENDING", workflow: "ALL" } },
-    { label: "Reminders", value: stats.dueReminderBookings || 0, color: "text-rose-700", action: { status: "ALL", workflow: "REMINDERS" } },
-    { label: "Urgent", value: stats.urgentBookings, color: "text-red-600", action: { status: "ALL", workflow: "URGENT" } },
-    { label: "This Week", value: stats.thisWeekBookings, color: "text-blue-700", action: { status: "ALL", workflow: "THIS_WEEK" } },
-    { label: "Completed", value: stats.completedBookings, color: "text-green-700", action: { status: "COMPLETED", workflow: "ALL" } },
-  ] : [];
-
   const bookingFilterOptions = [
     { label: "All Status", status: "ALL", workflow: "ALL" },
     { label: "Today", status: "ALL", workflow: "TODAY" },
@@ -1831,29 +1822,12 @@ export default function Admin() {
   return (
     <div className="mg-tools">
       <div>
-        <div className="mg-toolhead"><h1>{activeMobileSection==="overview"?"Settings":mobileAdminSections.find(item=>item.value===activeMobileSection)?.label}</h1>
+        <div className="mg-toolhead"><h1>{activeMobileSection==="overview"?"Settings":activeMobileSection==="jobs"?"Service requests":mobileAdminSections.find(item=>item.value===activeMobileSection)?.label}</h1>
         <Button onClick={refreshDashboard} disabled={dashboardRefreshing}><RefreshCw size={16}/> Refresh</Button></div>
         {loading && <p role="status">Updating requests…</p>}
         {activeMobileSection==="overview" && <div className="flex flex-wrap gap-2 mb-4"><Button onClick={installAdminApp}><Download size={16}/> Install app</Button><Button onClick={enableAdminNotifications} disabled={adminNotificationLoading}>Browser alerts</Button></div>}
-        {/* Stats Dashboard */}
-        {stats && (
-          <div className={`${mobileSectionClass("overview")} mb-4 grid grid-cols-3 gap-1.5 md:mb-6 md:grid-cols-3 md:gap-3 xl:grid-cols-6`}>
-            {statsCards.map((card) => (
-              <button
-                key={card.label}
-                type="button"
-                onClick={() => applyQuickBookingFilter(card.action)}
-                className="rounded-2xl border border-[#ead8bf] bg-white px-2.5 py-2 text-left shadow-sm transition active:scale-[0.98] md:rounded-xl md:px-4 md:py-4"
-              >
-                <span className="block text-[0.64rem] font-bold uppercase tracking-[0.1em] text-muted-foreground md:text-xs">{card.label}</span>
-                <span className={`mt-0.5 block text-lg font-black leading-none md:mt-2 md:text-2xl ${card.color}`}>{card.value}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {showReminderWatch && (
-          <Card className={`${mobileSectionClass("overview")} mb-4 border-[#e7c7b5] bg-[#fff7f0] shadow-sm md:mb-6`}>
+        {showReminderWatch && activeMobileSection==="jobs" && (
+          <Card className={`${mobileSectionClass("jobs")} mb-4 border-[#e7c7b5] bg-[#fff7f0] shadow-sm md:mb-6`}>
             <CardContent className="p-3 md:p-4">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
@@ -1909,10 +1883,10 @@ export default function Admin() {
           <CardContent className="grid gap-4 p-3 md:p-4">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8a5a2d]">Owner Controls</p>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8a5a2d]">Operations settings</p>
                 <h2 className="mt-1 text-lg font-display font-bold leading-tight text-secondary md:text-xl">Manage security, email, bookings, and website content</h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground md:text-sm">
-                  Use these quick actions first, then review Recent Bookings and Booking Requests below.
+                  Manage your password, service agreements and communication tools.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:justify-end">
@@ -2724,13 +2698,13 @@ export default function Admin() {
           <CardHeader className="p-4 md:p-6">
             <CardTitle className="flex items-center gap-2">
               <User className="w-5 h-5" />
-              Booking Requests ({bookings.length})
+              Booking requests {loading ? "" : "("+bookings.length+")"}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0 md:p-6 md:pt-0">
             {bookings.length === 0 ? (
               <p className="text-center text-muted-foreground py-8">
-                No bookings found.
+                {loading ? "Loading requests…" : "No requests match these filters."}
               </p>
             ) : (
               <>
