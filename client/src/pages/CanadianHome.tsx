@@ -15,7 +15,7 @@ import {
   ClipboardList,
   HardHat,
   Languages,
-  LayoutGrid,
+  Clock, Leaf, CheckCircle2,
 } from "lucide-react";
 import {
   PublicHeader,
@@ -33,7 +33,7 @@ export const publicServices = [
     en: "Door repair & installation",
     fr: "Réparation et installation de portes",
     text: [
-      "Repair, install or replace interior and exterior doors.",
+      "Repair, install, replace and maintain doors.",
       "Réparation, pose et entretien de portes.",
     ],
     href: "/services/door-repair",
@@ -44,7 +44,7 @@ export const publicServices = [
     en: "Furniture services",
     fr: "Services de meubles",
     text: [
-      "Assembly, repair and restoration for home and office furniture.",
+      "Assembly, repair, restoration & maintenance.",
       "Montage, réparation et restauration.",
     ],
     href: "/services/furniture",
@@ -55,7 +55,7 @@ export const publicServices = [
     en: "Home repairs",
     fr: "Réparations résidentielles",
     text: [
-      "Reliable help with everyday home repairs and improvements.",
+      "General repairs and handyman services.",
       "Quincaillerie et petits travaux.",
     ],
     href: "/services/home-repairs",
@@ -146,20 +146,14 @@ export default function CanadianHome() {
     },
   ];
   return (
-    <div className="fd-public" lang={language}>
+    <div className="fd-public fd-front" lang={language}>
       <PublicHeader />
       <main>
         <section className="fd-photo-hero">
-          <picture>
-            <source media="(max-width: 760px)" srcSet={scene("doors", "mobile")} />
-            <img
-              alt={sceneAlt("doors", language)}
-              fetchPriority="high"
-              width="1920"
-              height="1080"
-              src={scene("doors", "hero")}
-            />
+          <picture><source media="(max-width: 760px)" srcSet={scene("doors","mobile")} />
+            <img alt="" src="/brand-scenes/craft.webp" fetchPriority="high" width="1903" height="826" />
           </picture>
+          <a className="fd-region" href="/services/regions"><MapPin/>{local("Montréal & surrounding areas","Montréal et ses environs")}<ArrowRight/></a>
           <div className="fd-hero-inner">
             <div>
               <span className="fd-ribbon">
@@ -170,29 +164,30 @@ export default function CanadianHome() {
               </span>
               <h1>
                 {local(
-                  "Professional Home, Furniture & Property Maintenance Services",
-                  "Services professionnels de réparation résidentielle, de meubles et d’entretien immobilier"
+                  "Door, Furniture & Property Repairs You Can Trust",
+                  "Réparation de portes, de meubles et de maisons"
                 )}
               </h1>
               <p>
                 {local(
-                  "From door repairs and furniture work to property care, send a request from anywhere in Canada. On-site visits are confirmed only where an approved local technician is available.",
-                  "Des portes aux meubles et à l’entretien immobilier, envoyez une demande depuis partout au Canada. Les visites sont confirmées uniquement lorsqu’un technicien local approuvé est disponible."
+                  "Professional repairs, installation and maintenance for homes, rentals and businesses across Canada.",
+                  "Réparations, installation et entretien pour les maisons, logements et entreprises au Canada."
                 )}
               </p>
               <div className="fd-benefits">
                 <span>
                   <ShieldCheck />
-                  {local("Reliable service", "Service fiable")}
+                  {local("Qualified professionals", "Équipe qualifiée")}
                 </span>
                 <span>
-                  <CalendarDays />
+                  <Clock />
                   {local("Flexible scheduling", "Horaire flexible")}
                 </span>
                 <span>
                   <Award />
                   {local("Quality workmanship", "Travail soigné")}
                 </span>
+                <span><Leaf />{local("Canadian service","Service canadien")}</span>
               </div>
               <div className="fd-ctas">
                 <a className="fd-hot" href={bookingUrl}>
@@ -207,18 +202,12 @@ export default function CanadianHome() {
             </div>
           </div>
         </section>
-        <nav className="fd-service-shortcuts fd-bound" aria-label={local("Service categories", "Catégories de services")}>
-          <a className="fd-shortcut-all" href="/services"><LayoutGrid aria-hidden="true" />{local("All services", "Tous les services")}</a>
-          {publicServices.map(service => (
-            <a key={service.href} href={service.href}><service.icon aria-hidden="true" />{i ? service.fr : service.en}</a>
-          ))}
-        </nav>
         <section className="fd-home-catalog fd-bound fd-service-ui">
           <div className="fd-section-intro">
             <small>{local("Our services", "Nos services")}</small>
             <h2>
               {local(
-                "Complete Home & Property Services",
+                "Complete Home & Property Solutions",
                 "Des services complets pour la maison et l’immobilier"
               )}
             </h2>
@@ -230,11 +219,74 @@ export default function CanadianHome() {
             </p>
           </div>
           <div className="service-card-grid">
-            {publicServices.map(s => (
-              <ServiceCard key={s.href} href={s.href} image={scene(s.image)}
-                alt={sceneAlt(s.image, language)} title={i ? s.fr : s.en}
+            {publicServices.slice(0,5).map(s => (
+              <ServiceCard icon={s.icon} art={s.image} key={s.href} href={s.href} image={scene(s.image)}
+                alt={sceneAlt(s.image, language)} title={i ? s.fr : s.image === "doors" ? "Door Services" : s.en}
                 description={s.text[i]} action={local("Get service", "Demander ce service")} />
             ))}
+          </div>
+        </section>
+        <div className="fd-promos fd-bound">
+          {promotions.map((p,index) => (
+            <a href={p.href} key={p.href}>
+              <img
+                alt=""
+                src={p.image==="network" ? "/brand-scenes/craft.webp" : scene(p.image)}
+                width="960"
+                height="720"
+                loading="lazy"
+                decoding="async"
+              />
+              <div>
+                <p.icon />
+                <h3>{p.title}</h3>
+                <p>{p.body}</p>
+                <span>{[local("Explore services","Découvrir"),local("View plans","Voir les plans"),local("Book a consultation","Consulter"),local("Apply now","Postuler")][index]} <ArrowRight /></span>
+              </div>
+            </a>
+          ))}
+        </div>
+        <section className="fd-process fd-bound">
+          <h2>
+            {local(
+              "Get Your Repair Done in 4 Simple Steps",
+              "Votre réparation en quatre étapes"
+            )}
+          </h2>
+          {[
+            local("Request a service", "Demander un service"),
+            local("Review your quote", "Examiner le devis"),
+            local("Schedule the repair", "Planifier les travaux"),
+            local("Job complete", "Travaux terminés"),
+          ].map((s, n) => (
+            <div key={s}>
+              <span>{n + 1}</span>
+              {[<Hammer/>,<ClipboardList/>,<CalendarDays/>,<CheckCircle2/>][n]}
+              <b>{s}</b><small>{[local("Tell us what you need.","Expliquez vos besoins."),local("Check the work and price.","Vérifiez les travaux et le coût."),local("Confirm a convenient time.","Confirmez une heure."),local("Review the finished work.","Vérifiez le résultat.")][n]}</small>
+            </div>
+          ))}
+        </section>
+        <section className="fd-coverage">
+          <img
+            alt={sceneAlt("montreal", language)}
+            src={scene("montreal")}
+            width="960"
+            height="720"
+            loading="lazy"
+            decoding="async"
+          />
+          <div>
+            <MapPin />
+            <h2>{local("Expanding Across Canada", "Nos secteurs desservis")}</h2>
+            <p>
+              {local(
+                "On-site appointments are confirmed only where an approved local technician is available.",
+                "Les demandes sont acceptées partout au Canada. La disponibilité sur place dépend d’un technicien approuvé dans votre secteur postal."
+              )}
+            </p>
+            <a href="/services/regions">
+              {local("View service areas", "Voir les secteurs")} <ArrowRight />
+            </a>
           </div>
         </section>
         <section className="fd-trust-strip fd-bound" aria-label={local("Why choose FixMyDoor", "Pourquoi choisir FixMyDoor")}>
@@ -257,68 +309,6 @@ export default function CanadianHome() {
           <div>
             <Building2 aria-hidden="true" />
             <span><b>{local("Homes & businesses", "Maisons et entreprises")}</b><small>{local("Residential and commercial services", "Services résidentiels et commerciaux")}</small></span>
-          </div>
-        </section>
-        <div className="fd-promos fd-bound">
-          {promotions.map(p => (
-            <a href={p.href} key={p.href}>
-              <img
-                alt={sceneAlt(p.image, language)}
-                src={scene(p.image)}
-                width="960"
-                height="720"
-                loading="lazy"
-                decoding="async"
-              />
-              <div>
-                <p.icon />
-                <h3>{p.title}</h3>
-                <p>{p.body}</p>
-                <ArrowRight />
-              </div>
-            </a>
-          ))}
-        </div>
-        <section className="fd-process fd-bound">
-          <h2>
-            {local(
-              "Your repair in four steps",
-              "Votre réparation en quatre étapes"
-            )}
-          </h2>
-          {[
-            local("Request a service", "Demander un service"),
-            local("Review your quote", "Examiner le devis"),
-            local("Schedule the repair", "Planifier les travaux"),
-            local("Job complete", "Travaux terminés"),
-          ].map((s, n) => (
-            <div key={s}>
-              <span>{n + 1}</span>
-              <b>{s}</b>
-            </div>
-          ))}
-        </section>
-        <section className="fd-coverage">
-          <img
-            alt={sceneAlt("montreal", language)}
-            src={scene("montreal")}
-            width="960"
-            height="720"
-            loading="lazy"
-            decoding="async"
-          />
-          <div>
-            <MapPin />
-            <h2>{local("Our service areas", "Nos secteurs desservis")}</h2>
-            <p>
-              {local(
-                "Requests are welcome across Canada. On-site availability depends on an approved technician serving your postal area.",
-                "Les demandes sont acceptées partout au Canada. La disponibilité sur place dépend d’un technicien approuvé dans votre secteur postal."
-              )}
-            </p>
-            <a href="/services/regions">
-              {local("View service areas", "Voir les secteurs")} <ArrowRight />
-            </a>
           </div>
         </section>
       </main>

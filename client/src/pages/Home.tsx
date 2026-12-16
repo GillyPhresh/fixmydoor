@@ -1,4 +1,5 @@
-import type { areas } from "@shared/service-divisions";
+import "@/components/service-ui.scss";
+import { areas } from "@shared/service-divisions";
 import { Instagram } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
 import { jurisdictionNames, provinces } from "../../../shared/regions";
@@ -2105,6 +2106,10 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   }
   const bookingForm = (
           <div id="booking-form" className="fd-booking scroll-mt-28 rounded-[26px] border border-primary/12 bg-white p-5 shadow-[0_16px_42px_rgba(0,0,0,0.055)] sm:scroll-mt-32 sm:p-6 md:scroll-mt-28">
+            {bookingOnly && !selectedArea && <ol className="booking-path" aria-label={local("Request steps","Étapes de la demande")}>{steps.map((label,n)=>
+              <li key={label} aria-current={step===n?"step":undefined} data-complete={n<step}>
+                <span>{n+1}</span>{label}
+              </li>)}</ol>}
             <h3 className="text-2xl font-semibold text-secondary" tabIndex={-1} id="request-step-heading">{bookingOnly ? steps[step] : "Request a service"}</h3>
             <p className="mt-2 text-sm leading-relaxed text-foreground/68">{local("Describe the work and choose an on-site visit or remote consultation. We will review your request and contact you to confirm availability.","Décrivez les travaux et choisissez une visite sur place ou une consultation à distance. Nous vous contacterons pour confirmer les disponibilités.")}</p>
             {!bookingOnly && <ol className="fd-request-process" aria-label="What happens after you submit">
@@ -2114,14 +2119,27 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
             </ol>}
             <Form {...form}>
               <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
-                {bookingOnly && !selectedArea && step === 0 && <div className="fd-book-choices">{[
-                  ["door-repair","doors","Door repair"], ["entry-door-installation","entry","Door installation"],
-                  ["furniture-repair","furniture","Furniture repair"], ["furniture-installation","repairs","Furniture assembly"],
-                ].map(([slug,photo,label]) => {
-                  const service = bookingServices.find(item => item.slug === slug);
-                  return service && <button type="button" key={slug} aria-pressed={form.watch("repairType") === service.bookingValue}
-                    onClick={() => applyBookingContext(service.bookingValue,{scroll:false})}><img src={scene(photo)} alt=""/><span>{label}</span></button>;
-                })}</div>}
+                {bookingOnly && step === 0 && (!selectedArea || selectedTypes) && <div className="fd-book-choices">
+                  {(selectedTypes ? [
+                    ["door-repair","doors","Door repair","Réparation de porte"],
+                    ["entry-door-installation","entry","Door installation","Pose de porte"],
+                    ["door-alignment","door-lever","Door alignment","Alignement"],
+                    ["lock-rekeying","repairs","Lock service","Serrure"],
+                    ["furniture-repair","furniture","Furniture repair","Réparation"],
+                    ["furniture-installation","furniture","Furniture assembly","Montage"]
+                  ].filter(([value])=>selectedTypes.includes(value)) : [
+                    ["door-repair","doors","Door services","Portes"],
+                    ["furniture-repair","furniture","Furniture services","Meubles"],
+                    ...areas.filter(area=>["home-repairs","property-care","commercial"].includes(area.slug)).map(area=>[
+                      area.title[0],area.slug==="home-repairs"?"repairs":area.slug==="commercial"?"commercial":"property",area.title[0],area.title[1]
+                    ])
+                  ]).map(([value,photo,en,fr]) => (
+                    <button type="button" key={value} aria-pressed={form.watch("repairType") === value}
+                      onClick={() => selectedArea ? form.setValue("repairType",value,{shouldValidate:true}) : applyBookingContext(value,{scroll:false})}>
+                      {selectedArea ? <img src={scene(photo)} alt=""/> : <div className={"booking-art art-"+photo} aria-hidden="true"/>}<span>{local(en,fr)}</span>
+                    </button>
+                  ))}
+                </div>}
                 {bookingOnly && step === 5 && <dl className="fd-review">{[
                   ["Service", form.getValues("repairType")], ["Details", form.getValues("message")],
                   ["Location", form.getValues("visitMode") === "REMOTE" ? "Remote consultation" : form.getValues("address")],
@@ -2282,6 +2300,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     <Select onValueChange={(value) => selectedArea ? field.onChange(value) : applyBookingContext(value, { scroll: false })} value={field.value || undefined}>
                       <FormControl><SelectTrigger id="repair-type-trigger"><SelectValue placeholder="Choose what you need help with" /></SelectTrigger></FormControl>
                       <SelectContent>
+                        {bookingOnly && !selectedArea && areas.filter(a=>["home-repairs","property-care","commercial"].includes(a.slug) && !bookingServices.some(service=>service.bookingValue===a.title[0])).map(a=><SelectItem key={a.slug} value={a.title[0]}>{a.title[language === "fr"?1:0]}</SelectItem>)}
                         {bookingServices.filter(service => !selectedTypes || selectedTypes.includes(service.bookingValue)).map((service) => (
                           <SelectItem key={service.slug} value={service.bookingValue}>{service.title}</SelectItem>
                         ))}
@@ -2430,7 +2449,14 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     const request = <>
 
     {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Our team will review your request and confirm the next steps.","Notre équipe examinera votre demande et confirmera les prochaines étapes.")}</p>{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
-    <div className="fd-wizard fd-bound"><aside><h2>{local("Booking progress","Progression de la demande")}</h2><p>{local("Step","Étape")} {step+1} / {steps.length}</p><progress value={step+1} max={steps.length} aria-label={local("Booking progress","Progression de la demande")}/><ol>{steps.map((label,i)=><li key={label} aria-current={i===step?"step":undefined}><span>{i+1}</span>{i<step?<button onClick={()=>moveStep(i)}>{label}</button>:label}</li>)}</ol></aside>{bookingForm}<aside><img alt="" src={scene("entry")}/><h2>{local("What happens next?","Prochaines étapes")}</h2><p>{local("We review your details, discuss the quote and confirm scheduling with you.","Nous examinons votre demande, discutons du devis et confirmons le rendez-vous avec vous.")}</p><a href="tel:+14383471823">+1 (438) 347-1823</a></aside></div>}
+    <div className="fd-wizard fd-bound">
+      {!selectedArea && <aside className="booking-reasons">
+        <h2>{local("Why book with FixMyDoor?","Pourquoi choisir FixMyDoor?")}</h2>
+        {[local("Home and business repairs","Travaux résidentiels et commerciaux"),local("Choose a preferred date","Choisissez une date"),local("Review a quote before work begins","Vérifiez le devis avant les travaux"),local("Track your request online","Suivez votre demande en ligne")].map(item=><p key={item}><CheckCircle2/>{item}</p>)}
+        <h2>{local("Need help?","Besoin d’aide?")}</h2><a href="tel:+14383471823">+1 (438) 347-1823</a>
+        <a href="/contact">{local("Contact support","Nous joindre")}</a>
+      </aside>}
+      <aside className="booking-progress"><h2>{local("Booking progress","Progression de la demande")}</h2><p>{local("Step","Étape")} {step+1} / {steps.length}</p><progress value={step+1} max={steps.length} aria-label={local("Booking progress","Progression de la demande")}/><ol>{steps.map((label,i)=><li key={label} aria-current={i===step?"step":undefined}><span>{i+1}</span>{i<step?<button onClick={()=>moveStep(i)}>{label}</button>:label}</li>)}</ol></aside>{bookingForm}<aside className="booking-next"><h2>{local("What happens next?","Prochaines étapes")}</h2><p>{local("We review your details, discuss the quote and confirm scheduling with you.","Nous examinons votre demande, discutons du devis et confirmons le rendez-vous avec vous.")}</p><a href="tel:+14383471823">+1 (438) 347-1823</a></aside></div>}
     </>;
     if (selectedArea) return <div className="fd-inline-request">
       {!confirmation && <header className="fd-selected-service">

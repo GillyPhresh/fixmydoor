@@ -512,3 +512,10 @@
   background: #bc3b0d;
   border-color: #bc3b0d;
 }
+.cw .cw-timeline li[data-done=true]::before {background:#70401d;box-shadow:0 0 0 3px #70401d}
+.cw .cw-timeline li[data-done=true] {border-top-color:#70401d}
+.cw .cw-timeline li[data-done=true]+li[data-done=false]::before {background:#b84900;box-shadow:0 0 0 2px #fff,0 0 0 4px #ce6f08}
+.cw .cw-metrics a:nth-child(4) {background:linear-gradient(110deg,#fff2e5,#ffe1cf)}
+.cw .cw-side a[aria-current] {background:linear-gradient(100deg,#8a4d06,#a86817);color:white}
+.cw .cw-button:first-child,.cw .cw-book .cw-button {background:linear-gradient(#e94105,#bc2801);color:white}
+.cw-body > [role=status] {background:#fff2d8;border-left:4px solid #bd6104;padding:12px 16px;margin-bottom:12px}

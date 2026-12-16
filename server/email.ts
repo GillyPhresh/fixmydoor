@@ -1,3 +1,4 @@
+import { postTransactionalEmail } from "./transactional-email";
 import nodemailer from "nodemailer";
 import { setDefaultResultOrder } from "node:dns";
 import { existsSync } from "fs";
@@ -538,15 +539,7 @@ class EmailService {
             ? attachment.content.toString("base64")
             : String(attachment.content),
         }));
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      const { status, body: responseBody } = await postTransactionalEmail(apiKey, {
           from,
           to: Array.isArray(options.to) ? options.to : [options.to],
           reply_to: options.replyTo,
@@ -556,19 +549,15 @@ class EmailService {
           headers: options.headers,
           tags: options.tags,
           attachments: attachments.length ? attachments : undefined,
-        }),
-        signal: controller.signal,
       });
-      clearTimeout(timeout);
-      const responseBody = await response.text();
 
-      if (response.status === 403 && /domain is not verified/i.test(responseBody) && this.verified && this.transporter && this.config) {
+      if (status === 403 && /domain is not verified/i.test(responseBody) && this.verified && this.transporter && this.config) {
         this.resendVerified = false;
         this.lastSendError = "Resend sender domain requires verification.";
         return sendMailWithRetry(this.transporter, { ...options, from: this.config.from }, label, onError);
       }
-      if (!response.ok) {
-        throw new Error(`Resend ${response.status}: ${responseBody.slice(0, 260)}`);
+      if (status < 200 || status >= 300) {
+        throw new Error(`Resend HTTP ${status}`);
       }
 
       this.resendVerified = true;
@@ -578,7 +567,7 @@ class EmailService {
     } catch (error) {
       this.resendVerified = false;
       this.lastSendError = summarizeEmailError(error);
-      console.error(`${label} email failed with Resend:`, error);
+      console.error(`${label} email failed with Resend:`, this.lastSendError);
       onError?.(error);
       return false;
     }

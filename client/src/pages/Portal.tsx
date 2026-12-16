@@ -2,7 +2,7 @@ import CustomerWorkspace from "./CustomerWorkspace";
 import {MobileDock, Wordmark, scene} from "@/components/PublicChrome";
 import { CalendarDays, ClipboardList, FileText, Printer, Wrench, House, UserRound } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import axios from "axios";
 import { useLocation } from "wouter";
 import "./portal.css";
@@ -123,17 +123,32 @@ export default function Portal() {
   const [reports, setReports] = useState<Record<string, { workPerformed: string; materials: string; customerSummary: string; labourMinutes: number }>>({});
   const t = (value: string) => translate(language, value);
 
+  const dashboardGeneration = useRef(0);
   const loadDashboard = useCallback(async (current: Account, orgId = "") => {
+    const generation = ++dashboardGeneration.current;
     try {
       const suffix = orgId ? `?organizationId=${encodeURIComponent(orgId)}` : "";
       const result = await api<Dashboard>(`/api/portal/dashboard${suffix}`);
-      setDashboard(result);
+      if (generation === dashboardGeneration.current) setDashboard(result);
     } catch {
+      if (generation !== dashboardGeneration.current) return;
       setDashboard(null);
       setError("Your portal data could not be loaded. Please refresh or sign in again.");
     }
     void current;
   }, []);
+
+  const ready = Boolean(dashboard);
+  useEffect(() => {
+    if (!account || !ready || typeof EventSource === "undefined") return;
+    const query = organizationId ? "?organizationId=" + encodeURIComponent(organizationId) : "";
+    const feed = new EventSource("/api/portal/updates" + query);
+    feed.onmessage = () => {
+      setNotice(language === "FR" ? "Votre dossier a été mis à jour." : "Your service records have been updated.");
+      void loadDashboard(account, organizationId);
+    };
+    return () => feed.close();
+  }, [account, ready, language, organizationId, loadDashboard]);
 
   const hydrate = useCallback(async () => {
     try {
@@ -206,10 +221,10 @@ export default function Portal() {
 
   const logout = async () => {
     await api("/api/portal/auth/logout", "POST").catch(() => undefined);
-    setAccount(null); setDashboard(null); setLocation("/portal/login");
+    ++dashboardGeneration.current; setAccount(null); setDashboard(null); setLocation("/portal/login");
   };
   const switchOrganization = async (id: string) => {
-    setOrganizationId(id); setError("");
+    setDashboard(null); setOrganizationId(id); setError(""); setNotice("");
     if (account) await loadDashboard(account, id);
   };
   const mutate = async (path: string, data: unknown, message: string) => {
@@ -415,7 +430,7 @@ export default function Portal() {
       </div>
     </header>
     <section className="portal-hero" id="portal-overview">
-      <img className="fd-portal-scene" alt="" src={scene(technician ? "network" : organizationId || account.kind === "ORGANIZATION" ? "commercial" : "doors")}/>
+      <img className="fd-portal-scene" alt="" src={technician ? "/brand-scenes/craft.webp" : scene("commercial","hero")}/>
       <div><div className="portal-eyebrow">{technician ? t("Technician portal") : account.kind === "ORGANIZATION" || organizationId ? t("Business portal") : t("Customer portal")}</div><h1>{t("Welcome back")}, {technician ? dashboard.profile?.name : dashboard.customer?.name || account.name}</h1><p>{technician ? t("Your approved assignments, availability and work reports.") : t("Your services, organized")}</p></div>
       <div className="portal-hero-mark" aria-hidden="true">{technician ? <Wrench /> : <ClipboardList />}</div>
     </section>
@@ -432,9 +447,9 @@ export default function Portal() {
       </>}
     </nav>
     {technician ? (
-      <div className="portal-metrics"><div><span>{t("Assigned work")}</span><strong>{activeCount}</strong></div><div><span>{t("Availability")}</span><strong className={dashboard.profile?.available ? "portal-green" : "portal-muted"}>{dashboard.profile?.available ? t("Available") : t("Unavailable")}</strong></div><div><span>{t("Membership foundation")}</span><strong>{dashboard.membership?.plan || "—"}</strong></div></div>
+      <div className="portal-metrics"><div><Wrench/><span>{t("Assigned work")}</span><strong>{activeCount}</strong></div><div><CalendarDays/><span>{t("Availability")}</span><strong className={dashboard.profile?.available ? "portal-green" : "portal-muted"}>{dashboard.profile?.available ? t("Available") : t("Unavailable")}</strong></div><div><FileText/><span>{t("Membership foundation")}</span><strong>{dashboard.membership?.plan || "—"}</strong></div></div>
     ) : (
-      <div className="portal-metrics"><div><span>{t("Active services")}</span><strong>{activeCount}</strong></div><div><span>{t("Quotes to review")}</span><strong>{dashboard.quotations?.filter(q => q.status === "SENT").length ?? 0}</strong></div><div><span>{t("Balance due")}</span><strong>{money(balance)}</strong></div><div><span>{t("Properties")}</span><strong>{properties.length}</strong></div></div>
+      <div className="portal-metrics"><div><Wrench/><span>{t("Active services")}</span><strong>{activeCount}</strong></div><div><ClipboardList/><span>{t("Quotes to review")}</span><strong>{dashboard.quotations?.filter(q => q.status === "SENT").length ?? 0}</strong></div><div><FileText/><span>{t("Balance due")}</span><strong>{money(balance)}</strong></div><div><House/><span>{t("Properties")}</span><strong>{properties.length}</strong></div></div>
     )}
     <section className="fd-dashboard-summary">
       <article className="portal-highlight">

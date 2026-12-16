@@ -104,7 +104,7 @@ export const sceneAlt = (name: string, language: "en" | "fr" = "en") => {
 export function Wordmark() {
   return (
     <span className="fd-wordmark">
-      <img className="fd-house-mark" src="/icons/fixmydoor-app-128.png" alt="" />
+      <img className="fd-house-mark" src="/fixmydoor-official-logo.png" alt="" />
       <span>
         <b>FixMyDoor</b>
         <small>Services</small>

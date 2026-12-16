@@ -1,6 +1,6 @@
 import ServiceCard from "@/components/ServiceCard";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid, DoorOpen, Sofa, Hammer, House, Building2, Video, Plus } from "lucide-react";
 import { areas } from "@shared/service-divisions";
 import { useDesignLanguage } from "@/components/language";
 import {
@@ -30,22 +30,17 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
   const { language, local } = useDesignLanguage();
   const [category, setCategory] = useState("all");
   const categories = [
-    ["all", local("All services", "Tous")],
-    ["residential", local("Home repairs", "Résidentiel")],
-    ["property", local("Property & business", "Immeubles et entreprises")],
-    ["network", local("Network & coverage", "Réseau et secteurs")],
-  ];
-  const groups: Record<string, string[]> = {
-    residential: [
-      "door-repair",
-      "furniture",
-      "home-repairs",
-      "parts",
-      "remote",
-    ],
-    property: ["property-care", "commercial", "recurring"],
-    network: ["technicians", "regions"],
-  };
+    ["all", local("All services","Tous les services"),LayoutGrid],
+    ["door-repair",local("Door services","Portes"),DoorOpen],
+    ["furniture",local("Furniture","Meubles"),Sofa],
+    ["home-repairs",local("Home repairs","Réparations"),Hammer],
+    ["property-care",local("Property maintenance","Entretien"),House],
+    ["commercial",local("Commercial","Commercial"),Building2],
+    ["remote",local("Consultation","Consultation"),Video],
+    ["more",local("More","Plus"),Plus]
+  ] as const;
+  const core = categories.slice(1,-1).map(([slug])=>String(slug));
+  const visibleAreas = areas.filter(a=>category === "all" ? core.includes(a.slug) : category === "more" ? !core.includes(a.slug) : a.slug === category);
   const i = language === "fr" ? 1 : 0;
   const area = areas.find(a => a.slug === slug);
   const inlineBooking = area?.href.startsWith("/request-a-repair");
@@ -63,15 +58,15 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
   }, [title]);
   if (slug && !area) return <NotFound />;
   return (
-    <div lang={language} className="fd-public">
+    <div lang={language} className={area ? "fd-public fd-detail" : "fd-public fd-catalog"}>
       <PublicHeader />
       <main>
         <section className="fd-photo-hero">
           <picture>
             <source media="(max-width: 760px)" srcSet={scene(heroScene, "mobile")} />
             <img
-              src={scene(heroScene, "hero")}
-              alt={sceneAlt(heroScene, language)}
+              src={!area || area.slug === "door-repair" ? "/brand-scenes/craft.webp" : scene(heroScene, "hero")}
+              alt=""
               width="1920"
               height="1080"
               fetchPriority="high"
@@ -129,21 +124,23 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
           {!area && <section className="fd-directory">
             <h2>{local("Explore our services", "Explorer nos services")}</h2>
               <div className="fd-filters">
-                {categories.map(([value, label]) => (
+                {categories.map(([value, label, Icon]) => (
                   <button
                     key={value}
                     aria-pressed={category === value}
                     onClick={() => setCategory(value)}
                   >
-                    {label}
+                    <Icon aria-hidden="true"/>{label}
                   </button>
                 ))}
               </div>
             <div className="service-card-grid">
-              {areas.filter(a => category === "all" || groups[category]?.includes(a.slug)).map(a => (
+              {visibleAreas.map(a => (
                 <ServiceCard key={a.slug} href={"/services/" + a.slug}
                   image={scene(images[a.slug])} alt={sceneAlt(images[a.slug], language)}
-                  title={a.title[i]} description={a.details[0][i]} status={a.status[i]}
+                  title={a.title[i]} description={a.status[i]} features={a.details.slice(0,3).map(v=>v[i])}
+                  icon={categories.find(([key])=>key===a.slug)?.[2]}
+                  art={core.includes(a.slug) && a.slug!=="remote" ? images[a.slug] : undefined}
                   action={local("View service", "Voir le service")} />
               ))}
             </div>

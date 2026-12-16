@@ -354,6 +354,56 @@ export function registerPortal(
     res.json({ id: account.id, name: account.name, email: account.email, kind: account.kind, organizations: account.organizationMemberships.map(m => ({ id: m.organization.id, name: m.organization.name, role: m.role })) });
   }));
 
+  // Send invalidations only. All private content still comes from /dashboard.
+  portal.get("/updates", rateLimit({ windowMs: 60000, max: 20 }), safeRoute(async (req, res) => {
+    const org = typeof req.query.organizationId === "string" ? req.query.organizationId : undefined;
+    const initial = await accountFor(req);
+    if (!initial) { res.sendStatus(401); return; }
+    const snapshot = async (account: typeof initial) => {
+      if (account.kind === "TECHNICIAN") {
+        const assigned = account.technician?.status === "APPROVED" ? await prisma.job.findMany({
+          where: { technicianId: account.technicianId! }, orderBy: { id: "asc" }
+        }) : [];
+        const visible = [];
+        for (const job of assigned) {
+          if (await hasCurrentTechnicianGrant(prisma, account.technicianId!, job)) {
+            visible.push([job.id, job.status, job.startsAt, job.endsAt]);
+          }
+        }
+        return JSON.stringify([account.technician?.status, visible]);
+      }
+      const scope = await activeScope(account, org);
+      const where = {customerId: scope.customerId, ...(scope.role === "REQUESTER" ? {requestedByPortalAccountId: account.id} : {})};
+      const quote = {customerId: scope.customerId, ...(scope.role === "REQUESTER" ? {booking: where} : {})};
+      const orderBy = {id: "asc"} as const;
+      return JSON.stringify(await Promise.all([
+        scope.role === "BILLING" ? [] : prisma.booking.findMany({where, orderBy, select:{id:true,status:true,appointmentTime:true}}),
+        prisma.quotation.findMany({where:quote, orderBy, select:{id:true,status:true,version:true}}),
+        prisma.invoice.findMany({where:{quote}, orderBy, select:{id:true,status:true,paidCents:true}}),
+        scope.role === "BILLING" ? [] : prisma.job.findMany({where:{quote}, orderBy, select:{id:true,status:true,startsAt:true,endsAt:true}})
+      ]));
+    };
+    let previous = await snapshot(initial);
+    if (res.destroyed) return;
+    res.set({"Content-Type":"text/event-stream", "Cache-Control":"private, no-store, no-transform", "X-Accel-Buffering":"no"});
+    res.write("retry: 10000\n\n");
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      try {
+        await new Promise<void>((resolve, reject) => req.session.reload(err => err ? reject(err) : resolve()));
+        const account = await accountFor(req);
+        if (!account || account.id !== initial.id) return res.end();
+        const current = await snapshot(account);
+        if (res.destroyed || res.writableEnded) return;
+        if (!res.write(current === previous ? ": ping\n\n" : "data: changed\n\n")) return res.end();
+        previous = current;
+        timer = setTimeout(tick, 20000);
+      } catch { res.end(); }
+    };
+    timer = setTimeout(tick, 20000);
+    res.once("close", () => clearTimeout(timer));
+  }));
+
   portal.get("/dashboard", safeRoute(async (req, res) => {
     const account = await accountFor(req);
     if (!account) { res.sendStatus(401); return; }

@@ -1,6 +1,6 @@
 import "./canadian.css";
 import { MobileDock, Wordmark } from "@/components/PublicChrome";
-import { House, ClipboardList, CalendarDays, HardHat } from "lucide-react";
+import { House, ClipboardList, CalendarDays, HardHat, FileText, Receipt, Video, BadgeCheck, Wallet, Wrench, Building2 } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import axios from "axios";
@@ -654,14 +654,14 @@ export default function Commercial() {
       </header>
       <h1>{t("Service management", "Gestion des services")}</h1>
       <nav className="cm-section-links" aria-label={t("Service management", "Gestion des services")}>
-        <a href="#overview">{t("Overview", "Vue d’ensemble")}</a>
+        <a href="#overview" aria-current={view==="overview"?"page":undefined}><House size={18}/>{t("Overview", "Vue d’ensemble")}</a>
         {Object.entries(directories).map(([k, labels]) => (
           <a
             key={k}
             aria-current={view === k ? "page" : undefined}
             href={"#" + k}
           >
-            {t(...labels)}
+            <Building2 size={18}/>{t(...labels)}
           </a>
         ))}
         <a href="#delivery">{t("Service delivery", "Interventions")}</a>
@@ -712,8 +712,15 @@ export default function Commercial() {
               ["invoices", "Open invoices", "Factures ouvertes"],
               ["invoices", "Paid invoices", "Factures payées"],
             ].map(([path, en, fr], i) => (
-              <a key={en} href={"#" + path}><span>{t(en,fr)}</span><strong>{overview.data!.counts[i]}</strong></a>
+              <a key={en} href={"#" + path}>{[ClipboardList,Video,FileText,BadgeCheck,HardHat,CalendarDays,Wrench,Receipt,Wallet].map((Icon,index)=>i===index && <Icon key={index} aria-hidden="true"/>)}<span>{t(en,fr)}</span><strong>{overview.data!.counts[i]}</strong></a>
             ))}</div>
+            <nav className="ops-actions" aria-label={t("Quick actions","Actions rapides")}>
+              <a href="#bookings"><ClipboardList/>{t("Review requests","Demandes")}</a>
+              <a href="#quotes"><FileText/>{t("Manage quotes","Devis")}</a>
+              <a href="#delivery"><HardHat/>{t("Assign jobs","Affectations")}</a>
+              <a href="/admin/recruitment"><BadgeCheck/>{t("Review technicians","Candidatures")}</a>
+              <a href="#invoices"><Receipt/>{t("Review invoices","Factures")}</a>
+            </nav>
             <h3>{t("Upcoming maintenance", "Entretien à venir")}</h3>
             {overview.data.upcoming.map((a, i) => (
               <p key={i}>

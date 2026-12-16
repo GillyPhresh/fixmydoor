@@ -139,6 +139,7 @@ test("customer, organization, technician, AI and membership portal workflows enf
     rmSync(dbDir, { recursive: true, force: true });
   });
 
+  assert.equal((await call("/api/portal/updates")).status, 401);
   assert.equal((await call("/api/portal/dashboard")).status, 401, "anonymous users cannot access portal data");
 
   const signupEmail = "new.client@example.invalid";
@@ -165,6 +166,13 @@ test("customer, organization, technician, AI and membership portal workflows enf
   assert.deepEqual((await call(depositPath, { method: "PUT", body: depositTerms, staff: true })).data, requestedDeposit.data);
   assert.equal((await call(depositPath, { method: "PUT", body: { ...depositTerms, dueOn: "2099-02-01" }, staff: true })).status, 409);
   assert.equal((await call("/api/admin/commercial/quotes/quote-customer-a/deposit-request", { method: "PUT", body: depositTerms, staff: true })).status, 409);
+  const feed = await fetch(base + "/api/portal/updates", {headers:{Cookie:customerCookie}});
+  assert.equal(feed.status, 200);
+  assert.match(feed.headers.get("content-type"), /text\/event-stream/);
+  assert.match(feed.headers.get("cache-control"), /no-store/);
+  const stream = feed.body.getReader();
+  await stream.read();
+  assert.equal((await call("/api/portal/updates?organizationId=unknown", {cookie:customerCookie})).status, 409);
   const customerDashboard = await call("/api/portal/dashboard", { cookie: customerCookie });
   assert.deepEqual(customerDashboard.data.quotations.find(quote => quote.id === "quote-tech-a").depositRequest, { amountCents: requestedDeposit.data.amountCents, dueOn: depositTerms.dueOn });
   assert.equal(customerDashboard.status, 200);
@@ -179,6 +187,9 @@ test("customer, organization, technician, AI and membership portal workflows enf
 
   const acceptedQuote = await call(`/api/portal/quotations/${customerQuote.id}/decision`, { method: "POST", cookie: customerCookie, body: { decision: "ACCEPTED", version: customerQuote.version } });
   assert.equal(acceptedQuote.status, 204);
+  const update = await stream.read();
+  await stream.cancel();
+  assert.equal(new TextDecoder().decode(update.value), "data: changed\n\n");
   assert.equal((await prisma.quotation.findUnique({ where: { id: customerQuote.id } })).status, "ACCEPTED");
   const crossCustomerRequest = await call("/api/portal/requests", { method: "POST", cookie: customerCookie, body: { propertyId: propertyB.id, service: "Door repair", visitMode: "ONSITE" } });
   assert.equal(crossCustomerRequest.status, 409);

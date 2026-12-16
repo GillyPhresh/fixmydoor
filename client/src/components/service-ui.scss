@@ -20,8 +20,12 @@
   }
   .service-card-column {
     @include make-col-ready();
-    @include media-breakpoint-up(sm) { @include make-col(6); }
-    @include media-breakpoint-up(lg) { @include make-col(4); }
+    @include media-breakpoint-up(sm) {
+      @include make-col(6);
+    }
+    @include media-breakpoint-up(lg) {
+      @include make-col(4);
+    }
   }
   .service-card {
     height: 100%;
@@ -29,26 +33,63 @@
     color: var(--bs-body-color);
     box-shadow: 0 4px 14px rgb(68 39 17 / 7%);
     text-decoration: none;
-    transition: border-color 160ms ease, box-shadow 160ms ease;
-    &:hover, &:focus-visible {
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+    &:hover,
+    &:focus-visible {
       border-color: #a8652c;
       box-shadow: 0 6px 18px rgb(68 39 17 / 14%);
     }
-    &:focus-visible { outline: 3px solid #804314; outline-offset: 3px; }
-    .card-img-top { aspect-ratio: 2.2; height: auto; object-fit: cover; }
-    .card-body { display: flex; flex-direction: column; padding: clamp(1rem, 2vw, 1.4rem); }
-    small { margin-bottom: .5rem; color: #755136; font-size: .8rem; }
-    h3 { font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.22; font-weight: 750; }
-    p { color: #604d40; margin-bottom: 1rem; line-height: 1.5; }
+    &:focus-visible {
+      outline: 3px solid #804314;
+      outline-offset: 3px;
+    }
+    .card-img-top {
+      aspect-ratio: 2.2;
+      height: auto;
+      object-fit: cover;
+    }
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      padding: clamp(1rem, 2vw, 1.4rem);
+    }
+    small {
+      margin-bottom: 0.5rem;
+      color: #755136;
+      font-size: 0.8rem;
+    }
+    h3 {
+      font-size: clamp(1.15rem, 2vw, 1.4rem);
+      line-height: 1.22;
+      font-weight: 750;
+    }
+    p {
+      color: #604d40;
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
     .service-card-action {
-      display: inline-flex; align-items: center; gap: .5rem; margin-top: auto;
-      color: #96380d; font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: auto;
+      color: #96380d;
+      font-weight: 700;
     }
     @include media-breakpoint-down(sm) {
-      display: grid; grid-template-columns: 32% 1fr;
-      .card-img-top { height: 100%; aspect-ratio: auto; border-radius: 0; }
+      display: grid;
+      grid-template-columns: 32% 1fr;
+      .card-img-top {
+        height: 100%;
+        aspect-ratio: auto;
+        border-radius: 0;
+      }
     }
-    @media (prefers-reduced-motion: reduce) { transition: none; }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
   .fd-service-guide {
     padding: clamp(1rem, 2.5vw, 2rem);
@@ -57,6 +98,230 @@
     border-radius: var(--bs-border-radius);
     background: var(--bs-body-bg);
   }
-  .fd-filters button { min-height: 44px; }
+  .fd-filters button {
+    min-height: 44px;
+  }
 }
 
+/* The product photos are individual windows into the supplied artwork.
+   Each window is positioned independently from the accessible card text. */
+.fd-service-ui .service-art,
+.fd-book-choices .booking-art {
+  background-repeat: no-repeat;
+  background-image: url("/brand-scenes/categories.webp");
+  background-size: 600% 1822.22%;
+  background-position: var(--x) 41.53%;
+  aspect-ratio: 2.72;
+}
+.fd-public .art-doors {
+  --x: 6.01%;
+}
+.fd-public .art-furniture {
+  --x: 28.63%;
+}
+.fd-public .art-repairs {
+  --x: 50.55%;
+}
+.fd-public .art-property {
+  --x: 72.37%;
+}
+.fd-public .art-commercial {
+  --x: 94.29%;
+}
+.fd-catalog .service-art {
+  container-type: size;
+  position: relative;
+  overflow: hidden;
+  background: none;
+}
+.fd-catalog .service-art:before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100cqw, 106cqh);
+  aspect-ratio: 178/168;
+  background-image: url("/brand-scenes/directory.webp");
+  background-size: 862.92% 609.52%;
+  background-position: var(--x) var(--y);
+}
+.fd-catalog .art-doors {
+  --x: 4.57%;
+  --y: 46.5%;
+}
+.fd-catalog .art-furniture {
+  --x: 39.47%;
+  --y: 46.5%;
+}
+.fd-catalog .art-repairs {
+  --x: 75.85%;
+  --y: 46.5%;
+}
+.fd-catalog .art-property {
+  --x: 3.83%;
+  --y: 69.51%;
+}
+.fd-catalog .art-commercial {
+  --x: 39.4%;
+  --y: 69.51%;
+}
+.fd-service-ui .service-card {
+  padding: 0;
+  gap: 0;
+  background: linear-gradient(120deg, #fffefb, #fff6ea);
+  border-radius: 13px;
+  box-shadow: 0 3px 6px #4522041a;
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: clamp(14px, 1.1vw, 18px);
+    letter-spacing: -0.035em;
+  }
+  h3 svg,
+  li svg {
+    color: #a75b03;
+    flex: none;
+  }
+  .card-body {
+    padding: 14px;
+  }
+  p,
+  li {
+    font-size: 13px;
+    line-height: 1.35;
+    color: #352319;
+    margin: 4px 0;
+  }
+  li {
+    display: flex;
+    gap: 6px;
+    align-items: start;
+  }
+  li svg {
+    width: 15px;
+    height: 17px;
+    fill: #bd720d;
+    color: white;
+  }
+  ul {
+    padding: 0;
+    margin: 0 0 8px;
+  }
+}
+.fd-front .fd-service-ui {
+  @include media-breakpoint-up(lg) {
+    .service-card-column {
+      @include make-col(2.4);
+    }
+  }
+  .card-body {
+    position: relative;
+    padding: 10px 32px 10px 32px;
+  }
+  h3 svg {
+    position: absolute;
+    left: 8px;
+    width: 18px;
+  }
+  p {
+    font-size: 12px;
+    margin: 4px 0 0;
+  }
+  h3 {
+    margin: 0;
+    font-size: clamp(13px, 1vw, 17px);
+  }
+  .service-card-action {
+    position: absolute;
+    right: 8px;
+    bottom: 14px;
+    border-radius: 50%;
+    background: #ae5b00;
+    padding: 4px;
+    color: white;
+  }
+  .service-card-action span {
+    display: none;
+  }
+  @include media-breakpoint-down(sm) {
+    .service-art {
+      aspect-ratio: auto;
+      background-size: 850% 1830%;
+      background-position: var(--x) 41.53%;
+    }
+    .card-body {
+      padding-left: 10px;
+    }
+    h3 svg {
+      display: none;
+    }
+  }
+}
+.fd-catalog .fd-directory {
+  padding-block: 14px 32px;
+  .card-body {
+    padding: 12px;
+  }
+  .card-body h3 {
+    margin: 0;
+  }
+  .card-body li {
+    line-height: 1.2;
+    font-size: 12px;
+  }
+  .fd-filters button {
+    padding: 6px 9px;
+  }
+  > h2 {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .fd-filters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-around;
+    padding: 5px;
+    background: #fcf1e2;
+    border-radius: 15px;
+    margin: 0 0 18px;
+  }
+  .fd-filters button {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    border: 0;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  button[aria-pressed="true"] {
+    background: #673212;
+    color: #fff;
+  }
+  .service-card {
+    display: grid;
+    grid-template-columns: 39% minmax(0, 1fr);
+  }
+  .card-img-top {
+    height: 100%;
+    border-radius: 0;
+  }
+  .service-card-action {
+    border-radius: 20px;
+    padding: 8px 12px;
+    background: linear-gradient(#e84509, #c52c02);
+    color: white;
+    align-self: start;
+    font-size: 13px;
+  }
+  @media (max-width: 700px) {
+    .service-card {
+      grid-template-columns: 30% minmax(0, 1fr);
+    }
+  }
+}
