@@ -1,3 +1,5 @@
+import { Agreement,Interests,PolicyLink } from "./Policies";
+import {policyVersion,scopes} from "../../../shared/scopes";
 import { PublicHeader, PublicFooter } from "@/components/PublicChrome";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, MapPin, ShieldCheck, Wrench } from "lucide-react";
@@ -17,14 +19,6 @@ const labels: Record<Status, [string, string]> = {
   NEW: ["New", "Nouvelles"], SCREENING: ["Screening", "Présélection"],
   INTERVIEW: ["Interview", "Entretien"], ONBOARDING:["Qualification review","Vérification des qualifications"], CLOSED: ["Closed", "Fermées"],
 };
-const categoryLabels: Record<(typeof onsiteCategories)[number], [string, string]> = {
-  ASSEMBLY: ["Furniture assembly and installation", "Assemblage et installation de meubles"],
-  MAINTENANCE: ["Door, furniture and property maintenance", "Entretien des portes, meubles et propriétés"],
-  LOCKSMITH: ["Locksmith services", "Services de serrurerie"],
-  SECURITY_SYSTEM: ["Security systems", "Systèmes de sécurité"],
-  ELECTRICAL: ["Electrical work", "Travaux électriques"],
-};
-
 function Header({ staff = false }: { staff?: boolean }) {
   const { language, setLanguage, local } = useDesignLanguage();
   return <header className="fd-recruit-header">
@@ -47,8 +41,16 @@ export function TechnicianApplicationPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    if(!formData.has("requestedCategories")){
+      const search=event.currentTarget.querySelector<HTMLInputElement>("input[type=search]");
+      search?.setCustomValidity(local("Select at least one task.","Sélectionnez au moins une tâche."));
+      search?.reportValidity();
+      search?.setCustomValidity("");
+      return;
+    }
     const data = {
       ...Object.fromEntries(formData),
+      accepted:formData.has("accepted"),language,policyVersion,
       requestedCategories: formData.getAll("requestedCategories").map(String),
     };
     setState("sending");
@@ -90,20 +92,18 @@ export function TechnicianApplicationPage() {
             <p className="fd-help">{local("We estimate reach using postal-area centres. Staff confirm actual coverage before assigning work.", "Nous estimons la portée à partir du centre des secteurs postaux. L’équipe confirme la couverture réelle avant d’attribuer un travail.")}</p>
           </fieldset>
           <fieldset><legend>{local("Services and qualifications", "Services et qualifications")}</legend>
-            <div className="fd-field-grid">
-              {onsiteCategories.map(category => <label key={category}><input type="checkbox" name="requestedCategories" value={category} /> {local(...categoryLabels[category])}</label>)}
-            </div>
+            <Interests/>
             <Field label={local("Tell us about the work you do", "Décrivez les travaux que vous réalisez")}>
               <textarea name="experience" aria-describedby="application-summary" required minLength={10} maxLength={2000} rows={4} />
             </Field>
             <p className="fd-help" id="application-summary">{local("Include your specialties and experience. Do not upload or enter licence numbers, ID, or insurance documents here; we will request required documents securely during screening.", "Précisez vos spécialités et votre expérience. Ne téléversez pas et ne saisissez pas de numéros de permis, pièces d’identité ou documents d’assurance ici; nous demanderons les documents requis de façon sécurisée pendant la présélection.")}</p>
           </fieldset>
-          <p className="fd-help"><a href="/privacy-policy">{local("Privacy policy", "Politique de confidentialité")}</a></p>
+          <Agreement/><p className="fd-help"><a href="/privacy-policy">{local("Privacy policy", "Politique de confidentialité")}</a></p>
           {state === "error" && <p className="fd-error" role="alert">{local("We couldn’t submit your application. Check your entries or try again shortly.", "L’envoi a échoué. Vérifiez vos renseignements ou réessayez dans quelques instants.")}</p>}
           <button className="fd-button fd-button-primary" disabled={state === "sending"}>{state === "sending" ? local("Submitting…", "Envoi en cours…") : local("Submit application", "Envoyer la candidature")} <ArrowRight aria-hidden="true" /></button>
         </form>}
       </section>
-      <aside className="fd-recruit-process">
+      <aside className="fd-recruit-process"><PolicyLink/>
         <h2>{local("What happens next", "Les prochaines étapes")}</h2>
         <ol>
           <li><MapPin aria-hidden="true" /><div><h3>{local("Service area review", "Examen du secteur")}</h3><p>{local("We check where you work and the services you offer.", "Nous vérifions votre secteur et les services que vous offrez.")}</p></div></li>
@@ -210,7 +210,7 @@ export function RecruitmentReviewPage() {
               <div><dt>{local("Email address", "Adresse courriel")}</dt><dd>{row.email}</dd></div>
               <div><dt>{local("Phone number", "Téléphone")}</dt><dd>{row.phone}</dd></div>
               <div><dt>{local("Service base and radius", "Point de départ et rayon")}</dt><dd>{row.serviceFsa} · {row.serviceRadiusKm} km</dd></div>
-              <div><dt>{local("Requested service categories", "Catégories de services demandées")}</dt><dd>{(() => { try { return JSON.parse(row.requestedCategories).join(", "); } catch { return ""; } })()}</dd></div>
+              <div><dt>{local("Requested service categories", "Catégories de services demandées")}</dt><dd>{(() => { try { return JSON.parse(row.requestedCategories).map((code:string)=>scopes.find(s=>s.code===code)?.[language]??code).join(", "); } catch { return ""; } })()}</dd></div>
               <div><dt>{local("Services and qualifications", "Services et qualifications")}</dt><dd>{row.experience}</dd></div>
             </dl>
             {["CLOSED","ONBOARDING"].includes(row.status) ? <>

@@ -9,9 +9,6 @@ const staffApi = "/api/admin/commercial/delivery/coverage";
 const categoryLabels: Record<(typeof onsiteCategories)[number], [string, string]> = {
   ASSEMBLY: ["Furniture assembly and installation", "Montage et installation de meubles"],
   MAINTENANCE: ["Door, furniture and property maintenance", "Entretien des portes, meubles et propriétés"],
-  LOCKSMITH: ["Locksmith services", "Services de serrurier"],
-  SECURITY_SYSTEM: ["Security systems", "Systèmes de sécurité"],
-  ELECTRICAL: ["Electrical work", "Travaux électriques"],
 };
 type Rule = {
   province: string;

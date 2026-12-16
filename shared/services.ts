@@ -19,15 +19,6 @@ export const serviceCatalog: ServiceCatalogItem[] = [
     showInBooking: true,
   },
   {
-    slug: "lock-rekeying",
-    title: "Lock & Hinge Care",
-    summary: "Rekeying, handle changes, and hinge adjustments for doors that need to feel safe again.",
-    bookingValue: "lock-rekeying",
-    showOnHome: true,
-    showInFooter: true,
-    showInBooking: true,
-  },
-  {
     slug: "furniture-repair",
     title: "Furniture Repairs",
     summary: "Repairs for furniture that is loose, worn, damaged, or no longer working the way it should.",
@@ -75,7 +66,7 @@ export const serviceCatalog: ServiceCatalogItem[] = [
   {
     slug: "door-hardware-purchase",
     title: "Buy Door Hardware",
-    summary: "Ask about handles, locks, cylinders, hinges, backplates, and full hardware kits.",
+    summary: "Ask about non-security hinges, doorstops and weatherstripping.",
     bookingValue: "door-hardware-purchase",
     showOnHome: false,
     showInFooter: true,

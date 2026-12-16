@@ -87,6 +87,13 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput, prism
   } });
   assert.deepEqual(await json(request("/jobs/" + job.id + "/eligible")), []);
   await check(request("/coverage","PUT",{...coverage,active:true,verified:true,evidence:"Synthetic operating review"}),200);
+  assert.deepEqual(await json(request("/jobs/"+job.id+"/eligible")),[]);
+  const {record,acknowledge,jobScope}=await import("../../server/compliance.ts");
+  const company=await record(prisma,"COMPANY",job.id,"admin:fixture",{...await jobScope(prisma,job.id),scope:"assembly-1",approved:true,documents:["TRAINING","IDENTITY"],expiresOn:grant.expiresOn});
+  const ids=[];
+  for(const kind of ["TRAINING","IDENTITY"])ids.push((await prisma.technicianDocument.create({data:{kind,technicianId,originalName:"demo",mediaType:"image/jpeg",content:Buffer.from("demo"),status:"VERIFIED"}})).id);
+  await record(prisma,"PROVIDER",JSON.stringify([job.id,technicianId]),"admin:fixture",{companyId:company.id,approved:true,ids,expiresOn:grant.expiresOn});
+  await acknowledge(prisma,technicianId,"technician:"+technicianId,"en");
   assert.deepEqual(
     (await json(request("/jobs/" + job.id + "/eligible"))).map(t => t.id),
     [tech.id]
@@ -97,8 +104,13 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput, prism
     endsAt: "2090-01-01T09:00:00.000Z",
   };
   await check(action(job, 2, "SCHEDULED", slot), 409);
-  await check(action(job, 3, "SCHEDULED", slot), 204);
-  await prisma.job.update({ where: { id: job.id }, data: { technicianResponse: "ACCEPTED", technicianResponseAt: new Date(), technicianResponseDueAt: null } });
+  await check(action(job, 3, "SCHEDULED", slot), 409);
+  const portal=new URL("/api/portal/",endpoint);
+  const login=await check(fetch(new URL("auth/login",portal),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:techData.email,password:"SyntheticDeliveryPass-2026!"})}),200);
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const step=(path,version,data={})=>fetch(new URL("technician/jobs/"+job.id+"/"+path,portal),{method:"POST",headers:{cookie,"Content-Type":"application/json"},body:JSON.stringify({version,...data})});
+  await check(step("response",3,{response:"ACCEPTED"}),204);
+  await check(action(job,4,"SCHEDULED",slot),204);
   async function another(category) {
     const quote = await json(call("/quotes", "POST", quoteInput), 201);
     await check(create(quote.id, category), 409);
@@ -113,27 +125,15 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput, prism
     return json(create(quote.id, category));
   }
   const second = await another("ASSEMBLY");
-  assert.equal(second.status, "ASSIGNED", "a new eligible job should be offered to the nearest approved technician");
-  assert.equal(second.technicianId, technicianId);
-  assert.equal(second.technicianResponse, "PENDING");
-  await check(action(second, second.version, "SCHEDULED", slot), 409);
-  const regulated = await another("ELECTRICAL");
-  await check(
-    request("/technicians/" + tech.id + "/grants", "POST", {
-      ...grant,
-      category: "ELECTRICAL",
-    }),
-    200
-  );
-  assert.deepEqual(
-    await json(request("/jobs/" + regulated.id + "/eligible")),
-    []
-  );
-  await check(review("SUSPENDED"), 204);
-  await check(action(job, 4, "IN_PROGRESS"), 409);
-  await check(review("PENDING_VERIFICATION"), 204);
-  await check(review("APPROVED"), 204);
-  await check(action(job, 4, "IN_PROGRESS"), 204);
+  assert.equal(second.status,"DRAFT");
+  assert.equal(second.technicianId,null);
+  await check(create(second.quoteId,"ELECTRICAL"),400);
+  await check(request("/technicians/"+tech.id+"/grants","POST",{...grant,category:"ELECTRICAL"}),400);
+  await check(action(job,5,"IN_PROGRESS"),409);
+  await check(step("en-route",5),204);
+  await check(step("on-site",6),204);
+  await check(step("start",7,{safe:true}),204);
+  await check(step("complete",8,{workPerformed:"Assembled",labourMinutes:25,materials:"Screws",customerSummary:"Work finished"}),204);
   const photos = "/jobs/" + job.id + "/photos";
   await check(request(photos, "POST", { kind: "BEFORE", image: "bad" }), 400);
   const bytes = await sharp({
@@ -143,14 +143,15 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput, prism
     .toBuffer();
   await check(
     request(photos, "POST", {
-      kind: "AFTER",
+      kind: "AFTER", consent:true,
       image: "data:image/png;base64," + bytes.toString("base64"),
     }),
     201
   );
-  await check(action(job, 5, "COMPLETED"), 409);
+  await check(action(job, 9, "COMPLETED"), 409);
+  await check(action(job,9,"REVIEW"),204);
   await check(
-    action(job, 5, "COMPLETED", {
+    action(job, 10, "COMPLETED", {
       workPerformed: "Assembled",
       labourMinutes: 25,
       materials: "Screws",
@@ -161,7 +162,7 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput, prism
   const finished = (await json(request("/jobs"))).find(r => r.id === job.id);
   assert.deepEqual(
     finished.history.map(h => h.status),
-    ["DRAFT", "READY", "ASSIGNED", "SCHEDULED", "IN_PROGRESS", "COMPLETED"]
+    ["DRAFT", "READY", "ASSIGNED","ACCEPTED","SCHEDULED","EN_ROUTE","ON_SITE","IN_PROGRESS", "COMPLETION_SUBMITTED", "REVIEW", "COMPLETED"]
   );
   assert.equal(finished.labourMinutes, 25);
   assert.equal(finished.quote.bookingId, quoteInput.bookingId);
@@ -173,5 +174,9 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput, prism
     request("/jobs/" + second.id + "/photos/" + finished.photos[0].id),
     404
   );
-  await check(action(job, 6, "READY"), 409);
+  await check(action(job,11,"READY"),409);
+  await check(review("SUSPENDED"),204);
+  await check(step("en-route",11),401);
+  await check(review("PENDING_VERIFICATION"),204);
+  await check(review("APPROVED"),204);
 }

@@ -16,7 +16,7 @@ export const areas: Division[] = [
     slug: "door-repair", title: ["Door repair & installation", "Réparation et installation de portes"],
     status: ["Canada-wide requests · check local coverage", "Demandes partout au Canada · couverture locale à vérifier"], photo: "manus-doors",
     intro: ["Repair a sticking door, replace worn hardware or arrange installation at your property.", "Faites ajuster une porte, remplacer la quincaillerie ou installer une nouvelle porte."],
-    details: [["Door alignment and hinge replacement", "Alignement et remplacement des charnières"], ["Interior and entry door installation", "Installation de portes intérieures et extérieures"], ["Locks, handles and frame repairs", "Serrures, poignées et cadres"]],
+    details: [["Door alignment and hinge replacement", "Alignement et remplacement des charnières"], ["Interior and entry door installation", "Installation de portes intérieures et extérieures"], ["Doorstops and weatherstripping", "Butoirs et coupe-froid"]],
     action: ["Request door service", "Demander un service de portes"], href: "/request-a-repair?book=door-repair",
   },
   {

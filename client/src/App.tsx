@@ -17,6 +17,9 @@ declare global {
 const GA_MEASUREMENT_ID = import.meta.env.VITE_GA_MEASUREMENT_ID;
 const ANALYTICS_DISABLED = import.meta.env.VITE_DISABLE_ANALYTICS === "true";
 
+const RestrictedPage = lazy(()=>import("./pages/Policies").then(m=>({default:m.RestrictedPage})));
+const PolicyPage = lazy(()=>import("./pages/Policies").then(m=>({default:m.PolicyPage})));
+const ReportPage = lazy(()=>import("./pages/Policies").then(m=>({default:m.ReportPage})));
 const RecruitmentReviewPage = lazy(() => import("./pages/Recruitment").then(module => ({ default: module.RecruitmentReviewPage })));
 const TechnicianApplicationPage = lazy(() => import("./pages/Recruitment").then(module => ({ default: module.TechnicianApplicationPage })));
 const ServiceDivisions = lazy(() => import("./pages/ServiceDivisions"));
@@ -122,7 +125,7 @@ function Router() {
         <Route path="/services"><ServiceDivisions /></Route>
         <Route path="/services/:slug">{params => <ServiceDivisions slug={params.slug} />}</Route>
         <Route path={"/door-repair"} component={ServicePageRoute} />
-        <Route path={"/lock-rekeying"} component={ServicePageRoute} />
+        <Route path={"/lock-rekeying"} component={RestrictedPage} />
         <Route path={"/furniture-repair"} component={ServicePageRoute} />
         <Route path={"/furniture-installation"} component={ServicePageRoute} />
         <Route path={"/furniture-setup"} component={ServicePageRoute} />
@@ -153,6 +156,8 @@ function Router() {
         <Route path={"/portal/recover"} component={Portal} />
         <Route path={"/portal/login"} component={Portal} />
         <Route path={"/portal"} component={Portal} />
+        <Route path="/technician-policy" component={PolicyPage}/>
+        <Route path="/service-report" component={ReportPage}/>
         <Route path="/technician-application" component={TechnicianApplicationPage} />
         <Route path="/coverage"><Coverage/></Route>
         <Route path="/admin/coverage"><Coverage staff/></Route>

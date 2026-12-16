@@ -34,9 +34,7 @@ export const jurisdictionNames: Record<(typeof provinces)[number], [string, stri
 export const onsiteCategories = [
   "ASSEMBLY",
   "MAINTENANCE",
-  "LOCKSMITH",
-  "SECURITY_SYSTEM",
-  "ELECTRICAL",
+
 ] as const;
 const bookingCategories: Record<string, string> = {
   "home-repairs-&-installation": "MAINTENANCE",

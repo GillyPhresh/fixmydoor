@@ -1,3 +1,4 @@
+import {ComplianceDesk} from "./ComplianceDesk";
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import type { Technician, Job, JobEvent, ServiceGrant, TechnicianDocument } from "@prisma/client";
@@ -113,6 +114,7 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
   return (
     <fieldset disabled={busy}>
       <h2>{t("Service delivery", "Interventions")}</h2>
+      <ComplianceDesk jobs={jobs.rows} techs={techs.rows}/>
       {(error || techs.error || jobs.error) && (
         <p role="alert">
           {error || t("Could not load records.", "Chargement impossible.")}{" "}
@@ -428,7 +430,7 @@ function JobDetail({
       <p>
         {job.reference} · {job.internalNotes}
       </p>
-      {job.completedAt && (
+      {job.workPerformed && (
         <p>
           {job.workPerformed} · {job.labourMinutes} min · {job.materials} ·{" "}
           {job.customerSummary}
@@ -462,12 +464,13 @@ function JobDetail({
                 r.readAsDataURL(file);
               });
               await api.post("/jobs/" + job.id + "/photos", {
-                kind: values.get("kind"),
+                kind: values.get("kind"), consent:values.has("consent"),
                 image,
               });
             });
           }}
         >
+          <label><input type="checkbox" name="consent" required/>{t("Photo consent confirmed","Consentement confirmé")}</label>
           <label>
             {t(
               "Work photo (maximum 1.8 MB)",
@@ -514,9 +517,7 @@ function JobDetail({
                       endsAt: new Date(f.endsAt).toISOString(),
                     }
                   : {}),
-                ...(status === "COMPLETED"
-                  ? { labourMinutes: Number(f.labourMinutes) }
-                  : {}),
+
               })
             );
           }}
@@ -561,28 +562,7 @@ function JobDetail({
               />
             </>
           )}
-          {status === "COMPLETED" && (
-            <>
-              <Input
-                name="workPerformed"
-                label={t("Work performed", "Travaux effectués")}
-              />
-              <Input
-                name="materials"
-                label={t("Materials", "Matériaux")}
-                optional
-              />
-              <Input
-                name="labourMinutes"
-                type="number"
-                label={t("Labour (minutes)", "Main-d’œuvre (minutes)")}
-              />
-              <Input
-                name="customerSummary"
-                label={t("Customer summary", "Résumé pour le client")}
-              />
-            </>
-          )}
+          {status === "COMPLETED" && <Input name="customerSummary" label={t("Review decision and evidence checked","Décision et preuves vérifiées")}/>}
           <button>{t("Update job", "Mettre à jour")}</button>
         </form>
       )}

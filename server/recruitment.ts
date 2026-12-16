@@ -1,3 +1,4 @@
+import { agreement, acknowledge, scopeCode, complianceRole } from "./compliance";
 import { onsiteCategories, provinces, validFsa } from "../shared/regions";
 import type { Express, RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
@@ -13,7 +14,7 @@ const application = z.object({
   province: z.enum(provinces),
   serviceFsa: z.string().trim().toUpperCase().length(3),
   serviceRadiusKm: z.coerce.number().int().min(10).max(500),
-  requestedCategories: z.array(z.enum(onsiteCategories)).min(1).max(onsiteCategories.length),
+  requestedCategories: z.array(scopeCode).min(1).max(39), ...agreement,
   experience: z.string().trim().min(10).max(2000),
 }).strict().refine(value => validFsa(value.province, value.serviceFsa));
 
@@ -32,18 +33,19 @@ export function registerRecruitment(app: Express, staff: RequestHandler) {
     const result = application.safeParse(req.body);
     if (!result.success) { res.sendStatus(400); return; }
     try {
-      await prisma.technicianApplication.upsert({
-        where: { email: result.data.email },
-        create: { ...result.data, requestedCategories: JSON.stringify(result.data.requestedCategories) },
-        update: {},
+      const {language,accepted,policyVersion,...data}=result.data;
+      await prisma.$transaction(async tx=>{
+        const applicant=await tx.technicianApplication.create({data:{...data,requestedCategories:JSON.stringify([...new Set(data.requestedCategories)])}});
+        await acknowledge(tx,"applicant:"+applicant.id,"applicant:"+applicant.id,language);
       });
       res.sendStatus(202);
-    } catch {
-      res.sendStatus(503);
+    } catch (e) {
+      // A duplicate public submission cannot acknowledge for an existing applicant.
+      res.sendStatus((e as {code?:string}).code==="P2002"?202:503);
     }
   });
 
-  app.use(admin, (_req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); }, staff);
+  app.use(admin, (_req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); }, staff, complianceRole);
   app.get(admin, async (req, res) => {
     const query = z.object({
       page: z.coerce.number().int().min(0).max(10000).default(0),

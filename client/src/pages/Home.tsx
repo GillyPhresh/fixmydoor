@@ -1,3 +1,4 @@
+import { PaymentNotice } from "./Policies";
 import "@/components/service-ui.scss";
 import { areas } from "@shared/service-divisions";
 import { Instagram } from "lucide-react";
@@ -227,12 +228,6 @@ const bookingContextPresets: Record<string, BookingContext> = {
     image: projectGallery[0]?.src || heroImage,
     message: "I need help with a door repair. Please review the door, frame, hinges, latch, and alignment, then advise the best repair option.",
   },
-  "lock-rekeying": {
-    bookingValue: "lock-rekeying",
-    title: "Lock Rekeying & Hardware",
-    image: hardwareProducts[0]?.image || heroImage,
-    message: "I need help with lock rekeying or door hardware. Please advise the safest next step, pricing, and what photos or measurements you need.",
-  },
   "furniture-repair": {
     bookingValue: "furniture-repair",
     title: "Furniture Repair",
@@ -351,7 +346,7 @@ const coreServiceDetails = [
   },
   {
     title: "Locks, Hinges & Hardware",
-    text: "We help with rekeying, replacement locks, handles, hinges, drawer slides, cabinet hinges, knobs, and matching parts.",
+    text: "We help with doorstops, weatherstripping, hinges, drawer slides, cabinet hinges, knobs, and matching parts.",
   },
   {
     title: "Hardware Sourcing",
@@ -575,7 +570,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   const lightboxDragRef = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null);
   const lightboxTapRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
   const selectedTypes = selectedArea?.slug === "door-repair"
-    ? ["door-repair", "entry-door-installation", "door-alignment", "lock-rekeying"]
+    ? ["door-repair", "entry-door-installation", "door-alignment"]
     : selectedArea?.slug === "furniture" ? ["furniture-repair", "furniture-installation"] : undefined;
   const form = useForm<BookingFormData>({
     resolver: zodResolver(bookingSchema),
@@ -1217,7 +1212,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
         url: `${SITE_URL}/`,
         logo: `${SITE_URL}/fixmydoor-official-logo.png?v=20261211`,
         image: `${SITE_URL}/og-fixmydoor-service.jpg`,
-        description: "Door repairs, door installations, furniture repairs, lock rekeying, and hardware sourcing across Canada.",
+        description: "Door repairs, door installations, furniture repairs, non-security adjustments, and hardware sourcing across Canada.",
         telephone: "+1-438-347-1823",
         email: "booking@fixmydoor.ca",
         address: {
@@ -1948,8 +1943,8 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       bookingValue = "entry-door-installation";
       message = `I need help with ${title}. Please advise on measuring, fitting, hardware, and installation pricing.`;
     } else if (/closer|lock|handle|hinge|hardware|rekey|security/.test(text)) {
-      bookingValue = "lock-rekeying";
-      message = `I need help with ${title}. Please check the lock, hinge, handle, or hardware issue and advise the safest next step.`;
+      bookingValue = "door-alignment";
+      message = `I need help with ${title}. Please review non-security adjustments only.`;
     } else if (/cabinet|desk|office|furniture|setup/.test(text)) {
       bookingValue = /setup|installation/.test(text) ? "furniture-installation" : "furniture-repair";
       message = `I need help with ${title}. Please review the furniture or cabinet issue and tell me the repair or installation option.`;
@@ -2123,6 +2118,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
               <li><MessageCircle aria-hidden="true" /> We review your request</li>
               <li><CheckCircle2 aria-hidden="true" /> Confirm next steps</li>
             </ol>}
+            {bookingOnly && (step===0||step===5) && <PaymentNotice/>}
             <Form {...form}>
               <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
                 {bookingOnly && step === 0 && (!selectedArea || selectedTypes) && <div className="fd-book-choices">
@@ -2130,7 +2126,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     ["door-repair","doors","Door repair","Réparation de porte"],
                     ["entry-door-installation","entry","Door installation","Pose de porte"],
                     ["door-alignment","door-lever","Door alignment","Alignement"],
-                    ["lock-rekeying","repairs","Lock service","Serrure"],
+
                     ["furniture-repair","furniture","Furniture repair","Réparation"],
                     ["furniture-installation","furniture","Furniture assembly","Montage"]
                   ].filter(([value])=>selectedTypes.includes(value)) : [
@@ -2972,7 +2968,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                   <h3 className="mt-3 font-display text-2xl font-bold leading-tight md:mt-4 md:text-3xl">{featuredService.title}</h3>
                   <p className="mt-3 max-w-xl text-sm text-white/82 md:mt-4 md:text-base">{featuredService.desc}</p>
                   <div className="mt-4 flex flex-wrap gap-2 md:mt-6 md:gap-3">
-                    {["Front-door rekeying", "Wood door fitting", "Sofa frame repair", "Furniture setup"].map((item) => (
+                    {["Doorstop replacement", "Wood door fitting", "Sofa frame repair", "Furniture setup"].map((item) => (
                       <span key={item} className="rounded-full border border-white/15 bg-white/8 px-4 py-2 text-sm font-semibold text-white/90">
                         {item}
                       </span>

@@ -1,3 +1,4 @@
+import { complianceRole,record } from "./compliance";
 import {
   Router,
   type Request,
@@ -110,6 +111,7 @@ const handle =
   };
 export function deliveryRoutes() {
   const r = Router();
+  r.use(complianceRole);
   r.get("/expansion-demand", handle(async (_req,res) => {
     const [requests,applicants,grants] = await Promise.all([
       prisma.booking.groupBy({by:["serviceProvince","city"],where:{visitMode:"ONSITE",serviceProvince:{not:null},city:{not:null}},_count:{_all:true}}),
@@ -218,11 +220,14 @@ export function deliveryRoutes() {
         ],
       };
       requireCondition(from[status], "Invalid review decision");
-      const n = await prisma.technician.updateMany({
+      await prisma.$transaction(async tx=>{
+      const n = await tx.technician.updateMany({
         where: { id: req.params.id, status: { in: from[status] } },
         data: { status },
       });
       requireCondition(n.count, "Invalid technician transition");
+      await record(tx,"STATUS",req.params.id,"admin:"+req.session.adminId,{status});
+      });
       res.sendStatus(204);
     })
   );
@@ -261,7 +266,9 @@ export function deliveryRoutes() {
       };
       const reviewer = String(req.session.adminId);
       res.json(
-        await prisma.serviceGrant.upsert({
+        await prisma.$transaction(async tx=>{
+          await record(tx,"GRANT",identity.technicianId,"admin:"+reviewer,{...identity,...data});
+          return tx.serviceGrant.upsert({
           where: { technicianId_category_province_city: identity },
           create: { ...identity, ...data, reviewer },
           update: {
@@ -270,7 +277,7 @@ export function deliveryRoutes() {
             reviewedAt: new Date(),
             reviewer,
           },
-        })
+        });})
       );
     })
   );
@@ -296,7 +303,7 @@ export function deliveryRoutes() {
     handle(async (req, res) => {
       const { kind, image } = z
         .object({
-          kind: z.enum(["BEFORE", "AFTER"]),
+          kind: z.enum(["BEFORE", "AFTER"]), consent:z.literal(true),
           image: z.string().max(2400064),
         })
         .strict()
@@ -320,6 +327,7 @@ export function deliveryRoutes() {
           (await tx.jobPhoto.count({ where: { jobId: job.id } })) < 12,
           "Photo limit reached"
         );
+        await record(tx,"PHOTO_CONSENT",job.id,"admin:"+req.session.adminId,{kind,consent:true});
         await tx.jobPhoto.create({
           data: { jobId: job.id, kind, image: bytes },
         });
@@ -450,6 +458,7 @@ export function deliveryRoutes() {
           startsAt = endsAt = null;
         }
         if (a.status === "SCHEDULED") {
+          requireCondition(j.technicianResponse==="ACCEPTED","The technician must accept first.");
           requireCondition(
             a.startsAt && a.endsAt,
             "Enter a start and end time"
@@ -465,7 +474,7 @@ export function deliveryRoutes() {
               where: {
                 id: { not: j.id },
                 technicianId,
-                status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+                status: { in: ["SCHEDULED","EN_ROUTE","ON_SITE","IN_PROGRESS"] },
                 startsAt: { lt: endsAt },
                 endsAt: { gt: startsAt },
               },
@@ -481,10 +490,11 @@ export function deliveryRoutes() {
           );
         }
         const done = a.status === "COMPLETED";
+        if(done) requireCondition(j.workPerformed && j.customerSummary && j.labourMinutes>0,"Review the submitted completion report first.");
         if (done)
           requireCondition(
-            a.workPerformed && a.customerSummary,
-            "Record work and customer summary"
+            a.customerSummary.trim().length >= 5,
+            "Record the review decision"
           );
         const saved = await tx.job.updateMany({
           where: { id: j.id, version: a.version },
@@ -503,15 +513,13 @@ export function deliveryRoutes() {
             ...(done
               ? {
                   completedAt: new Date(),
-                  workPerformed: a.workPerformed,
-                  customerSummary: a.customerSummary,
-                  materials: a.materials,
-                  labourMinutes: a.labourMinutes,
+
                 }
               : {}),
           },
         });
         requireCondition(saved.count, "Job changed");
+        await record(tx,"JOB_"+a.status,j.id,"admin:"+req.session.adminId,{technicianId,version:a.version,review:a.customerSummary});
         await tx.jobEvent.create({
           data: {
             jobId: j.id,

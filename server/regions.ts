@@ -1,3 +1,4 @@
+import { approvedForJob } from "./compliance";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
@@ -147,7 +148,9 @@ export async function jobTechnicianMatches(
       cityKey(quote.booking.city || "") !== cityKey(job.city))
   )
     return [];
-  const ranked = await regionalTechnicianMatches(
+  if(!job.id) return [];
+  through=new Date(Math.max(through.getTime(),job.endsAt?.getTime()??0));
+  const candidates = await regionalTechnicianMatches(
     db,
     {
       ...job,
@@ -159,12 +162,14 @@ export async function jobTechnicianMatches(
     through,
     job.id
   );
+  const ranked:TechnicianMatch[]=[];
+  for(const m of candidates) if(await approvedForJob(db,job.id,m.technicianId,through))ranked.push(m);
   if (!ranked.length || !job.startsAt || !job.endsAt) return ranked;
   const busy = await db.job.findMany({
     where: {
       id: job.id ? { not: job.id } : undefined,
       technicianId: { in: ranked.map(match => match.technicianId) },
-      status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+      status: { in: ["SCHEDULED","EN_ROUTE","ON_SITE", "IN_PROGRESS"] },
       startsAt: { lt: job.endsAt },
       endsAt: { gt: job.startsAt },
     },

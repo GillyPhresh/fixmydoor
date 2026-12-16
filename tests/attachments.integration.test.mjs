@@ -142,6 +142,7 @@ before(async () => {
     cwd: process.cwd(),
     env: {
       ...process.env,
+      FMD_COMPLIANCE_ADMIN_IDS: (await prisma.admin.findUniqueOrThrow({where:{username:"synthetic-admin"}})).id,
       FMD_SANDBOX_SIGNING_SECRET: sandboxSigningKey,
       PORT: String(appPort),
       NODE_ENV: "test",

@@ -646,3 +646,14 @@ model RegionalCoverage {
   reviewedAt DateTime @default(now())
   @@id([province, city, fsa, category])
 }
+
+// Append-only review decisions, reports, notices and acknowledgments.
+model ComplianceEntry {
+  id Int @id @default(autoincrement())
+  kind String
+  subject String
+  actor String
+  payload String
+  createdAt DateTime @default(now())
+  @@index([kind,subject,id])
+}

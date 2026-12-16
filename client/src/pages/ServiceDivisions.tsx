@@ -85,6 +85,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
                     "Demandez un service partout au Canada. Les visites sur place dépendent de la disponibilité de techniciens approuvés dans votre secteur postal."
                   )}
               </p>
+              {area?.slug==="technicians" && <a style={{textDecoration:"underline"}} href="/technician-policy">{local("Technician code and payment policy","Code des techniciens et politique de paiement")}</a>}
               <div className="fd-ctas">
                 <a className="fd-hot" href={actionHref ?? bookingUrl}>
                   {area?.action[i] ??

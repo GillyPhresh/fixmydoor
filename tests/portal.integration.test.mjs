@@ -92,6 +92,9 @@ const staffAuth = (req, res, next) => {
   req.session.adminId = "synthetic-staff";
   next();
 };
+process.env.FMD_COMPLIANCE_ADMIN_IDS="synthetic-staff";
+const { registerCompliance } = await import("../server/compliance.ts");
+registerCompliance(app,staffAuth);
 registerCommercial(app, staffAuth);
 const { registerRecruitment } = await import("../server/recruitment.ts");
 registerRecruitment(app, staffAuth);
@@ -239,8 +242,54 @@ test("customer, organization, technician, AI and membership portal workflows enf
   assert.equal(aiRecord.output.includes("customer.a@example.invalid"), false);
   assert.equal((await call(`/api/admin/portal/ai/${aiResult.data.id}/review`, { method: "POST", staff: true, body: { decision: "ACKNOWLEDGED" } })).status, 204);
 
+  const {jobScope}=await import("../server/compliance.ts");
+  for(const [province,description] of [["ON","Electrical wiring"],["BC","Lock rekeying"],["QC","Installation de serrure"],["YT","Roof repairs"]]){
+    await prisma.$transaction(async tx=>{
+      await tx.job.update({where:{id:jobA.id},data:{province,description}});
+      assert.equal(await jobScope(tx,jobA.id),null);
+      await tx.job.update({where:{id:jobA.id},data:{province:jobA.province,description:jobA.description}});
+    });
+  }
   const techEmail = await invite("TECHNICIAN", technicianA.id);
   const techCookie = await login(techEmail);
+  const terms={policyVersion:"2026-12-16.1",language:"fr",accepted:true};
+  const adminPath="/api/admin/compliance";
+  const adminCommand=async body=>{
+    const r=await call(adminPath,{method:"POST",staff:true,body});
+    assert.equal(r.status,204,JSON.stringify(r.data));
+  };
+  const verify=async (jobId,tech)=>{
+    const proof={evidence:"Synthetic regulator review",expiresOn:"2099-01-01",approved:true};
+    await adminCommand({kind:"COMPANY",jobId,scope:"door-1",localReview:true,source:"https://example.invalid",licence:false,insurance:false,...proof});
+    for (const kind of ["IDENTITY","TRAINING"]) if(!await prisma.technicianDocument.count({where:{technicianId:tech.id,kind}}))await prisma.technicianDocument.create({data:{technicianId:tech.id,kind,originalName:"fixture",mediaType:"image/jpeg",content:Buffer.from("fixture"),status:"VERIFIED"}});
+    const company=await prisma.complianceEntry.findFirstOrThrow({where:{kind:"COMPANY",subject:jobId},orderBy:{id:"desc"}});
+    await adminCommand({kind:"PROVIDER",jobId,tech:tech.id,companyId:company.id,screened:true,...proof});
+  };
+  await verify(jobA.id,technicianA);
+  const acknowledge=async(cookie,extra={})=>assert.equal((await call("/api/portal/technician/policies",{cookie,method:"POST",body:{...terms,...extra}})).status,204);
+  const hidden=async()=>assert.deepEqual((await call("/api/portal/dashboard",{cookie:techCookie})).data.jobs,[]);
+  await hidden();
+  await acknowledge(techCookie);
+  await adminCommand({kind:"NOTICE",province:"QC",severity:"IMPORTANT",mandatory:true,en:"Read this first",fr:"À lire avant le travail"});
+  await hidden();
+  const centre=(await call("/api/portal/technician/policies",{cookie:techCookie})).data;
+  assert.equal(centre.notices[0].fr,"À lire avant le travail");
+  await acknowledge(techCookie,{noticeId:centre.notices[0].id});
+  await adminCommand({kind:"RESTRICTION",tech:technicianA.id,blocked:true,evidence:"Synthetic investigation"});
+  await hidden();
+  await adminCommand({kind:"RESTRICTION",tech:technicianA.id,blocked:false,evidence:"Review complete"});
+  const training={technicianId:technicianA.id,kind:"TRAINING"};
+  await prisma.technicianDocument.updateMany({where:training,data:{expiresOn:"2000-01-01"}});
+  await hidden();
+  await prisma.technicianDocument.updateMany({where:training,data:{expiresOn:"2099-01-01"}});
+  const report=await call("/api/service-reports",{method:"POST",body:{contact:"test@example.invalid",reference:jobA.reference,type:"PAYMENT",details:"Synthetic direct payment report"}});
+  assert.equal(report.status,201);
+  assert.equal((await call(adminPath,{cookie:techCookie})).status,401);
+  assert.ok((await call(adminPath,{staff:true})).data.some(r=>r.subject===report.data.caseId));
+  await adminCommand({kind:"CASE",caseId:report.data.caseId,status:"INVESTIGATING",evidence:"Evidence reviewed"});
+  const quoteDecision=await call("/api/portal/quotations/"+technicianQuoteA.id+"/decision",{method:"POST",cookie:techCookie,body:{decision:"ACCEPTED",version:1}});
+  assert.equal(quoteDecision.status,409);
+  assert.equal((await call("/api/admin/commercial/quotes/"+technicianQuoteA.id+"/deposit-request",{method:"PUT",cookie:techCookie,body:{}})).status,401);
   const techDashboard = await call("/api/portal/dashboard", { cookie: techCookie });
   assert.equal(techDashboard.status, 200);
   assert.deepEqual(techDashboard.data.jobs.map(job => job.id), [jobA.id]);
@@ -249,13 +298,21 @@ test("customer, organization, technician, AI and membership portal workflows enf
   assert.equal(JSON.stringify(techDashboard.data).includes("customer.b@example.invalid"), false);
   const scheduled = techDashboard.data.jobs[0];
   assert.equal((await call(`/api/portal/technician/jobs/${jobA.id}/response`, { method: "POST", cookie: techCookie, body: { response: "ACCEPTED", version: scheduled.version } })).status, 204);
-  assert.equal((await call(`/api/portal/technician/jobs/${jobA.id}/start`, { method: "POST", cookie: techCookie, body: { version: scheduled.version + 1 } })).status, 204);
+  assert.equal((await call(`/api/portal/technician/jobs/${jobA.id}/start`, { method: "POST", cookie: techCookie, body: { version: scheduled.version + 1,safe:true } })).status, 409);
+  for(const [index,path] of ["en-route","on-site","start"].entries()) assert.equal((await call("/api/portal/technician/jobs/"+jobA.id+"/"+path,{method:"POST",cookie:techCookie,body:{version:scheduled.version+1+index,safe:true}})).status,204);
   await prisma.serviceGrant.delete({ where: { technicianId_category_province_city: { technicianId: technicianA.id, category: "MAINTENANCE", province: "QC", city: "MONTREAL" } } });
   await prisma.serviceGrant.create({ data: { id: "technician-a-province-grant", technicianId: technicianA.id, category: "MAINTENANCE", province: "QC", city: "", evidence: "Synthetic province-wide verification", expiresOn: "2099-01-01", reviewer: "fixture-staff" } });
-  const invalidPhoto = await call(`/api/portal/jobs/${jobA.id}/photos`, { method: "POST", cookie: techCookie, body: { kind: "AFTER", image: "data:image/png;base64,SGVsbG8=" } });
+  const change=await call("/api/portal/technician/jobs/"+jobA.id+"/changes",{method:"POST",cookie:techCookie,body:{details:"Synthetic fixture needs more time",materials:"screws",estimate:"10 minutes"}});
+  assert.equal(change.status,201);
+  const changeId=(await call(adminPath,{staff:true})).data.find(r=>r.kind==="CHANGE").id;
+  const reviewExtra={kind:"CHANGE_REVIEW",requestId:changeId,quoteId:technicianQuoteA.id,evidence:"Synthetic change review"};
+  assert.equal((await call(adminPath,{method:"POST",staff:true,body:reviewExtra})).status,409);
+  await adminCommand({...reviewExtra,quoteId:""});
+  assert.equal((await prisma.quotation.findUniqueOrThrow({where:{id:technicianQuoteA.id}})).totalCents,technicianQuoteA.totalCents);
+  const invalidPhoto = await call(`/api/portal/jobs/${jobA.id}/photos`, { method: "POST", cookie: techCookie, body: { kind: "AFTER", consent:true, image: "data:image/png;base64,SGVsbG8=" } });
   assert.equal(invalidPhoto.status, 400);
   const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: { r: 120, g: 80, b: 40 } } }).png().toBuffer();
-  const uploadedPhoto = await call(`/api/portal/jobs/${jobA.id}/photos`, { method: "POST", cookie: techCookie, body: { kind: "AFTER", image: `data:image/png;base64,${png.toString("base64")}` } });
+  const uploadedPhoto = await call(`/api/portal/jobs/${jobA.id}/photos`, { method: "POST", cookie: techCookie, body: { kind: "AFTER", consent:true, image: `data:image/png;base64,${png.toString("base64")}` } });
   assert.equal(uploadedPhoto.status, 201, JSON.stringify(uploadedPhoto.data));
   const privatePhoto = await call(`/api/portal/jobs/${jobA.id}/photos/${uploadedPhoto.data.id}`, { cookie: techCookie });
   assert.equal(privatePhoto.status, 200);
@@ -263,12 +320,16 @@ test("customer, organization, technician, AI and membership portal workflows enf
   const techJobAfterStart = await prisma.job.findUnique({ where: { id: jobA.id } });
   const completion = await call(`/api/portal/technician/jobs/${jobA.id}/complete`, { method: "POST", cookie: techCookie, body: { version: techJobAfterStart.version, workPerformed: "Completed the synthetic maintenance work.", materials: "One synthetic fastener", customerSummary: "The fixture work is complete.", labourMinutes: 45 } });
   assert.equal(completion.status, 204);
-  assert.equal((await prisma.job.findUnique({ where: { id: jobA.id } })).status, "COMPLETED");
+  assert.equal((await prisma.job.findUnique({ where: { id: jobA.id } })).status, "COMPLETION_SUBMITTED");
+  assert.equal((await call("/api/portal/jobs/"+jobA.id+"/photos/"+uploadedPhoto.data.id,{cookie:techCookie})).status,404);
   const duplicateCompletion = await call(`/api/portal/technician/jobs/${jobA.id}/complete`, { method: "POST", cookie: techCookie, body: { version: techJobAfterStart.version, workPerformed: "Duplicate completion", materials: "", customerSummary: "Duplicate", labourMinutes: 1 } });
   assert.equal(duplicateCompletion.status, 409);
 
   const techBEmail = await invite("TECHNICIAN", technicianB.id);
   const techBCookie = await login(techBEmail);
+  await verify(jobB.id,technicianB);
+  await acknowledge(techBCookie);
+  await acknowledge(techBCookie,{noticeId:centre.notices[0].id});
   const techBDashboard = await call("/api/portal/dashboard", { cookie: techBCookie });
   assert.deepEqual(techBDashboard.data.jobs.map(job => job.id), [jobB.id]);
   const crossTechPhoto = await call(`/api/portal/jobs/${jobA.id}/photos/${uploadedPhoto.data.id}`, { cookie: techBCookie });
@@ -279,6 +340,7 @@ test("customer, organization, technician, AI and membership portal workflows enf
   const expiredQuote = await addQuote("quote-expired-dispatch", individualA.id, bookingA.id, "ACCEPTED", "Synthetic expired offer");
   const expiryTime = new Date(Date.now() - 60_000);
   await prisma.job.create({ data: { id: "job-expired-dispatch", reference: "FMD-EXPIRED-DISPATCH", quoteId: expiredQuote.id, agreement: "{}", category: "MAINTENANCE", province: "QC", city: "MONTREAL", location: propertyA.address, description: "Synthetic expiry offer", status: "ASSIGNED", technicianId: technicianA.id, technicianResponse: "PENDING", technicianResponseDueAt: expiryTime } });
+  await verify("job-expired-dispatch",technicianB);
   assert.equal(await expireTechnicianOffers(prisma, new Date()), 1);
   const reassignedAfterExpiry = await prisma.job.findUniqueOrThrow({ where: { id: "job-expired-dispatch" } });
   assert.equal(reassignedAfterExpiry.technicianId, technicianB.id);
@@ -288,6 +350,7 @@ test("customer, organization, technician, AI and membership portal workflows enf
 
   const declineQuote = await addQuote("quote-declined-dispatch", individualA.id, bookingA.id, "ACCEPTED", "Synthetic declined offer");
   await prisma.job.create({ data: { id: "job-declined-dispatch", reference: "FMD-DECLINED-DISPATCH", quoteId: declineQuote.id, agreement: "{}", category: "MAINTENANCE", province: "QC", city: "MONTREAL", location: propertyA.address, description: "Synthetic decline offer", status: "ASSIGNED", technicianId: technicianB.id, technicianResponse: "PENDING", technicianResponseDueAt: new Date(Date.now() + 60 * 60_000) } });
+  await verify("job-declined-dispatch",technicianA);
   const declined = await call("/api/portal/technician/jobs/job-declined-dispatch/response", { method: "POST", cookie: techBCookie, body: { response: "DECLINED", version: 1 } });
   assert.equal(declined.status, 204);
   const reassignedAfterDecline = await prisma.job.findUniqueOrThrow({ where: { id: "job-declined-dispatch" } });
@@ -309,9 +372,10 @@ test("customer, organization, technician, AI and membership portal workflows enf
   await t.test("technician recruitment protects application data and rejects stale reviews", async () => {
     const root = "/api/technician-applications";
     const admin = "/api/admin/technician-applications";
-    const data = { name: "Synthetic Recruiting Applicant", email: "recruitment@example.invalid", phone: "+15145550299", city: "Montréal", province: "QC", serviceFsa: "H2X", serviceRadiusKm: 50, requestedCategories: ["ASSEMBLY"], experience: "Synthetic furniture assembly experience." };
+    const data = { name: "Synthetic Recruiting Applicant", email: "recruitment@example.invalid", phone: "+15145550299", city: "Montréal", province: "QC", serviceFsa: "H2X", serviceRadiusKm: 50, ...terms, requestedCategories: ["assembly-1"], experience: "Synthetic furniture assembly experience." };
     assert.equal((await call(admin)).status, 401);
     assert.equal((await call(root, { method: "POST", body: { ...data, status: "APPROVED" } })).status, 400);
+    for (const invalid of [{accepted:false},{requestedCategories:["LOCKSMITH"]}])assert.equal((await call(root,{method:"POST",body:{...data,...invalid}})).status,400);
     assert.equal((await call(root, { method: "POST", body: data })).status, 202);
     assert.equal((await call(root, { method: "POST", body: { ...data, email: data.email.toUpperCase(), name: "Replacement" } })).status, 202);
     const { records } = (await call(admin, { staff: true })).data;

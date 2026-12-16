@@ -164,7 +164,9 @@ test("technician applications accept a Canadian service region and remain pendin
   await page.locator('select[name="province"]').selectOption("AB");
   await page.locator('input[name="serviceFsa"]').fill("T2P");
   await page.locator('select[name="serviceRadiusKm"]').selectOption("100");
-  await page.locator('input[name="requestedCategories"][value="MAINTENANCE"]').check();
+  await page.locator(".scope-picker input[type=search]").fill("hinge");
+  await page.locator(".scope-picker input[type=checkbox]").first().check();
+  await page.locator('input[name="accepted"]').check();
   await page.locator('textarea[name="experience"]').fill(
     "Synthetic experience summary for responsive browser verification."
   );

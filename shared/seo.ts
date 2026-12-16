@@ -89,26 +89,6 @@ export const serviceSeoPages: Record<string, ServiceSeoPage> = {
     sitemapPriority: "0.9",
     changeFrequency: "weekly",
   },
-  "/lock-rekeying": {
-    path: "/lock-rekeying",
-    eyebrow: "Lock Rekeying",
-    title: "Locksmith Canada | Rekeying, Cylinders & Door Lock Help",
-    description:
-      "Need a locksmith in Canada for rekeying, cylinder replacement, handle repair, or safer door hardware? Send photos to FixMyDoor Services.",
-    keywords:
-      "lock rekeying Canada, serrurier Canada, locksmith Canada, door lock replacement Canada, rekey front door, lock repair Canada, door cylinder replacement, handle replacement Canada, safer door lock, Quebec door hardware",
-    frenchTitle: "Serrurier Canada | Changement de barillet et serrure",
-    frenchDescription:
-      "Besoin d'un serrurier au Canada pour changement de barillet, remplacement de serrure, cylindre ou poignee? Envoyez des photos a FixMyDoor Services.",
-    frenchKeywords:
-      "serrurier Canada, changement de barillet Canada, reparation de serrure, remplacement de serrure, cylindre de porte, poignee de porte, serrurier Ahuntsic",
-    bullets: ["Rekeying after missing keys or tenant changes", "Cylinder, latch, handle, and hinge support", "Security-focused recommendations"],
-    cta: "Request Lock Help",
-    bookingValue: "lock-rekeying",
-    structuredServiceName: "Lock rekeying and door hardware replacement",
-    sitemapPriority: "0.9",
-    changeFrequency: "weekly",
-  },
   "/furniture-repair": {
     path: "/furniture-repair",
     eyebrow: "Furniture Repair",
@@ -212,17 +192,13 @@ export const serviceSeoPages: Record<string, ServiceSeoPage> = {
   "/buy-door-hardware": {
     path: "/buy-door-hardware",
     eyebrow: "Buy Door Hardware",
-    title: "Door Hardware Canada | Locks, Handles, Hinges & Cylinders",
-    description:
-      "Need door hardware across Canada? Get help sourcing locks, handles, hinges, cylinders, backplates, mortise kits, and entry hardware.",
-    keywords:
-      "buy door hardware, door handles, door locks, hinges, lock cylinders, mortise lock, bathroom door lock, door hardware Canada, door equipment",
-    frenchTitle: "Quincaillerie de porte Canada | Serrures et poignees",
-    frenchDescription:
-      "Besoin de quincaillerie de porte au Canada? Aide pour serrures, poignees, charnieres, cylindres, plaques, mortaises et pieces d'entree.",
-    frenchKeywords:
-      "quincaillerie de porte Canada, serrure de porte, poignee de porte, charniere, cylindre de serrure, serrure mortaise, pieces de porte",
-    bullets: ["Handles, locks, cylinders, hinges, backplates, and full kits", "Bathroom, entry, interior, and security hardware options", "Help matching finish, size, and door type"],
+    title: "Non-security door hardware across Canada",
+    description: "Find ordinary hinges, weatherstripping and doorstops for your property.",
+    keywords: "doorstops, weatherstripping, non-security door hinges Canada",
+    frenchTitle: "Quincaillerie de porte sans fonction de sécurité",
+    frenchDescription: "Trouvez des charnières ordinaires, des coupe-froid et des butoirs.",
+    frenchKeywords: "quincaillerie de porte, charnières, butoirs, coupe-froid",
+    bullets: ["Ordinary hinges", "Doorstops and weatherstripping", "Help matching finish and size"],
     cta: "Ask for Hardware Quote",
     bookingValue: "door-hardware-purchase",
     structuredServiceName: "Door hardware sourcing",

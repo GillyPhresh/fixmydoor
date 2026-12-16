@@ -9,6 +9,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { randomBytes, randomUUID } from "crypto";
+import { registerCompliance } from "./compliance";
 import { registerRecruitment } from "./recruitment";
 import { registerCommercial } from "./commercial";
 import { registerSandboxWebhook } from "./payment-sandbox";
@@ -1544,6 +1545,7 @@ async function startServer() {
     catch { return res.sendStatus(503); }
   });
   registerOpportunities(app, requireAuth);
+  registerCompliance(app, requireAuth);
   registerRecruitment(app, requireAuth);
   registerAttachmentRoutes(app, requireAuth, uploadDir);
   registerPortal(app, requireAuth);

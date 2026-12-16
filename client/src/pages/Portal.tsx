@@ -1,3 +1,4 @@
+import { ChangeRequest,PaymentNotice,NoticeCentre,PolicyLink,ReportLink } from "./Policies";
 import CustomerWorkspace from "./CustomerWorkspace";
 import {MobileDock, Wordmark, scene} from "@/components/PublicChrome";
 import { CalendarDays, ClipboardList, FileText, Printer, Wrench, House, UserRound } from "lucide-react";
@@ -270,7 +271,7 @@ export default function Portal() {
         <p>{registering ? (locale === "fr" ? "Recevez un lien par courriel pour créer votre compte client." : "Enter your email to receive a link to create your customer account.") : inviteMode ? (locale === "fr" ? "Choisissez un mot de passe pour activer votre accès." : "Choose a password to activate your portal access.") : recoveryMode ? recoveryToken ? t("Use the verified recovery link sent for your portal account.") : t("Enter the email address linked to your portal account. If eligible, we will provide a recovery link.") : "Access service requests, quotations, appointments and property history in one place."}</p>
         {notice && <div className="portal-notice">{notice}</div>}{error && <div className="portal-error" role="alert">{error}</div>}
         {inviteMode && !invitationToken && !invitationAccepted ? <p className="portal-error">This invitation link is missing or has expired. Ask FixMyDoor staff for a new invitation.</p> : null}
-        {inviteMode && invitationToken && !invitationAccepted ? <form className="portal-form" onSubmit={onAcceptInvite}>
+        {inviteMode && invitationToken && !invitationAccepted ? <form className="portal-form" onSubmit={onAcceptInvite}><PolicyLink/>
           <Field label={t("Full name")}><input name="name" required maxLength={120} autoComplete="name" /></Field>
           <Field label={t("Password")}><input name="password" required type="password" minLength={12} maxLength={100} autoComplete="new-password" /></Field>
           <small>Use at least 12 characters with uppercase, lowercase, number and symbol.</small>
@@ -386,7 +387,7 @@ export default function Portal() {
                   }
                 }}>{t("Pay deposit (test mode)")}</button>}{quote.status === "SENT" && <div className="portal-actions"><button className="portal-primary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "ACCEPTED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation accepted.")}>{t("Accept")}</button><button className="portal-secondary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "DECLINED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation declined.")}>{t("Decline")}</button></div>}</article>)}</div> : <p className="portal-empty">{t("No quotations to display.")}</p>}
         </Card>
-        <Card id="portal-invoices" title={t("Invoices")}>
+        <Card id="portal-invoices" title={t("Invoices")}><PaymentNotice/>
           {(dashboard.invoices || []).length ? <div className="portal-stack">
             {dashboard.invoices?.map(invoice => <InvoiceCard key={invoice.id} invoice={invoice} t={t} customer={dashboard.customer?.name ?? ""} />)}
           </div> : <p className="portal-empty">{t("No invoices to display.")}</p>}
@@ -452,7 +453,7 @@ export default function Portal() {
     ) : (
       <div className="portal-metrics"><div><Wrench/><span>{t("Active services")}</span><strong>{activeCount}</strong></div><div><ClipboardList/><span>{t("Quotes to review")}</span><strong>{dashboard.quotations?.filter(q => q.status === "SENT").length ?? 0}</strong></div><div><FileText/><span>{t("Balance due")}</span><strong>{money(balance)}</strong></div><div><House/><span>{t("Properties")}</span><strong>{properties.length}</strong></div></div>
     )}
-    <section className="fd-dashboard-summary">
+    {technician?<NoticeCentre/>:<PaymentNotice/>}<section className="fd-dashboard-summary">
       <article className="portal-highlight">
         <img alt="" src={isBusiness ? "/brand-scenes/property-4x.webp" : "/brand-scenes/repairs.webp"}/>
         <div><h2>{isBusiness ? t("Properties") : technician ? (locale === "fr" ? "Prochaine intervention" : "My next job") : t("Upcoming appointment")}</h2>
@@ -478,7 +479,7 @@ export default function Portal() {
       {dashboard.profile?.status !== "APPROVED" && <p className="portal-notice">{t("Your account is awaiting verification. You can submit documents; job offers and availability stay disabled until staff approves your profile and coverage.")}</p>}
       {dashboard.profile?.status === "APPROVED" && <p className="portal-help">{language === "FR" ? "Secteur de service approuvé" : "Approved service area"}: {dashboard.profile.baseFsa} · {dashboard.profile.serviceRadiusKm} km</p>}
       <div className="portal-grid">
-        <Card id="portal-profile" title={t("Technician portal")}>
+        <Card id="portal-profile" title={t("Technician portal")}><PolicyLink/>
           {dashboard.membership && <p>{t("Membership foundation")} · {dashboard.membership.plan}</p>}
           {dashboard.profile?.status === "APPROVED" ? <form className="portal-form" onSubmit={async event => { event.preventDefault(); const f = new FormData(event.currentTarget); setBusy(true); try { await api("/api/portal/technician/profile", "PATCH", { phone: f.get("phone"), city: f.get("city"), province: f.get("province"), experience: f.get("experience"), available: f.get("available") === "on" }); setNotice("Technician profile saved."); if (account) await loadDashboard(account); } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Profile could not be saved." : "Profile could not be saved."); } finally { setBusy(false); } }}>
             <Field label={t("Phone")}><input name="phone" required defaultValue={dashboard.profile?.phone} /></Field><Field label="City"><input name="city" required defaultValue={dashboard.profile?.city} /></Field><Field label="Province"><input name="province" required defaultValue={dashboard.profile?.province} /></Field><Field label="Skills and experience"><textarea name="experience" maxLength={2000} defaultValue={dashboard.profile?.experience} /></Field><label className="portal-check"><input name="available" type="checkbox" defaultChecked={dashboard.profile?.available} />{t("Available")}</label><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button>
@@ -507,11 +508,17 @@ export default function Portal() {
             {job.startsAt && <p>{t("Upcoming appointment")}: {new Date(job.startsAt).toLocaleString()}</p>}
             {job.status === "ASSIGNED" && job.technicianResponse !== "ACCEPTED" && <div className="portal-actions"><button className="portal-primary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/response`, { response: "ACCEPTED", version: job.version }, "Assignment accepted.")}>{t("Accept assignment")}</button><button className="portal-secondary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/response`, { response: "DECLINED", version: job.version }, "Assignment declined and returned to dispatch.")}>{t("Decline assignment")}</button></div>}
             {job.status === "SCHEDULED" && job.technicianResponse !== "ACCEPTED" && <button className="portal-primary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/response`, { response: "ACCEPTED", version: job.version }, "Assignment accepted.")}>{t("Accept assignment")}</button>}
-            {job.status === "SCHEDULED" && job.technicianResponse === "ACCEPTED" && <button className="portal-primary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/start`, { version: job.version }, "Work started.")}>{t("Start work")}</button>}
+            <PolicyLink/> · <ReportLink/>
+            {job.status==="IN_PROGRESS"&&<ChangeRequest id={job.id}/>}
+            {job.technicianResponse==="ACCEPTED" && ["SCHEDULED","EN_ROUTE","ON_SITE"].includes(job.status) && <button className="portal-primary" disabled={busy} onClick={()=>{
+              const path=job.status==="SCHEDULED"?"en-route":job.status==="EN_ROUTE"?"on-site":"start";
+              if(path==="start"&&!confirm(locale==="fr"?"Zone inspectée et travail sécuritaire ?":"Have you inspected the site and confirmed it is safe to work?"))return;
+              void mutate("/api/portal/technician/jobs/"+job.id+"/"+path,{version:job.version,safe:path==="start"},"Job updated.");
+            }}>{job.status==="SCHEDULED"?(locale==="fr"?"En route":"En route"):job.status==="EN_ROUTE"?(locale==="fr"?"Sur place":"On site"):t("Start work")}</button>}
             {job.status === "IN_PROGRESS" && <form className="portal-form" onSubmit={event => { event.preventDefault(); const f = new FormData(event.currentTarget); void mutate(`/api/portal/technician/jobs/${job.id}/complete`, { version: job.version, workPerformed: f.get("workPerformed"), materials: f.get("materials"), customerSummary: f.get("customerSummary"), labourMinutes: Number(f.get("labourMinutes") || 0) }, "Completion report submitted for staff review."); }}>
-              <Field label={t("Work performed")}><textarea name="workPerformed" required minLength={5} maxLength={4000} /></Field><Field label={t("Materials")}><textarea name="materials" maxLength={2000} /></Field><Field label={t("Customer summary")}><textarea name="customerSummary" required minLength={5} maxLength={2000} /></Field><Field label={t("Labour minutes")}><input name="labourMinutes" type="number" min={0} max={100000} defaultValue={0} /></Field><button className="portal-primary" disabled={busy}>{t("Submit completion report")}</button>
+              <Field label={t("Work performed")}><textarea name="workPerformed" required minLength={5} maxLength={4000} /></Field><Field label={t("Materials")}><textarea name="materials" maxLength={2000} /></Field><Field label={t("Customer summary")}><textarea name="customerSummary" required minLength={5} maxLength={2000} /></Field><Field label={t("Labour minutes")}><input name="labourMinutes" type="number" required min={1} max={100000} /></Field><button className="portal-primary" disabled={busy}>{t("Submit completion report")}</button>
             </form>}
-            {(job.status === "SCHEDULED" || job.status === "IN_PROGRESS") && job.technicianResponse === "ACCEPTED" && <Field label={t("Upload work photo")}><input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 1_800_000) { setError("Choose an image under 1.8 MB."); return; } const reader = new FileReader(); reader.onload = () => { const data = String(reader.result || ""); void mutate(`/api/portal/jobs/${job.id}/photos`, { kind: job.status === "SCHEDULED" ? "BEFORE" : "AFTER", image: data }, "Work photo uploaded securely."); }; reader.readAsDataURL(file); }} /></Field>}
+            {(job.status === "SCHEDULED" || job.status === "IN_PROGRESS") && job.technicianResponse === "ACCEPTED" && <Field label={t("Upload work photo")}><input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 1_800_000) { setError("Choose an image under 1.8 MB."); return; } const reader = new FileReader(); reader.onload = () => { const data = String(reader.result || ""); if(!confirm(locale==="fr"?"Consentement obtenu et aucun détail privé inutile ?":"Consent obtained and unrelated private details excluded?"))return; void mutate(`/api/portal/jobs/${job.id}/photos`, { consent:true,kind: job.status === "SCHEDULED" ? "BEFORE" : "AFTER", image: data }, "Work photo uploaded securely."); }; reader.readAsDataURL(file); }} /></Field>}
             {job.photos.map(photo => <a key={photo.id} className="portal-photo" href={`/api/portal/jobs/${job.id}/photos/${photo.id}`} target="_blank" rel="noreferrer">{t(photo.kind === "BEFORE" ? "Before photo" : "After photo")}</a>)}
           </article>)}</div>}
         </Card>

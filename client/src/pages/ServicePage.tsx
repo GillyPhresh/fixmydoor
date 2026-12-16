@@ -44,20 +44,6 @@ const serviceDetails: Record<string, typeof defaultServiceDetail> = {
     trust:
       "Door repair should be practical, clear, and focused on daily use. FixMyDoor Services explains the options before work starts so you understand what is being repaired and why.",
   },
-  "/lock-rekeying": {
-    common: [
-      "Missing keys, tenant changes, worn locks, loose handles, and entry hardware that no longer feels secure.",
-      "Cylinder, latch, strike plate, handle, hinge, and lock-body issues.",
-      "Security upgrades when a customer wants better control of who can access the property.",
-    ],
-    process: [
-      "Send the lock type, door photo, and whether keys are missing or access needs to change.",
-      "We review whether rekeying, adjustment, replacement, or hardware sourcing is the better route.",
-      "We help restore safer access while keeping the process straightforward.",
-    ],
-    trust:
-      "Lock and hinge work is about safety and confidence. FixMyDoor Services handles these requests carefully and avoids asking customers to send private access codes through the website form.",
-  },
   "/furniture-repair": {
     common: [
       "Loose sofa frames, broken furniture supports, damaged chairs, cabinet doors, drawers, desks, and shelves.",

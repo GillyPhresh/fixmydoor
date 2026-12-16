@@ -1,3 +1,4 @@
+import {PaymentNotice} from "./Policies";
 import {
   Children,
   isValidElement,
@@ -461,7 +462,7 @@ export default function CustomerWorkspace({
               </article>
               <article className="cw-panel cw-help">{help}</article>
             </section>
-            <section className="cw-bottom">
+            <PaymentNotice/><section className="cw-bottom">
               {[
                 [
                   l("Latest Quotation", "Dernier devis"),
