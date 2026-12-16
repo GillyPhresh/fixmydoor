@@ -127,7 +127,7 @@
 .cw-side {
   background:
     linear-gradient(180deg, #45250e 0%, #43240e 64%, transparent 91%),
-    url(/apex/entry.webp) center bottom/auto 38% no-repeat,
+    url(/brand-scenes/porch.webp) center bottom/auto 38% no-repeat,
     #40200e;
   color: white;
   padding: 26px 14px;
@@ -173,7 +173,7 @@
   border-radius: 16px;
   overflow: hidden;
   padding: 0;
-  background: #f9eddd url(/apex/interior.webp) right 52%/52% auto no-repeat;
+  background: #f9eddd url(/brand-scenes/booking-door.webp) right 52%/52% auto no-repeat;
   position: relative;
 }
 .cw-hero > div {
@@ -423,7 +423,7 @@
   }
   .cw .cw-hero {
     min-height: 0;
-    background-image: url(/brand-scenes/technician.webp);
+    background: #f9eddd url(/brand-scenes/craft.webp) 105% center / auto 100% no-repeat;
   }
   .cw-hero > div {
     padding: 12px;
@@ -514,8 +514,17 @@
 }
 .cw .cw-timeline li[data-done=true]::before {background:#70401d;box-shadow:0 0 0 3px #70401d}
 .cw .cw-timeline li[data-done=true] {border-top-color:#70401d}
-.cw .cw-timeline li[data-done=true]+li[data-done=false]::before {background:#b84900;box-shadow:0 0 0 2px #fff,0 0 0 4px #ce6f08}
+.cw .cw-timeline li[aria-current=step]::before {background:#b84900;box-shadow:0 0 0 2px #fff,0 0 0 4px #ce6f08}
 .cw .cw-metrics a:nth-child(4) {background:linear-gradient(110deg,#fff2e5,#ffe1cf)}
 .cw .cw-side a[aria-current] {background:linear-gradient(100deg,#8a4d06,#a86817);color:white}
 .cw .cw-button:first-child,.cw .cw-book .cw-button {background:linear-gradient(#e94105,#bc2801);color:white}
 .cw-body > [role=status] {background:#fff2d8;border-left:4px solid #bd6104;padding:12px 16px;margin-bottom:12px}
+
+.cw-book-actions {display:grid;gap:6px;margin-left:auto;padding-left:14px;border-left:1px solid #edddce}
+.cw-book-actions .cw-button:not(:first-child), .cw-table .cw-button:first-child {background:#fffcf7;color:#633110;border:1px solid #be9069}
+.cw .cw-table .cw-button {min-height:28px;padding:3px 10px}
+.cw-grid h2 .cw-pill {margin-left:auto}
+@media(max-width:1150px){
+  .cw .cw-book {flex-wrap:wrap}
+  .cw-book-actions {display:flex;flex-wrap:wrap;padding:0;margin:0;border:0;width:100%}
+}

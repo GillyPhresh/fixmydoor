@@ -349,6 +349,7 @@ export default function CustomerWorkspace({
                 <h2>
                   <CalendarDays />
                   {l("My Active Booking", "Mon rendez-vous actif")}
+                  {active && <span className="cw-pill">{translate(active.status)}</span>}
                 </h2>
                 <div className="cw-book">
                   <img src="/brand-scenes/booking-door.webp" alt="" />
@@ -359,7 +360,7 @@ export default function CustomerWorkspace({
                     </h3>
                     <p>
                       {active?.startsAt
-                        ? date(active.startsAt)
+                        ? new Date(active.startsAt).toLocaleString(l("en-CA","fr-CA"),{dateStyle:"medium",timeStyle:"short"})
                         : l(
                             "Your next confirmed appointment will appear here.",
                             "Votre prochain rendez-vous confirmé apparaîtra ici."
@@ -378,6 +379,7 @@ export default function CustomerWorkspace({
                           ].map((step, index) => (
                             <li
                               key={step}
+                              aria-current={index===(active.status==="IN_PROGRESS"?1:0)?"step":undefined}
                               data-done={
                                 index === 0 ||
                                 (index === 1 && active.status === "IN_PROGRESS")
@@ -387,15 +389,14 @@ export default function CustomerWorkspace({
                             </li>
                           ))}
                         </ol>
-                        <a
-                          className="cw-button"
-                          href={target("job/" + active.id)}
-                        >
-                          {l("View details", "Voir les détails")} →
-                        </a>
+
                       </>
                     )}
                   </div>
+                  {active && <nav className="cw-book-actions">
+                    <a className="cw-button" href={target("job/" + active.id)}>{l("View details", "Voir les détails")} →</a>
+                    <a className="cw-button" href="/contact">{l("Message support","Nous écrire")}</a>
+                  </nav>}
                 </div>
               </article>
               <article className="cw-panel cw-quick">
@@ -429,7 +430,7 @@ export default function CustomerWorkspace({
                             l("Reference", "Référence"),
                             "Service",
                             "Date",
-                            l("Status", "Statut"),
+                            l("Status", "Statut"), "Action",
                           ].map(x => (
                             <th key={x}>{x}</th>
                           ))}
@@ -448,6 +449,7 @@ export default function CustomerWorkspace({
                                 {translate(b.status)}
                               </span>
                             </td>
+                            <td><a className="cw-button" href={target("booking/" + b.id)}>{l("View","Voir")} →</a></td>
                           </tr>
                         ))}
                       </tbody>
