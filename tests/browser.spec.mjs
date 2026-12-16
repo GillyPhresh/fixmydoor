@@ -303,3 +303,38 @@ for (const [name, path] of photoReviewPages) {
     });
   }
 }
+test.describe("Phone navigation and booking", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const [width, height] of [[320, 568], [390, 844], [430, 932], [667, 375]]) {
+    test(`Service selection at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const checkWidth = async () => {
+        await page.evaluate(() => document.fonts.ready);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+      };
+      await page.goto("/");
+      const menu = page.locator(".fd-menu-toggle");
+      await menu.tap();
+      await expect(page.locator(".fd-phone-account")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeFocused();
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
+      await page.locator(".fd-lang").tap();
+      await expect(page.locator("html")).toHaveAttribute("lang", "fr-CA");
+      await checkWidth();
+      await page.locator('.fd-mobile-dock a[href="/services"]').tap();
+      await page.locator(".fd-phone-filter select").selectOption("furniture");
+      const cards = page.locator(".fd-directory .service-card");
+      await expect(cards).toHaveCount(1);
+      await checkWidth();
+      await cards.first().tap();
+      await expect(page.locator("#service-request form")).toBeVisible();
+      await checkWidth();
+      await page.locator('.fd-mobile-dock a[href="/request-a-repair"]').tap();
+      await expect(page.locator(".booking-path [aria-current=step]")).toHaveCount(1);
+      await expect(page.locator(".fd-phone-step")).toContainText("1 / 6");
+      await checkWidth();
+    });
+  }
+});

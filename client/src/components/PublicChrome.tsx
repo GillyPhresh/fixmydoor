@@ -1,8 +1,9 @@
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Menu, MapPin, Phone, Mail, X, House, LayoutGrid, CalendarDays, UserRound, type LucideIcon } from "lucide-react";
 import { useDesignLanguage } from "./language";
 import "../pages/canadian.css";
+import "../pages/phone.css";
 
 export const bookingUrl = "/request-a-repair";
 const photoByScene: Record<string, string> = {
@@ -129,6 +130,31 @@ export function MobileDock({ links, label }: { links: DockLink[]; label: string 
 export function PublicHeader() {
   const { local, language, setLanguage } = useDesignLanguage();
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 1101px)");
+    const close = () => setOpen(false);
+    const outside = (event: Event) => {
+      if (event.target instanceof Element && !event.target.closest("#fd-public-nav, .fd-menu-toggle")) close();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        close();
+        toggle.current?.focus();
+      }
+    };
+    desktop.addEventListener("change", close);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      desktop.removeEventListener("change", close);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
   const links = [
     ["/", local("Home", "Accueil")],
     ["/services", "Services"],
@@ -164,6 +190,7 @@ export function PublicHeader() {
           <Wordmark />
         </a>
         <button
+          ref={toggle}
           className="fd-menu-toggle"
           type="button"
           aria-controls="fd-public-nav"
@@ -173,7 +200,7 @@ export function PublicHeader() {
         >
           {open ? <X /> : <Menu />}
         </button>
-        <nav id="fd-public-nav" data-open={open}>
+        <nav id="fd-public-nav" data-open={open} onClick={() => setOpen(false)}>
           {links.map(([href, label]) => (
             <a
               key={href}
@@ -183,6 +210,9 @@ export function PublicHeader() {
               {label}
             </a>
           ))}
+          <a className="fd-phone-account" href="/portal/login">
+            <UserRound aria-hidden="true" size={18} /> {local("Client account", "Espace client")}
+          </a>
         </nav>
         <button
           className="fd-lang"

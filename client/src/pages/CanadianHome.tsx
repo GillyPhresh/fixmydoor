@@ -150,7 +150,7 @@ export default function CanadianHome() {
       <PublicHeader />
       <main>
         <section className="fd-photo-hero">
-          <picture><source media="(max-width: 760px)" srcSet={scene("doors","mobile")} />
+          <picture>
             <img alt="" src="/brand-scenes/craft-uniform.svg" fetchPriority="high" width="1903" height="826" />
           </picture>
           <a className="fd-region" href="/services/regions"><MapPin/>{local("Serving all of Canada","Partout au Canada")}<ArrowRight/></a>

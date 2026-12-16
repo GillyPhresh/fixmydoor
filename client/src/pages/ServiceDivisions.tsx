@@ -123,6 +123,12 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
           )}
           {!area && <section className="fd-directory">
             <h2>{local("Explore our services", "Explorer nos services")}</h2>
+              <label className="fd-phone-filter">
+                {local("Filter services", "Filtrer les services")}
+                <select value={category} onChange={event => setCategory(event.target.value)}>
+                  {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
               <div className="fd-filters">
                 {categories.map(([value, label, Icon]) => (
                   <button

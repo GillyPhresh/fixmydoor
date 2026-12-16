@@ -2098,7 +2098,11 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
 
   function moveStep(next: number) {
     setStep(next);
-    requestAnimationFrame(() => document.getElementById("request-step-heading")?.focus());
+    requestAnimationFrame(() => {
+      const heading = document.getElementById("request-step-heading");
+      heading?.focus({ preventScroll: true });
+      heading?.closest(".fd-booking")?.scrollIntoView({ block: "start" });
+    });
   }
   async function advance() {
     const fields: (keyof BookingFormData)[][] = [["repairType","visitMode"], [], ["address"], [], ["name","email","phone"]];
@@ -2110,7 +2114,9 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
               <li key={label} aria-current={step===n?"step":undefined} data-complete={n<step}>
                 <span>{n+1}</span>{label}
               </li>)}</ol>}
-            <h3 className="text-2xl font-semibold text-secondary" tabIndex={-1} id="request-step-heading">{bookingOnly ? steps[step] : "Request a service"}</h3>
+            <h3 className="text-2xl font-semibold text-secondary" tabIndex={-1} id="request-step-heading">
+              {bookingOnly && <span className="fd-phone-step">{local("Step", "Étape")} {step + 1} / {steps.length}</span>}
+              {bookingOnly ? steps[step] : "Request a service"}</h3>
             <p className="mt-2 text-sm leading-relaxed text-foreground/68">{local("Describe the work and choose an on-site visit or remote consultation. We will review your request and contact you to confirm availability.","Décrivez les travaux et choisissez une visite sur place ou une consultation à distance. Nous vous contacterons pour confirmer les disponibilités.")}</p>
             {!bookingOnly && <ol className="fd-request-process" aria-label="What happens after you submit">
               <li><ClipboardList aria-hidden="true" /> Send your details</li>
