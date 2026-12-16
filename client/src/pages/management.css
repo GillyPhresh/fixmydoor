@@ -1,0 +1,532 @@
+.mg,
+.mg-login,
+.mg-wait {
+  --ink: #361e12;
+  --line: #e7d8c8;
+  --accent: #c93908;
+  --gold: #a2580a;
+  color: var(--ink);
+  background: #fbf7f1;
+  min-height: 100dvh;
+  font:
+    15px/1.45 Inter,
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.mg-wait,
+.mg-login {
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background:
+    radial-gradient(ellipse at top, #ffedce, transparent 65%), #faf6f0;
+}
+.mg-login form {
+  width: min(100%, 410px);
+  background: #fffdfa;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 60px #51270615;
+  border-radius: 22px;
+  padding: clamp(20px, 6vw, 38px);
+  display: grid;
+  gap: 16px;
+}
+.mg-login label {
+  font-weight: 650;
+  display: grid;
+  gap: 6px;
+}
+.mg-login input,
+.mg-bar input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #cdb89e;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 16px;
+  background: white;
+}
+.mg-login button,
+.mg-toolhead button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(#e1460b, #bf3006);
+  color: white;
+  font-weight: 700;
+  padding: 13px;
+  border-radius: 11px;
+}
+.mg-login [role="alert"] {
+  color: #a72b0e;
+}
+.mg :is(button, a),
+.mg-login button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mg :is(button, input, textarea, select, a):focus-visible {
+  outline: 3px solid #e69329;
+  outline-offset: 2px;
+}
+.mg
+  :is(.mg-bar, .mg-rail, .mg-bottom, dialog, .mg-counts, .mg-actions, .mg-lists)
+  a {
+  text-decoration: none;
+  color: inherit;
+}
+.mg :is(.mg-rail, dialog, .mg-bottom) {
+  background: linear-gradient(150deg, #693517, #331a0e 75%);
+  color: #fffaf1;
+}
+.mg-rail {
+  display: none;
+}
+.mg dialog {
+  margin: 0;
+  padding: 10px 14px 28px;
+  border: none;
+  max-height: none;
+  height: 100dvh;
+  width: min(320px, 91vw);
+  overflow-y: auto;
+}
+.mg dialog::backdrop {
+  background: #23130488;
+}
+.mg dialog > button {
+  position: absolute;
+  right: 18px;
+  top: 24px;
+  color: #49200d;
+  padding: 6px;
+}
+.mg :is(.mg-rail, dialog nav) > :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 45px;
+  padding: 10px 13px;
+  font-weight: 600;
+  border-radius: 10px;
+  font-size: 14px;
+  width: 100%;
+}
+.mg :is(.mg-rail, dialog) nav,
+.mg-rail {
+  scrollbar-width: thin;
+}
+.mg :is(.mg-rail, dialog) .mg-brand {
+  background: #fff9ef;
+  color: #371905;
+  padding: 10px 14px;
+}
+.mg :is(.mg-rail, dialog) nav > small,
+.mg-rail > small {
+  display: block;
+  margin: 19px 12px 9px;
+  text-transform: uppercase;
+  color: #f7ca91;
+  letter-spacing: 0.16em;
+  font-weight: 700;
+}
+.mg
+  :is(.mg-rail, dialog, .mg-bottom)
+  :is(a, button):is(:hover, [aria-current]) {
+  background: linear-gradient(125deg, #ce3707, #e45b12);
+  color: white;
+}
+.mg-bar,
+.mg-toolhead,
+.mg-intro,
+.mg-lists header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mg-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: #fffcf7;
+  border-bottom: 1px solid var(--line);
+  padding: 7px max(8px, 2vw);
+  gap: 4px;
+}
+.mg-bar > :is(button, a),
+.mg-intro button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  min-height: 44px;
+  text-align: left;
+}
+.mg-bar > a:first-of-type {
+  margin-right: auto;
+}
+.mg-bar form,
+.mg-bar button span {
+  display: none;
+}
+.mg-bar b,
+.mg-line b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  background: #ffe4bb;
+  color: #76370b;
+  font-size: 14px;
+}
+.mg-bar b {
+  background: #76370b;
+  color: white;
+}
+.mg-bottom {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  z-index: 35;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 5px 3px calc(5px + env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 18px #50260715;
+}
+.mg-bottom > * {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 54px;
+  font-size: clamp(10px, 2.8vw, 12px);
+  font-weight: 600;
+  border-radius: 10px;
+}
+.mg-body {
+  max-width: 1510px;
+  margin: auto;
+  padding: 16px clamp(10px, 3.5vw, 30px)
+    calc(95px + env(safe-area-inset-bottom));
+  min-width: 0;
+}
+.mg-body h1,
+.mg-login h1 {
+  font-size: clamp(23px, 3.4vw, 32px) !important;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #371c10;
+  margin: 0;
+}
+.mg-body h2 {
+  font-size: clamp(17px, 2vw, 20px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+.mg-intro,
+.mg-toolhead {
+  margin-bottom: 16px;
+}
+.mg-intro small,
+.mg-bar small,
+.mg-line small {
+  display: block;
+  color: #745c49;
+  font-size: 13px;
+  font-weight: 500;
+}
+.mg-intro button {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+.mg-counts,
+.mg-actions > div,
+.mg-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.mg-counts a,
+.mg-lists section,
+.mg-body .cm-panel,
+.mg-body .portal-card,
+.mg-body .fd-review-body > section {
+  border: 1px solid var(--line);
+  background: linear-gradient(140deg, #fff, #fff9ef);
+  border-radius: 14px;
+  box-shadow: 0 3px 8px #4a240508;
+  min-width: 0;
+}
+.mg-counts a {
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.mg-counts strong {
+  display: block;
+  font-size: 24px;
+  line-height: 1.1;
+  margin-top: 3px;
+}
+.mg-counts svg,
+.mg-actions svg {
+  color: var(--gold);
+  flex: none;
+}
+.mg-counts a:nth-child(3) svg {
+  color: #cc4008;
+}
+.mg-actions {
+  padding: 13px;
+  margin: 15px 0;
+  border-radius: 15px;
+  background: linear-gradient(110deg, #693419, #3d1e10);
+  color: white;
+}
+.mg-actions h2 {
+  margin-bottom: 10px;
+}
+.mg-actions > div {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.mg .mg-actions a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  padding: 9px 2px;
+  min-height: 76px;
+  font-size: clamp(11px, 3vw, 14px);
+  font-weight: 650;
+  text-align: center;
+  background: #fff9f1;
+  color: #32190d;
+  border-radius: 10px;
+}
+.mg .mg-actions a:first-child,
+.mg .mg-actions a:first-child svg {
+  background: #cf3909;
+  color: white;
+}
+.mg-lists {
+  grid-template-columns: 1fr;
+  gap: 15px;
+}
+.mg-lists header,
+.mg-lists p {
+  padding: 14px;
+}
+.mg .mg-lists header a {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 650;
+  color: var(--accent);
+  font-size: 13px;
+}
+.mg-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 11px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 650;
+}
+.mg-line span {
+  flex: 1;
+  min-width: 0;
+}
+.mg-line em {
+  font-size: 11px;
+  font-style: normal;
+  background: #ffe6b3;
+  color: #784000;
+  padding: 4px 8px;
+  border-radius: 12px;
+  text-transform: capitalize;
+  max-width: 32%;
+}
+.mg :is(.mg-line, .mg-actions a, .mg-counts a):hover {
+  box-shadow: inset 0 0 0 2px #ecaa55;
+}
+.mg
+  .mg-body
+  :is(
+    .fd-mobile-dock,
+    .cm-section-links,
+    .portal-hero-mark,
+    .cm-shell > header > a:first-child:has(.fd-brand)
+  ) {
+  display: none !important;
+}
+.mg-body
+  :is(
+    .fd-operations.cm-shell,
+    .cm-shell,
+    .portal-page,
+    .fd-wrap.fd-review-body,
+    .fd-recruit.fd-review
+  ) {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent;
+}
+.mg-body .fd-review-body,
+.mg-body .cm-shell.fd-coverage {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 15px;
+}
+.mg-body .fd-review-body > section,
+.mg-body .cm-panel {
+  padding: clamp(12px, 2vw, 24px);
+}
+.mg-body .portal-hero {
+  padding: 20px;
+  border-radius: 16px;
+  display: block;
+}
+.mg-body .portal-hero h1 {
+  color: white;
+}
+.mg-body .cm-shell > h1 {
+  margin: 16px 0;
+}
+.mg-body
+  .cm-shell
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  background: white;
+  border: 1px solid #cfbaa8;
+  padding: 10px;
+  border-radius: 9px;
+  width: 100%;
+  min-width: 0;
+}
+.mg-body .cm-shell a {
+  text-underline-offset: 4px;
+  font-weight: 600;
+}
+.mg-body .cm-shell .fd-ops-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+}
+.mg-body .cm-shell .fd-ops-metrics a {
+  text-decoration: none;
+  min-width: 0;
+}
+.mg-body :is(input, select, textarea, button) {
+  max-width: 100%;
+}
+.mg-body :is(section, article, div, form, label) {
+  min-width: 0;
+}
+.mg-body [id] {
+  scroll-margin-top: 85px;
+}
+@media (max-width: 740px) {
+  .mg-body :is(input, select, textarea) {
+    font-size: 16px !important;
+  }
+  .mg-body :is(button, select, input:not([type="checkbox"], [type="radio"])) {
+    min-height: 44px;
+  }
+  .mg-body button {
+    white-space: normal;
+    height: auto;
+  }
+  .mg-body .fd-review-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .mg-body .portal-page > header {
+    flex-wrap: wrap;
+  }
+  .mg-body .portal-hero {
+    padding: 14px;
+  }
+  .mg-body .cm-shell :is(form, .cm-grid, .cm-actions) {
+    grid-template-columns: minmax(0, 1fr);
+    flex-wrap: wrap;
+  }
+  .mg-body .cm-shell table {
+    display: block;
+    overflow: auto;
+  }
+}
+@media (min-width: 741px) {
+  .mg-bar form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    max-width: 490px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 0 12px;
+    margin-right: auto;
+  }
+  .mg-bar input {
+    border: 0;
+    font-size: 14px;
+    background: none;
+  }
+  .mg-bar button span {
+    display: block;
+    font-weight: 650;
+  }
+  .mg-counts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .mg-actions > div {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .mg-lists {
+    grid-template-columns: 1.35fr 1fr;
+  }
+}
+@media (min-width: 1050px) {
+  .mg {
+    padding-left: 225px;
+  }
+  .mg-rail {
+    display: block;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 225px;
+    overflow: auto;
+    padding: 16px 12px 32px;
+  }
+  .mg .mg-bar > :first-child,
+  .mg .mg-bar > a:first-of-type,
+  .mg-bottom {
+    display: none;
+  }
+  .mg-body {
+    padding-top: 26px;
+  }
+}
+@media (min-width: 1250px) {
+  .mg-counts {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}

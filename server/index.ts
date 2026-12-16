@@ -1,3 +1,4 @@
+import { createHash as managementHash } from "node:crypto";
 import { bookingCategory, cityKey, provinces, validFsa } from "../shared/regions";
 import { regionInput, regionalTechnicians } from "./regions";
 import {registerOpportunities} from "./opportunities";
@@ -23,7 +24,7 @@ import { UnavailableAppointment, getClientIdForContact, parseStatusHistory, save
 import { listAdminReviews, listReviews, saveAdminReview, saveReview, validateReview, validateReviewStatus } from "./reviews";
 import { createContentItem, listAdminContent, listPublicContent, updateContentItem, validateContentItem } from "./content";
 import { prisma } from "./prisma";
-import { findAdminByUsername, initializeAdminUser, verifyPassword, hashPassword } from "./auth";
+import { findAdminByUsername, managers, verifyPassword, hashPassword } from "./auth";
 import { emailService, getPublicBaseUrl } from "./email";
 import type { Booking, BookingStatusHistoryEntry, BookingUpdateRequest } from "@shared/types";
 import { formatBookingDisplayId } from "@shared/booking-code";
@@ -37,6 +38,7 @@ import { expireTechnicianOffers } from "./dispatch";
 declare module "express-session" {
   interface SessionData {
     adminId?: string;
+    managerStamp?: string;
     uploadOwner?: string;
     portalAccountId?: string;
     portalCredentialVersion?: number;
@@ -1339,9 +1341,6 @@ async function startServer() {
     app.set("trust proxy", 1);
   }
 
-  // Initialize admin user
-  await initializeAdminUser();
-
   // Initialize email service
   emailService.initialize();
   startAttachmentCleanup();
@@ -1463,7 +1462,8 @@ async function startServer() {
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 5, // limit each IP to 5 login attempts per windowMs
+    max: 5, // limit failed sign-ins per IP
+    skipSuccessfulRequests: true,
     message: "Too many login attempts, please try again later.",
     standardHeaders: true,
     legacyHeaders: false,
@@ -1511,6 +1511,24 @@ async function startServer() {
     },
     name: "fixmydoor.sid", // Change default session name
   }));
+
+  const stamp = (account: {username:string;password:string}) =>
+    managementHash("sha256").update(account.username + ":" + account.password).digest("hex");
+  // Revalidate all staff sessions before any router, including private file requests.
+  app.use(async (req,res,next) => {
+    if (!req.session.adminId) return next();
+    try {
+      const account = await prisma.admin.findUnique({where:{id:req.session.adminId}});
+      const manager = account && managers.get(account.username);
+      if (!account || !manager || req.session.managerStamp !== stamp(account)) {
+        delete req.session.adminId;
+        delete req.session.managerStamp;
+      } else {
+        res.locals.manager = manager;
+      }
+      next();
+    } catch (error) { next(error); }
+  });
 
   prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch((error) => {
     console.error("Expired session cleanup failed:", error);
@@ -1651,7 +1669,7 @@ async function startServer() {
 
   // Auth routes with rate limiting
   app.post("/api/auth/login", authLimiter, async (req, res) => {
-    const { username, password } = req.body;
+    const { username, password } = req.body ?? {};
 
     if (!username || !password) {
       return res.status(400).json({ success: false, error: "Username and password required" });
@@ -1662,22 +1680,15 @@ async function startServer() {
       return res.status(400).json({ success: false, error: "Invalid input format" });
     }
 
-    if (username.length > 50 || password.length > 100) {
+    if (username.length > 254 || password.length > 100) {
       return res.status(400).json({ success: false, error: "Input too long" });
     }
 
     try {
-      const admin = await findAdminByUsername(username);
-      if (!admin) {
-        // Don't reveal if username exists - constant time response
-        await new Promise(resolve => setTimeout(resolve, Math.random() * 100 + 50)); // Random delay
-        return res.status(401).json({ success: false, error: "Invalid credentials" });
-      }
-
-      const isValidPassword = await verifyPassword(password, admin.password);
-      if (!isValidPassword) {
-        return res.status(401).json({ success: false, error: "Invalid credentials" });
-      }
+      const email = username.trim().toLowerCase();
+      const admin = managers.has(email) ? await findAdminByUsername(email) : null;
+      const valid = await verifyPassword(password, admin?.password ?? "$2b$12$Q7yEDC2.uJ7LD8F5BqiIGeH9Gd6jbz6a5do.1VBiBWUY0qNpGWKgu");
+      if (!admin || !valid) return res.status(401).json({success:false,error:"Invalid credentials"});
 
       req.session.regenerate((error) => {
         if (error) {
@@ -1686,6 +1697,7 @@ async function startServer() {
         }
 
         req.session.adminId = admin.id;
+        req.session.managerStamp = stamp(admin);
         delete req.session.portalAccountId;
         delete req.session.portalKind;
         req.session.save((saveError) => {
@@ -1718,7 +1730,7 @@ async function startServer() {
   });
 
   app.get("/api/auth/status", (req, res) => {
-    res.json({ authenticated: !!req.session.adminId });
+    res.json({ authenticated: !!req.session.adminId, manager: res.locals.manager });
   });
 
   app.post("/api/auth/change-password", requireAuth, async (req, res) => {
@@ -1746,11 +1758,12 @@ async function startServer() {
       }
 
       const hashedPassword = await hashPassword(newPassword);
-      await prisma.admin.update({
+      const changed = await prisma.admin.update({
         where: { id: admin.id },
         data: { password: hashedPassword },
       });
 
+      req.session.managerStamp = stamp(changed);
       res.json({ success: true, message: "Password changed successfully" });
     } catch (error) {
       console.error("Password change error:", error);

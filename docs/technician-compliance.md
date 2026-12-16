@@ -4,7 +4,7 @@ This release is for review on isolated staging. Production is out of scope. Roll
 
 ## Access
 
-Set FMD_COMPLIANCE_ADMIN_IDS to a comma-separated list of approved Admin.id values for the current environment. An empty list denies access. No passwords, email addresses or technician IDs belong here. The administrator session and this role are both required for recruitment review, delivery, supporting files and the compliance desk. Public incident reports are unverified claims. Corroborate privately, avoid unnecessary personal information and document any action. A report alone never suspends an account or changes pay.
+Only the two management email identities in server/auth.ts can use the management system. Each needs a separate Admin row with a bcrypt password hash. Provision both before deploying. Never reuse customer credentials. Changing an account email or password invalidates prior sessions on the next request. Both managers have equal access. Public incident reports are unverified claims. Corroborate privately, avoid unnecessary personal information and document any action. A report alone never suspends an account or changes pay.
 
 ## Review sequence
 

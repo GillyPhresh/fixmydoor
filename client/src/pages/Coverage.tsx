@@ -88,7 +88,7 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
   }
   return (
     <>
-      <PublicHeader />
+      {!staff && <PublicHeader />}
       <main className="cm-shell fd-coverage">
         <h1>
           {staff

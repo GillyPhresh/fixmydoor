@@ -25,11 +25,7 @@ export const agreement = {
   policyVersion: z.literal(policyVersion),
 };
 export const complianceRole: RequestHandler = (req, res, next) => {
-  const ids = (process.env.FMD_COMPLIANCE_ADMIN_IDS || "")
-    .split(",")
-    .map(v => v.trim())
-    .filter(Boolean);
-  if (!req.session.adminId || !ids.includes(String(req.session.adminId))) {
+  if (!req.session.adminId || !res.locals.manager) {
     res
       .status(403)
       .json({ error: "Compliance administrator access required." });

@@ -5,7 +5,10 @@ export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12); // Increased rounds for better security
 }
 
-export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+export async function verifyPassword(
+  password: string,
+  hash: string
+): Promise<boolean> {
   return bcrypt.compare(password, hash);
 }
 
@@ -15,7 +18,9 @@ export async function createAdminUser(username: string, password: string) {
     throw new Error("Password must be at least 8 characters long");
   }
   if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password)) {
-    throw new Error("Password must contain at least one uppercase letter, one lowercase letter, and one number");
+    throw new Error(
+      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
+    );
   }
 
   const hashedPassword = await hashPassword(password);
@@ -33,29 +38,8 @@ export async function findAdminByUsername(username: string) {
   });
 }
 
-export async function initializeAdminUser() {
-  try {
-    const existingAdmin = await prisma.admin.findFirst();
-    if (!existingAdmin) {
-      // Only create default admin if explicitly requested via environment variable
-      const createDefaultAdmin = process.env.CREATE_DEFAULT_ADMIN === "true";
-      if (createDefaultAdmin) {
-        const defaultUsername = process.env.DEFAULT_ADMIN_USERNAME || "admin";
-        const defaultPassword = process.env.DEFAULT_ADMIN_PASSWORD;
-
-        if (!defaultPassword) {
-          console.error("DEFAULT_ADMIN_PASSWORD environment variable is required when CREATE_DEFAULT_ADMIN=true");
-          return;
-        }
-
-        await createAdminUser(defaultUsername, defaultPassword);
-        console.log(`Default admin user created: ${defaultUsername}`);
-        console.log("[WARNING] Change the default password immediately after first login.");
-      } else {
-        console.log("No admin user exists. Set CREATE_DEFAULT_ADMIN=true and provide DEFAULT_ADMIN_PASSWORD to create one.");
-      }
-    }
-  } catch (error) {
-    console.error("Error initializing admin user:", error);
-  }
-}
+// Identity is server-owned. A matching customer or technician email grants no access.
+export const managers = new Map([
+  ["ampofor55@gmail.com", { name: "Richard Ampofo", title: "CEO" }],
+  ["gilbertasare01@gmail.com", { name: "Gilbert Asare Marfo", title: "CTO" }],
+]);

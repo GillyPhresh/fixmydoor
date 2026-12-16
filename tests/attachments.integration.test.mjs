@@ -136,13 +136,14 @@ before(async () => {
   const appPort = portProbe.address().port;
   await new Promise(resolve => portProbe.close(resolve));
   const { createAdminUser } = await import("../server/auth.ts");
-  await createAdminUser("synthetic-admin", "SyntheticPass2026");
+  await createAdminUser("gilbertasare01@gmail.com", "OtherSynthetic2026!");
+  await createAdminUser("former-admin", "FormerSynthetic2026!");
+  await createAdminUser("ampofor55@gmail.com", "SyntheticPass2026");
   appUrl = `http://127.0.0.1:${appPort}`;
   appProcess = spawn(process.execPath, ["--import", "tsx", "server/index.ts"], {
     cwd: process.cwd(),
     env: {
       ...process.env,
-      FMD_COMPLIANCE_ADMIN_IDS: (await prisma.admin.findUniqueOrThrow({where:{username:"synthetic-admin"}})).id,
       FMD_SANDBOX_SIGNING_SECRET: sandboxSigningKey,
       PORT: String(appPort),
       NODE_ENV: "test",
@@ -405,10 +406,21 @@ test("private image route requires staff and public paths deny orphan files", as
 });
 
 test("real app preserves booking, tracking, admin auth, and private-photo workflows", async () => {
+  for (const [username,password,status] of [["former-admin","FormerSynthetic2026!",401],[" GILBERTASARE01@gmail.com ","OtherSynthetic2026!",200]]) {
+    const result = await fetch(appUrl+"/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+    assert.equal(result.status,status);
+    if(status===200){
+      const headers={cookie:result.headers.get("set-cookie").split(";")[0]};
+      assert.equal((await fetch(appUrl+"/api/admin/compliance",{headers})).status,200);
+      const account=await prisma.admin.findUniqueOrThrow({where:{username:username.trim().toLowerCase()}});
+      await prisma.admin.update({where:{id:account.id},data:{username:"retired"}});
+      assert.equal((await fetch(appUrl+"/api/admin/compliance",{headers})).status,401);
+    }
+  }
   const badLogin = await fetch(`${appUrl}/api/auth/login`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: "synthetic-admin", password: "wrong" }),
+    body: JSON.stringify({ username: "ampofor55@gmail.com", password: "wrong" }),
   });
   assert.equal(badLogin.status, 401);
   assert.equal((await fetch(`${appUrl}/api/bookings`)).status, 401);
@@ -417,7 +429,7 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      username: "synthetic-admin",
+      username: "ampofor55@gmail.com",
       password: "SyntheticPass2026",
     }),
   });
@@ -805,7 +817,7 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      username: "synthetic-admin",
+      username: "ampofor55@gmail.com",
       password: "SyntheticPass2026",
     }),
   });
@@ -861,7 +873,7 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      username: "synthetic-admin",
+      username: "ampofor55@gmail.com",
       password: "SyntheticPass2026",
     }),
   });

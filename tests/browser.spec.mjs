@@ -195,10 +195,10 @@ test("staff can review nationwide demand and regional coverage controls on mobil
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/admin");
-  await page.getByLabel("Username", { exact: true }).fill(process.env.FMD_ADMIN_USER);
+  await page.getByLabel("Email address", { exact: true }).fill(process.env.FMD_ADMIN_USER);
   await page.getByLabel("Password", { exact: true }).fill(process.env.FMD_ADMIN_PASSWORD);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Welcome,/ })).toBeVisible();
   await page.goto("/admin/coverage");
   await expect(
     page.getByRole("heading", { name: "Regional service controls" })

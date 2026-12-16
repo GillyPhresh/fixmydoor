@@ -90,9 +90,9 @@ app.use(session({ name: "fixmydoor.sid", secret: "synthetic-test-session-secret-
 const staffAuth = (req, res, next) => {
   if (req.get("x-test-staff") !== "synthetic-staff-only") { res.sendStatus(401); return; }
   req.session.adminId = "synthetic-staff";
+  res.locals.manager = {name:"Test manager", title:"CEO"};
   next();
 };
-process.env.FMD_COMPLIANCE_ADMIN_IDS="synthetic-staff";
 const { registerCompliance } = await import("../server/compliance.ts");
 registerCompliance(app,staffAuth);
 registerCommercial(app, staffAuth);

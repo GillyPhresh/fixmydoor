@@ -646,25 +646,25 @@ function getSecurityAuthorizationService(repairType?: string) {
 }
 
 export default function Admin() {
-  const [authenticated, setAuthenticated] = useState(false);
-  const [loginData, setLoginData] = useState({ username: "", password: "" });
-  const [loginLoading, setLoginLoading] = useState(false);
+  const query = new URLSearchParams(location.search);
+  const authenticated = true;
+
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [workflowFilter, setWorkflowFilter] = useState<string>("ALL");
+  const [search, setSearch] = useState(query.get("q") || "");
+  const [statusFilter, setStatusFilter] = useState<string>(query.get("status")||"ALL");
+  const [workflowFilter, setWorkflowFilter] = useState<string>(query.get("flow")||"ALL");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [bookingDraft, setBookingDraft] = useState<BookingUpdateRequest>({});
-  const [manualBookingDialogOpen, setManualBookingDialogOpen] = useState(false);
+  const [manualBookingDialogOpen, setManualBookingDialogOpen] = useState(query.get("add")==="1");
   const [manualBookingDraft, setManualBookingDraft] = useState<ManualBookingRequest>(emptyManualBookingDraft);
   const [manualBookingLoading, setManualBookingLoading] = useState(false);
   const [statusUpdateLoading, setStatusUpdateLoading] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reviewImportDraft, setReviewImportDraft] = useState({
     name: "",
@@ -700,7 +700,7 @@ export default function Admin() {
   const [visitorSubscriberCount, setVisitorSubscriberCount] = useState(0);
   const [adminSubscriberCount, setAdminSubscriberCount] = useState(0);
   const [pushNotifications, setPushNotifications] = useState<PushNotificationLogEntry[]>([]);
-  const [activeMobileSection, setActiveMobileSection] = useState<MobileAdminSection>("jobs");
+  const [activeMobileSection, setActiveMobileSection] = useState<MobileAdminSection>(mobileAdminSections.find(item=>item.value===query.get("tab"))?.value ?? (location.pathname==="/admin/notify"?"alerts":"jobs"));
   const [smsSelectedBookingIds, setSmsSelectedBookingIds] = useState<string[]>([]);
   const [smsManualNumbers, setSmsManualNumbers] = useState("");
   const [smsMessage, setSmsMessage] = useState("Hello, this is FixMyDoor Services. We are contacting you about your door, furniture, or hardware request.");
@@ -729,10 +729,6 @@ export default function Admin() {
   const [dismissedReminderWatchKey, setDismissedReminderWatchKey] = useState(() => (
     typeof window === "undefined" ? "" : window.localStorage.getItem(ADMIN_REMINDER_WATCH_DISMISS_KEY) || ""
   ));
-
-  useEffect(() => {
-    checkAuthStatus();
-  }, []);
 
   useEffect(() => {
     const supported = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
@@ -808,58 +804,6 @@ export default function Admin() {
     }
   }, [contentItems, ownerPhotoDialogOpen]);
 
-  const checkAuthStatus = async () => {
-    try {
-      const response = await axios.get("/api/auth/status");
-      setAuthenticated(response.data.authenticated);
-    } catch (err) {
-      setAuthenticated(false);
-      setBookings([]);
-      setStats(null);
-    }
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginLoading(true);
-    try {
-      await axios.post("/api/auth/login", loginData);
-      setAuthenticated(true);
-      toast.success("Logged in successfully");
-    } catch (err: any) {
-      if (axios.isAxiosError(err) && !err.response) {
-        toast.error("Poor network. Check your internet connection and try again.");
-      } else if (axios.isAxiosError(err) && err.response?.status === 401) {
-        toast.error("Invalid username or password.");
-      } else if (axios.isAxiosError(err) && err.response?.status === 429) {
-        toast.error("Too many login attempts. Please wait and try again.");
-      } else {
-        toast.error(err?.response?.data?.error || "Login failed. Please try again.");
-      }
-    } finally {
-      setLoginLoading(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      await axios.post("/api/auth/logout");
-      setAuthenticated(false);
-      setBookings([]);
-      setStats(null);
-      setError(null);
-      setSelectedBooking(null);
-      setBookingDraft({});
-      setReviews([]);
-      setContentItems([]);
-      setEmailStatus(null);
-      setCurrentPage(1);
-      toast.success("Logged out successfully");
-    } catch (err) {
-      toast.error("Failed to logout");
-    }
-  };
-
   const fetchStats = async () => {
     try {
       const response = await axios.get("/api/stats");
@@ -886,7 +830,7 @@ export default function Admin() {
       setError(null);
     } catch (err: any) {
       if (err?.response?.status === 401) {
-        setAuthenticated(false);
+        location.reload();
         setBookings([]);
         setStats(null);
         setError(null);
@@ -1830,107 +1774,6 @@ export default function Admin() {
     }
   };
 
-  if (!authenticated) {
-    return (
-      <div className="flex min-h-screen max-w-full flex-col items-center justify-center overflow-x-hidden bg-gradient-to-br from-[#f7efe5] via-white to-[#f3dfc7] px-4 py-8 text-center">
-        <Card className="w-full max-w-md overflow-hidden border-[#dec4a3] bg-white/95 shadow-[0_24px_70px_rgba(66,40,18,0.14)]">
-          <CardHeader className="items-center px-4 pb-4 pt-6 text-center sm:px-6">
-            <div className="relative mx-auto mb-2 inline-flex items-center justify-center overflow-hidden rounded-[22px] border border-[#d6b88c] bg-[#FAF6F0] px-4 py-3 shadow-[0_18px_42px_rgba(66,40,18,0.16)] ring-1 ring-white/80 sm:px-5 sm:py-4">
-              <div className="pointer-events-none absolute inset-x-4 top-2 h-1 rounded-full bg-gradient-to-r from-transparent via-[#D4A574] to-transparent" />
-              <img
-                src="/fixmydoor-official-logo.png?v=20261211"
-                alt="FixMyDoor logo"
-                className="relative block h-auto w-[230px] max-w-[78vw] object-contain drop-shadow-[0_10px_18px_rgba(66,40,18,0.16)] sm:w-[260px]"
-              />
-            </div>
-            <CardTitle className="mt-3 text-2xl font-display text-secondary">Admin Login</CardTitle>
-            <p className="max-w-xs text-sm text-muted-foreground">
-              FixMyDoor Services booking dashboard for customer requests, reviews, service content, and follow-up.
-            </p>
-            <Button
-              type="button"
-              onClick={installAdminApp}
-              variant="outline"
-              className="mt-3 h-10 rounded-2xl border-[#d6b88c] bg-white px-4 text-xs font-black text-secondary shadow-sm hover:border-primary hover:text-primary"
-            >
-              <Download className="mr-2 h-4 w-4" />
-              {adminStandalone ? "Admin App Open" : "Install Admin App"}
-            </Button>
-          </CardHeader>
-          <CardContent className="p-4 pt-0 md:p-6 md:pt-0">
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <Label htmlFor="username">Username</Label>
-                <Input
-                  id="username"
-                  type="text"
-                  value={loginData.username}
-                  onChange={(e) => setLoginData({ ...loginData, username: e.target.value })}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={loginData.password}
-                  onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
-                  required
-                />
-              </div>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-2 text-sm font-semibold text-[#8a5a2d] underline-offset-4 transition hover:text-primary hover:underline"
-                  >
-                    <KeyRound className="h-4 w-4" />
-                    Forgot password?
-                  </button>
-                </DialogTrigger>
-                <DialogContent className="max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Forgot admin password?</DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-                    <p>
-                      For security, the admin password cannot be reset from this public login page.
-                    </p>
-                    <p>
-                      Use the current admin account to change it inside the dashboard, or update the admin password securely from the website server environment.
-                    </p>
-                    <a
-                      href="mailto:booking@fixmydoor.ca?subject=FixMyDoor%20Services%20admin%20password%20help"
-                      className="inline-flex items-center gap-2 rounded-2xl bg-primary px-4 py-2 font-bold text-white transition hover:bg-primary/90"
-                    >
-                      <Mail className="h-4 w-4" />
-                      Contact FixMyDoor Services support
-                    </a>
-                  </div>
-                </DialogContent>
-              </Dialog>
-              <Button type="submit" className="w-full" disabled={loginLoading}>
-                {loginLoading ? "Logging in..." : "Login"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen max-w-full items-center justify-center overflow-x-hidden bg-background">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p>Loading bookings...</p>
-        </div>
-      </div>
-    );
-  }
-
   if (error) {
     return (
       <div className="flex min-h-screen max-w-full items-center justify-center overflow-x-hidden bg-background">
@@ -1977,7 +1820,7 @@ export default function Admin() {
     .join("|");
   const showReminderWatch = reminderWatchBookings.length > 0 && reminderWatchKey !== dismissedReminderWatchKey;
   const managerContentItems = contentItems.filter((item) => item.category !== "ownerProfile");
-  const mobileSectionClass = (section: MobileAdminSection) => activeMobileSection === section ? "" : "max-xl:hidden";
+  const mobileSectionClass = (section: MobileAdminSection) => activeMobileSection === section ? "" : "hidden";
   const showMobileSection = (section: MobileAdminSection, target: string) => {
     setActiveMobileSection(section);
     window.setTimeout(() => {
@@ -1985,89 +1828,13 @@ export default function Admin() {
     }, 50);
   };
 
-  if (window.location.pathname === "/admin/commercial") return <Commercial />;
-
   return (
-    <div className="admin-dashboard-shell min-h-screen max-w-full overflow-x-hidden bg-[#f7efe4]">
-      <MobileDock label="Operations shortcuts" links={[
-        { href: "/admin", label: "Dashboard", icon: House },
-        { href: "/admin/commercial#bookings", label: "Requests", icon: ClipboardList },
-        { href: "/admin/recruitment", label: "Technicians", icon: HardHat },
-        { href: "/admin/coverage", label: "Coverage", icon: MapPin },
-      ]}/>
-      <nav className="fd-staff-rail" aria-label="Operations navigation">
-        <a className="fd-staff-brand" href="/admin"><Wordmark/></a>
-        <strong>Operations platform</strong>
-        {[["/admin","Dashboard"],["/admin/commercial#customers","Customers"],["/admin/commercial#bookings","Service requests"],
-          ["/admin/commercial#quotes","Quotations"],["/admin/commercial#delivery","Job dispatch"],["/admin/commercial#properties","Properties"],
-          ["/admin/commercial#invoices","Invoices & payments"],["/admin/recruitment","Technician applications"],
-          ["/admin/opportunities","Opportunity finder"],["/admin/portals","Portal access"]].map(([href,label])=><a href={href} key={label}>{label}</a>)}
-      </nav>
-      <div className="container mx-auto w-full max-w-[1320px] min-w-0 overflow-x-hidden px-3 py-4 sm:px-4 md:py-8">
-        <div className="fd-admin-header relative mb-4 overflow-hidden rounded-[24px] border border-[#ead8bf] bg-white/90 p-4 text-center shadow-[0_24px_70px_rgba(66,40,18,0.10)] md:mb-6 md:rounded-3xl md:p-6">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#6B4423] via-[#D4A574] to-[#6B4423]" />
-          <div className="mx-auto flex max-w-xl flex-col items-center gap-2.5 md:gap-3">
-            <div className="relative overflow-hidden rounded-[22px] border border-[#d6b88c] bg-[#FAF6F0] px-4 py-3 shadow-[0_18px_42px_rgba(66,40,18,0.14)] ring-1 ring-white/80 md:px-6 md:py-4">
-              <div className="pointer-events-none absolute inset-x-4 top-2 h-1 rounded-full bg-gradient-to-r from-transparent via-[#D4A574] to-transparent" />
-              <img
-                src="/fixmydoor-official-logo.png?v=20261211"
-                alt="FixMyDoor logo"
-                className="relative h-auto w-[100px] max-w-[44vw] object-contain drop-shadow-[0_10px_18px_rgba(66,40,18,0.16)] md:w-[145px]"
-              />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8a5a2d] md:text-sm md:tracking-[0.22em]">
-                FixMyDoor Services
-              </p>
-              <h1 className="text-2xl font-display font-bold text-secondary md:text-4xl">
-                Admin Dashboard
-              </h1>
-              <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-foreground/70 md:text-base">
-                Manage bookings, customer requests, reviews, website content, and alerts.
-              </p>
-            </div>
-          </div>
-          <div className="mx-auto mt-4 grid w-full max-w-[34rem] grid-cols-2 gap-2 rounded-[22px] border border-[#ead8bf] bg-[#fffaf2]/90 p-2 shadow-[0_16px_38px_rgba(66,40,18,0.12)] md:max-w-[45rem] md:grid-cols-4">
-            <a className="rounded-2xl bg-secondary p-2 text-sm font-bold text-white" href="/admin/commercial">Service management</a>
-            <a className="rounded-2xl border p-2 text-sm font-bold" href="/admin/opportunities">Opportunity finder</a>
-            <Button type="button" onClick={installAdminApp} variant="outline" className="h-10 justify-center rounded-2xl bg-white/95 px-2 text-xs font-black shadow-sm sm:text-sm">
-              <Download className="w-4 h-4 mr-2" />
-              <span>{adminStandalone ? "App Open" : "Install App"}</span>
-            </Button>
-            <Button
-              type="button"
-              onClick={enableAdminNotifications}
-              variant={adminNotificationsEnabled ? "default" : "outline"}
-              className={`h-10 justify-center rounded-2xl px-2 text-xs font-black shadow-sm sm:text-sm ${adminNotificationsEnabled ? "bg-[#6B4423] text-white hover:bg-[#543218]" : "bg-white/95"}`}
-              disabled={adminNotificationLoading}
-            >
-              <Bell className="w-4 h-4 mr-2" />
-              {adminNotificationLoading ? "Enabling..." : adminNotificationsEnabled ? "Alerts On" : "Alerts"}
-            </Button>
-            <Button type="button" onClick={refreshDashboard} variant="outline" className="h-10 justify-center rounded-2xl bg-white/95 px-2 text-xs font-black shadow-sm sm:text-sm" disabled={dashboardRefreshing}>
-              <RefreshCw className={`mr-2 h-4 w-4 ${dashboardRefreshing ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-            <Button onClick={handleLogout} variant="outline" className="h-10 justify-center rounded-2xl bg-white/95 text-xs font-black shadow-sm sm:text-sm">
-              <LogOut className="w-4 h-4 mr-2" />
-              Logout
-            </Button>
-          </div>
-        </div>
-
-        <div className="sticky top-2 z-20 mb-4 grid grid-cols-3 gap-1.5 rounded-2xl border border-[#ead8bf] bg-white/95 p-1.5 shadow-[0_14px_35px_rgba(66,40,18,0.12)] backdrop-blur xl:hidden">
-          {mobileAdminSections.map(({ label, value, target }) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => showMobileSection(value, target)}
-              className={`rounded-xl px-2 py-2 text-[0.68rem] font-black transition ${activeMobileSection === value ? "bg-[#6B4423] text-white shadow-sm" : "bg-[#fff6ea] text-[#6B4423]"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
+    <div className="mg-tools">
+      <div>
+        <div className="mg-toolhead"><h1>{activeMobileSection==="overview"?"Settings":mobileAdminSections.find(item=>item.value===activeMobileSection)?.label}</h1>
+        <Button onClick={refreshDashboard} disabled={dashboardRefreshing}><RefreshCw size={16}/> Refresh</Button></div>
+        {loading && <p role="status">Updating requests…</p>}
+        {activeMobileSection==="overview" && <div className="flex flex-wrap gap-2 mb-4"><Button onClick={installAdminApp}><Download size={16}/> Install app</Button><Button onClick={enableAdminNotifications} disabled={adminNotificationLoading}>Browser alerts</Button></div>}
         {/* Stats Dashboard */}
         {stats && (
           <div className={`${mobileSectionClass("overview")} mb-4 grid grid-cols-3 gap-1.5 md:mb-6 md:grid-cols-3 md:gap-3 xl:grid-cols-6`}>

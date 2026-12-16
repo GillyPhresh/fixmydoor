@@ -24,7 +24,7 @@ const RecruitmentReviewPage = lazy(() => import("./pages/Recruitment").then(modu
 const TechnicianApplicationPage = lazy(() => import("./pages/Recruitment").then(module => ({ default: module.TechnicianApplicationPage })));
 const ServiceDivisions = lazy(() => import("./pages/ServiceDivisions"));
 const Home = lazy(() => import("./pages/Home"));
-const Admin = lazy(() => import("./pages/Admin"));
+const Admin = lazy(() => import("./pages/Management"));
 const TrackBooking = lazy(() => import("./pages/TrackBooking"));
 const ServicePage = lazy(() => import("./pages/ServicePage"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
@@ -147,7 +147,7 @@ function Router() {
         <Route path={"/privacy-policy"} component={PrivacyPolicyRoute} />
         <Route path={"/terms-and-conditions"} component={TermsConditionsRoute} />
         <Route path={"/admin/commercial"} component={AdminRoute} />
-        <Route path={"/admin/portals"} component={PortalAdmin} />
+        <Route path={"/admin/portals"}><Admin><PortalAdmin/></Admin></Route>
         <Route path={"/admin"} component={AdminRoute} />
         <Route path={"/admin/notify"} component={AdminRoute} />
         <Route path={"/track/:token"} component={TrackBookingRoute} />
@@ -160,9 +160,9 @@ function Router() {
         <Route path="/service-report" component={ReportPage}/>
         <Route path="/technician-application" component={TechnicianApplicationPage} />
         <Route path="/coverage"><Coverage/></Route>
-        <Route path="/admin/coverage"><Coverage staff/></Route>
-        <Route path="/admin/opportunities" component={Opportunities}/>
-        <Route path="/admin/recruitment" component={RecruitmentReviewPage} />
+        <Route path="/admin/coverage"><Admin><Coverage staff/></Admin></Route>
+        <Route path="/admin/opportunities"><Admin><Opportunities/></Admin></Route>
+        <Route path="/admin/recruitment"><Admin><RecruitmentReviewPage/></Admin></Route>
         <Route path={"/404"} component={NotFound} />
         {/* Final fallback route */}
         <Route component={NotFound} />

@@ -1,0 +1,386 @@
+import { lazy, useEffect, useState, useRef, type ReactNode } from "react";
+import axios from "axios";
+import {
+  House,
+  Users,
+  HardHat,
+  CalendarDays,
+  Receipt,
+  Menu,
+  LogOut,
+  MapPin,
+  Building2,
+  Video,
+  FileText,
+  ClipboardList,
+  KeyRound,
+  Search,
+  X,
+  Bell,
+  Settings,
+  Star,
+  MessageSquare,
+  Newspaper,
+  Plus,
+  Clock,
+  ChevronRight,
+  ArrowRight,
+  ChartColumn,
+  RefreshCw,
+  ShieldCheck,
+  UserPlus,
+  BriefcaseBusiness,
+  TriangleAlert,
+  CheckCircle2,
+} from "lucide-react";
+import { Wordmark } from "@/components/PublicChrome";
+import "./management.css";
+const Commercial = lazy(() => import("./Commercial"));
+const Admin = lazy(() => import("./Admin"));
+const links = [
+  ["Home", "/admin", House],
+  ["Requests", "/admin?tab=jobs", ClipboardList],
+  ["Bookings", "/admin/commercial#bookings", CalendarDays],
+  ["Dispatch", "/admin/commercial#delivery", HardHat],
+  ["Customers", "/admin/commercial#customers", Users],
+  ["Properties", "/admin/commercial#properties", Building2],
+  ["Quotations", "/admin/commercial#quotes", FileText],
+  ["Invoices", "/admin/commercial#invoices", Receipt],
+  ["Consultations", "/admin/commercial#remote", Video],
+  ["Service overview", "/admin/commercial#overview", ChartColumn],
+  ["Applications", "/admin/recruitment", UserPlus],
+  ["Service areas", "/admin/coverage", MapPin],
+  ["Portal access", "/admin/portals", KeyRound],
+  ["Opportunities", "/admin/opportunities", BriefcaseBusiness],
+  ["Reviews", "/admin?tab=reviews", Star],
+  ["Website", "/admin?tab=content", Newspaper],
+  ["SMS", "/admin?tab=sms", MessageSquare],
+  ["Alerts", "/admin?tab=alerts", Bell],
+  ["Settings", "/admin?tab=overview", Settings],
+] as const;
+type Manager = { name: string; title: string };
+type Entry = {
+  id: string;
+  name: string;
+  repairType: string;
+  status: string;
+  createdAt: string;
+  reminderAt?: string;
+};
+type Counts = {
+  recentBookings: Entry[];
+  recentReminderBookings: Entry[];
+} & Record<string, number>;
+function Dashboard({ manager }: { manager: Manager }) {
+  const [data, setData] = useState<Counts>(),
+    [error, setError] = useState(false),
+    [busy, setBusy] = useState(true);
+  function refresh() {
+    setBusy(true);
+    setError(false);
+    axios
+      .get("/api/stats", { timeout: 12000 })
+      .then(r => setData(r.data))
+      .catch(() => setError(true))
+      .finally(() => setBusy(false));
+  }
+  useEffect(refresh, []);
+  return (
+    <>
+      <div className="mg-intro">
+        <div>
+          <small>
+            {new Date().toLocaleDateString("en-CA", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+          </small>
+          <h1>Welcome, {manager.name.split(" ")[0]}</h1>
+        </div>
+        <button
+          disabled={busy}
+          onClick={refresh}
+          aria-label="Refresh dashboard"
+        >
+          <RefreshCw size={19} />
+        </button>
+      </div>
+      {error && (
+        <p role="alert">
+          Couldn’t refresh requests.{" "}
+          <button onClick={refresh}>Try again</button>
+        </p>
+      )}
+      <div className="mg-counts">
+        {(
+          [
+            ["Requests", "totalBookings", "", ClipboardList],
+            ["Pending", "pendingBookings", "status=PENDING", Clock],
+            ["Urgent", "urgentBookings", "flow=URGENT", TriangleAlert],
+            ["This week", "thisWeekBookings", "flow=THIS_WEEK", CalendarDays],
+            ["Reminders", "dueReminderBookings", "flow=REMINDERS", Bell],
+            [
+              "Completed",
+              "completedBookings",
+              "status=COMPLETED",
+              CheckCircle2,
+            ],
+          ] as const
+        ).map(([title, key, q, Icon]) => (
+          <a key={key} href={"/admin?tab=jobs&" + q}>
+            <Icon />
+            <span>
+              {title}
+              <strong>{data?.[key] ?? "—"}</strong>
+            </span>
+          </a>
+        ))}
+      </div>
+      <section className="mg-actions">
+        <h2>Quick actions</h2>
+        <div>
+          {(
+            [
+              ["New request", "/admin?tab=overview&add=1", Plus],
+              ["Assign job", links[3][1], HardHat],
+              ["Quotations", links[6][1], FileText],
+              ["Add customer", "/admin/commercial#newCustomer", UserPlus],
+              ["Invoices", links[7][1], Receipt],
+              ["Applications", links[10][1], ShieldCheck],
+            ] as const
+          ).map(([title, path, Icon]) => (
+            <a key={title} href={path}>
+              <Icon />
+              {title}
+            </a>
+          ))}
+        </div>
+      </section>
+      <div className="mg-lists">
+        {(["recentBookings", "recentReminderBookings"] as const).map(
+          (key, i) => (
+            <section key={key}>
+              <header>
+                <h2>{i ? "Follow-ups" : "Recent requests"}</h2>
+                <a href={"/admin?tab=jobs" + (i ? "&flow=REMINDERS" : "")}>
+                  View all <ArrowRight size={15} />
+                </a>
+              </header>
+              {!data ? (
+                <p role="status">{busy ? "Updating…" : "Unavailable"}</p>
+              ) : !data[key].length ? (
+                <p>{i ? "No upcoming reminders." : "No requests yet."}</p>
+              ) : (
+                data[key].map(b => (
+                  <a
+                    className="mg-line"
+                    key={b.id}
+                    href={"/admin/commercial#booking/" + b.id}
+                  >
+                    <b>{b.name.slice(0, 1)}</b>
+                    <span>
+                      {b.name}
+                      <small>
+                        {b.repairType.replaceAll("-", " ")} ·{" "}
+                        {new Date(
+                          b.reminderAt || b.createdAt
+                        ).toLocaleDateString("en-CA", {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </small>
+                    </span>
+                    <em>{b.status.replaceAll("_", " ").toLowerCase()}</em>
+                    <ChevronRight size={16} />
+                  </a>
+                ))
+              )}
+            </section>
+          )
+        )}
+      </div>
+    </>
+  );
+}
+export default function Management({ children }: { children?: ReactNode }) {
+  const [user, setUser] = useState<Manager | null>(),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [hash, setHash] = useState(location.hash);
+  const drawer = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const update = () => {
+      setHash(location.hash);
+      drawer.current?.close();
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", update);
+    axios
+      .get("/api/auth/status", { timeout: 12000 })
+      .then(r => setUser(r.data.manager || null))
+      .catch(() => {
+        setUser(null);
+        setError("Connection failed. Please try signing in again.");
+      });
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  if (user === undefined)
+    return (
+      <div className="mg-wait" role="status">
+        Opening management…
+      </div>
+    );
+  if (!user)
+    return (
+      <main className="mg-login">
+        <form
+          onSubmit={async e => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            setBusy(true);
+            setError("");
+            try {
+              await axios.post("/api/auth/login", Object.fromEntries(data), {
+                timeout: 15000,
+              });
+              location.reload();
+            } catch (e) {
+              setError(
+                axios.isAxiosError(e) && e.response?.status === 429
+                  ? "Too many attempts. Please wait 15 minutes."
+                  : "Sign-in failed. Check your email and password and try again."
+              );
+              setBusy(false);
+            }
+          }}
+        >
+          <Wordmark />
+          <h1>Management sign-in</h1>
+          <p>Access your FixMyDoor operations.</p>
+          <label>
+            Email address
+            <input
+              required
+              name="username"
+              type="email"
+              autoComplete="username"
+            />
+          </label>
+          <label>
+            Password
+            <input
+              required
+              name="password"
+              type="password"
+              autoComplete="current-password"
+            />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <button disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"} <ArrowRight size={18} />
+          </button>
+        </form>
+      </main>
+    );
+  const path = location.pathname,
+    tab = new URLSearchParams(location.search).get("tab");
+  const url =
+    path === "/admin/commercial"
+      ? path + (hash.split("/")[0] || "#overview")
+      : path + (tab ? "?tab=" + tab : "");
+  const items = links.map(([label, href, Icon]) => (
+    <a key={href} href={href} aria-current={url === href ? "page" : undefined}>
+      <Icon size={19} />
+      {label}
+    </a>
+  ));
+  const nav = (
+    <>
+      <a className="mg-brand" href="/admin">
+        <Wordmark />
+      </a>
+      <small>Operations</small>
+      {items}
+      <button
+        onClick={async () => {
+          try {
+            await axios.post("/api/auth/logout");
+            location.assign("/admin");
+          } catch {
+            window.alert("Unable to sign out. Please retry.");
+          }
+        }}
+      >
+        <LogOut size={18} />
+        Sign out
+      </button>
+    </>
+  );
+  return (
+    <div className="mg">
+      <nav className="mg-rail">{nav}</nav>
+      <dialog ref={drawer}>
+        <button onClick={() => drawer.current?.close()} aria-label="Close menu">
+          <X />
+        </button>
+        <nav>{nav}</nav>
+      </dialog>
+      <header className="mg-bar">
+        <button
+          aria-label="Open menu"
+          onClick={() => drawer.current?.showModal()}
+        >
+          <Menu />
+        </button>
+        <a href="/admin">
+          <Wordmark />
+        </a>
+        <form action="/admin">
+          <Search size={18} />
+          <input type="hidden" name="tab" value="jobs" />
+          <input
+            name="q"
+            placeholder="Search service requests"
+            aria-label="Search service requests"
+          />
+        </form>
+        <a href="/admin?tab=jobs&flow=REMINDERS" aria-label="Reminders">
+          <Bell size={21} />
+        </a>
+        <button
+          onClick={() => drawer.current?.showModal()}
+          aria-label="Account menu"
+        >
+          <b>
+            {user.name
+              .split(" ")
+              .map(x => x[0])
+              .slice(0, 2)}
+          </b>
+          <span>
+            {user.name}
+            <small>{user.title}</small>
+          </span>
+        </button>
+      </header>
+      <div className="mg-body">
+        {children ??
+          (path === "/admin/commercial" ? (
+            <Commercial />
+          ) : tab || path === "/admin/notify" ? (
+            <Admin />
+          ) : (
+            <Dashboard manager={user} />
+          ))}
+      </div>
+      <nav className="mg-bottom">
+        {items.slice(0, 4)}
+        <button onClick={() => drawer.current?.showModal()}>
+          <Menu size={19} />
+          More
+        </button>
+      </nav>
+    </div>
+  );
+}
