@@ -2667,6 +2667,8 @@ async function startServer() {
       normalizedPath === "/admin/recruitment" ||
       normalizedPath === "/request-a-repair" ||
       normalizedPath === "/technician-application" ||
+      normalizedPath === "/technician-policy" ||
+      normalizedPath === "/service-report" ||
       normalizedPath === "/coverage" ||
       normalizedPath === "/admin/portals" ||
       normalizedPath === "/portal" ||
