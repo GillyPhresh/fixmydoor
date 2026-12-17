@@ -17,7 +17,7 @@ type Booking = { id: string; visitMode: string; repairType: string; status: stri
 type QuoteLine = { id: string; kind: string; description: string; quantity: number; unitCents: number };
 type Quote = { id: string; description: string; status: string; currency: string; expiresOn: string; subtotalCents: number; taxLabel: string; taxCents: number; totalCents: number; version: number; lines: QuoteLine[]; testCheckoutAvailable?: boolean; depositRequest?: { amountCents: number; dueOn: string } | null; job?: { id: string; status: string } | null };
 type InvoicePayment = { id: string; cents: number; method: string; reference: string; createdAt: string };
-type Invoice = { id: string; number: string; description: string; totalCents: number; paidCents: number; balanceCents: number; currency: string; status: string; dueOn: string; lines?: string; onlinePaymentAvailable: boolean; payments: InvoicePayment[] };
+type Invoice = { id: string; number: string; description: string; totalCents: number; paidCents: number; balanceCents: number; currency: string; status: string; dueOn: string; lines?: string; onlinePaymentAvailable: boolean; pendingCents?:number; depositCents?:number; payments: InvoicePayment[] };
 export function printRecordedPayment(invoice: Invoice, payment: InvoicePayment, customer: string, translate: (label: string) => string) {
   const receipt = window.open("", "_blank", "popup,width=620,height=650");
   if (!receipt) return false;
@@ -67,6 +67,10 @@ export type Dashboard = {
 };
 
 const fr: Record<string, string> = {
+  "Pay balance":"Payer le solde","Pay deposit":"Payer l’acompte","Refresh invoice":"Actualiser la facture","Resume checkout":"Reprendre le paiement","Stripe refund":"Remboursement Stripe",
+  "Checkout started. Check payment history before retrying.":"Paiement commencé. Vérifiez l’historique avant de réessayer.",
+  "Secure card payment through Stripe":"Paiement par carte sécurisé avec Stripe",
+  "Checkout unavailable. Refresh the invoice and check payment history before retrying.":"Paiement indisponible. Actualisez la facture et vérifiez l’historique avant de réessayer.",
   "Pay deposit (test mode)": "Payer en mode test", "Stripe test refund": "Remboursement de test Stripe", "Stripe test card": "Carte de test Stripe", "Unable to start test checkout.": "Impossible de lancer le paiement test.", "Requested deposit": "Acompte demandé", "Deposit due": "Date limite de paiement", "Payment receipt": "Reçu de paiement", "Receipt number": "Numéro de reçu", "Print receipt": "Imprimer le reçu", "Allow pop-ups to print the receipt.": "Autorisez les fenêtres contextuelles pour imprimer le reçu.", "Payment history": "Historique des paiements", Cash: "Espèces", Cheque: "Chèque", "Bank transfer": "Virement bancaire", "Invoice total": "Total de la facture", "Amount paid": "Montant payé", "Invoice details": "Détails de la facture", "Due date": "Échéance", "Payment reference": "Référence de paiement", "Issued": "Émise", "Partially paid": "Partiellement payée", "Paid": "Payée", "Voided": "Annulée", "Draft": "Brouillon", "Your approved assignments, availability and work reports.": "Vos mandats approuvés, vos disponibilités et vos rapports de travail.", "Customer portal": "Portail client", "Technician portal": "Portail technicien", "Business portal": "Portail entreprise", "Sign in": "Connexion", "Email address": "Adresse courriel", Password: "Mot de passe", "Full name": "Nom complet", "Create account": "Créer un compte", "Activate your access": "Activer votre accès", "Return to sign in": "Retour à la connexion", "Sign out": "Déconnexion", "English": "English", "Français": "Français", "Welcome back": "Bon retour", "Your services, organized": "Vos services, organisés", "Active services": "Services actifs", "Quotes to review": "Devis à examiner", "Balance due": "Solde dû", Properties: "Propriétés", "Service requests": "Demandes de service", "Request a service": "Demander un service", "Service type": "Type de service", "Visit type": "Type de visite", "On-site service": "Service sur place", "Remote consultation": "Consultation à distance", "Preferred date": "Date souhaitée", "Describe the work": "Décrivez le travail", Submit: "Envoyer", "Your request is in your portal.": "Votre demande est dans votre portail.", Quotations: "Devis", Accept: "Accepter", Decline: "Refuser", Invoices: "Factures", "Online payment is unavailable for this invoice. Contact FixMyDoor to arrange payment.": "Le paiement en ligne n’est pas disponible. Communiquez avec FixMyDoor pour organiser le paiement.", "Service history": "Historique des services", "Communication preferences": "Préférences de communication", "Promotional messages are optional and currently disabled by the business.": "Les communications promotionnelles sont facultatives et désactivées par l’entreprise.", "Save preferences": "Enregistrer les préférences", "Save profile": "Enregistrer le profil", Phone: "Téléphone", "Preferred contact": "Contact préféré", "Choose a property": "Choisir une propriété", "No properties are linked to this account yet.": "Aucune propriété n’est liée à ce compte.", "Contact FixMyDoor to add a property before requesting service.": "Communiquez avec FixMyDoor pour ajouter une propriété avant de demander un service.", "Assigned work": "Travaux assignés", Availability: "Disponibilité", Available: "Disponible", Unavailable: "Indisponible", "Membership foundation": "Adhésion", "No billing is active. Membership plans are records only.": "Aucune facturation n’est active. Les adhésions sont uniquement des dossiers.", "Accept assignment": "Accepter le mandat", "Decline assignment": "Refuser le mandat", "Start work": "Commencer le travail", "Submit completion report": "Envoyer le rapport de fin", "Work performed": "Travaux effectués", Materials: "Matériaux", "Customer summary": "Résumé client", "Labour minutes": "Minutes de travail", "Upload work photo": "Téléverser une photo du travail", "Before photo": "Photo avant", "After photo": "Photo après", "No assigned work right now.": "Aucun travail assigné pour le moment.", "No requests yet.": "Aucune demande pour le moment.", "No quotations to display.": "Aucun devis à afficher.", "No invoices to display.": "Aucune facture à afficher.", "Request additional work": "Demander un autre service", "Update organization profile": "Mettre à jour le profil de l’entreprise", "Organization": "Entreprise", "Membership role": "Rôle", "Upcoming appointment": "Prochain rendez-vous", "Completed": "Terminé", "Pending": "En attente", "In progress": "En cours", "Contact email changes require staff verification.": "Le changement de courriel nécessite une vérification par le personnel.", "Forgot password?": "Mot de passe oublié?", "Recover account": "Récupérer le compte", "Send recovery instructions": "Envoyer les instructions de récupération", "Set a new password": "Définir un nouveau mot de passe", "Complete password reset": "Terminer la réinitialisation", "Recovery link": "Lien de récupération", "Enter the email address linked to your portal account. If eligible, we will provide a recovery link.": "Saisissez l’adresse courriel associée à votre compte. Si celui-ci est admissible, un lien de récupération vous sera fourni.", "Use the verified recovery link sent for your portal account.": "Utilisez le lien de récupération vérifié envoyé pour votre compte.",
 };
 fr["Respond by"] = "Répondre avant";
@@ -152,11 +156,20 @@ export default function Portal() {
     return () => feed.close();
   }, [account, ready, language, organizationId, loadDashboard]);
 
+  useEffect(()=>{
+    if(!ready || !account || window.location.hash!=="#portal-invoices")return;
+    document.getElementById("portal-invoices")?.scrollIntoView();
+    if(new URLSearchParams(window.location.search).get("payment")!=="return")return;
+    const timers=[2000,6000,15000].map(delay=>setTimeout(()=>void loadDashboard(account,organizationId),delay));
+    return ()=>timers.forEach(clearTimeout);
+  },[ready,account,organizationId,loadDashboard]);
+
   const hydrate = useCallback(async () => {
     try {
       const current = await api<Account>("/api/portal/me");
       setAccount(current);
-      const preferredOrg = current.kind === "ORGANIZATION" ? current.organizations[0]?.id || "" : "";
+      const selected=new URLSearchParams(window.location.search).get("org");
+      const preferredOrg = selected && current.organizations?.some(o=>o.id===selected) ? selected : current.kind === "ORGANIZATION" ? current.organizations[0]?.id || "" : "";
       setOrganizationId(preferredOrg);
       await loadDashboard(current, preferredOrg);
     } catch {
@@ -390,7 +403,7 @@ export default function Portal() {
         </Card>
         <Card id="portal-invoices" title={t("Invoices")}><PaymentNotice/>
           {(dashboard.invoices || []).length ? <div className="portal-stack">
-            {dashboard.invoices?.map(invoice => <InvoiceCard key={invoice.id} invoice={invoice} t={t} customer={dashboard.customer?.name ?? ""} />)}
+            {dashboard.invoices?.map(invoice => <InvoiceCard organizationId={organizationId} key={invoice.id} invoice={invoice} t={t} customer={dashboard.customer?.name ?? ""} />)}
           </div> : <p className="portal-empty">{t("No invoices to display.")}</p>}
         </Card>
         <Card id="portal-history" title={t("Service history")}>
@@ -563,11 +576,25 @@ const invoiceStatuses: Record<string, string> = {
 };
 
 const paymentMethods: Record<string, string> = {
-  STRIPE_TEST_REFUND: "Stripe test refund", STRIPE_TEST: "Stripe test card",
+  STRIPE:"Stripe", STRIPE_REFUND:"Stripe refund", STRIPE_TEST_REFUND: "Stripe test refund", STRIPE_TEST: "Stripe test card",
   BANK_TRANSFER: "Bank transfer", CHEQUE: "Cheque", CASH: "Cash",
 };
 
-function InvoiceCard({ invoice, t, customer }: { invoice: Invoice; t: (label: string) => string; customer: string }) {
+function InvoiceCard({ invoice, t, customer, organizationId }: { organizationId:string; invoice: Invoice; t: (label: string) => string; customer: string }) {
+  const [paying,setPaying]=useState(false);
+  const [issue,setIssue]=useState("");
+  async function pay(cents:number,deposit:boolean){
+    setPaying(true);setIssue("");
+    try{
+      const {data}=await axios.post("/api/portal/invoices/"+encodeURIComponent(invoice.id)+"/checkout",{cents,deposit,organizationId:organizationId||undefined},{timeout:18000});
+      const target=new URL(data.url);
+      if(target.origin!=="https://checkout.stripe.com"||target.username||target.password)throw Error();
+      window.location.assign(target.href);
+    }catch{
+      setIssue(t("Checkout unavailable. Refresh the invoice and check payment history before retrying."));
+      setPaying(false);
+    }
+  }
   const lines = invoiceLines(invoice.lines);
   return <article className="fd-invoice">
     <div className="fd-invoice-heading">
@@ -579,6 +606,15 @@ function InvoiceCard({ invoice, t, customer }: { invoice: Invoice; t: (label: st
       <div><dt>{t("Amount paid")}</dt><dd>{money(invoice.paidCents, invoice.currency)}</dd></div>
       <div><dt>{t("Balance due")}</dt><dd>{money(invoice.balanceCents, invoice.currency)}</dd></div>
     </dl>
+    {invoice.onlinePaymentAvailable && <div style={{display:"grid",gap:10,marginBlock:12}}>
+      <small>{t("Secure card payment through Stripe")} · CAD · {invoice.number}</small>
+      {invoice.pendingCents && <p role="status">{t("Checkout started. Check payment history before retrying.")}</p>}
+      {invoice.depositCents && invoice.depositCents>=50 && invoice.depositCents<invoice.balanceCents && (!invoice.pendingCents||invoice.pendingCents===invoice.depositCents) ?
+        <button className="fd-button fd-button-outline" disabled={paying} onClick={()=>pay(invoice.depositCents!,true)}>{t("Pay deposit")} · {money(invoice.depositCents,"CAD")}</button>:null}
+      {(!invoice.pendingCents||invoice.pendingCents===invoice.balanceCents) && <button className="fd-button fd-hot" disabled={paying} onClick={()=>pay(invoice.balanceCents,false)}>{t(invoice.pendingCents?"Resume checkout":"Pay balance")} · {money(invoice.balanceCents,"CAD")}</button>}
+      {issue && <p role="alert">{issue}</p>}
+      {(issue||invoice.pendingCents) && <button className="portal-secondary" onClick={()=>window.location.reload()}>{t("Refresh invoice")}</button>}
+    </div>}
     <details className="fd-disclosure">
       <summary>{t("Invoice details")}</summary>
       <p className="fd-reference">{invoice.number}</p>

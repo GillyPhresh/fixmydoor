@@ -9,6 +9,11 @@ export async function settleVerifiedStripeCheckout(event: CheckoutEvent) {
       where: { id: event.attemptId },
       include: { invoice: true },
     });
+    // Recover a Stripe response lost in transit using the signed session metadata.
+    if(attempt.provider==="STRIPE" && attempt.status==="PENDING" && !attempt.checkoutSessionId && event.sessionId.startsWith("cs_live_")){
+      await tx.paymentAttempt.update({where:{id:attempt.id},data:{checkoutSessionId:event.sessionId}});
+      attempt.checkoutSessionId=event.sessionId;
+    }
     assertStripeCheckoutMatchesAttempt(event, attempt);
 
     const previous = await tx.paymentEvent.findUnique({ where: { id: event.eventId } });
@@ -38,7 +43,7 @@ export async function settleVerifiedStripeCheckout(event: CheckoutEvent) {
         data: { paidCents, status: paidCents === invoice.totalCents ? "PAID" : "PARTIALLY_PAID" },
       });
       await tx.invoicePayment.create({
-        data: { invoiceId: invoice.id, cents: event.cents, method: "STRIPE_TEST", reference: event.paymentIntentId, actor: "stripe-test-webhook" },
+        data: { invoiceId: invoice.id, cents: event.cents, method: attempt.provider, reference: event.paymentIntentId, actor: attempt.provider === "STRIPE" ? "stripe-webhook" : "stripe-test-webhook" },
       });
     }
     await tx.paymentAttempt.update({
@@ -55,14 +60,14 @@ export async function settleVerifiedStripeCheckout(event: CheckoutEvent) {
   });
 }
 
-export async function reconcileStripeTestRefund(event: Extract<VerifiedStripeEvent, { kind: "REFUND" }>) {
+export async function reconcileStripeTestRefund(event: Extract<VerifiedStripeEvent, { kind: "REFUND" }>, live=false) {
   return prisma.$transaction(async tx => {
     const attempt = await tx.paymentAttempt.findUniqueOrThrow({
       where: { paymentIntentId: event.paymentIntentId },
       include: { invoice: true },
     });
     const invoice = attempt.invoice;
-    if (attempt.provider !== "STRIPE_TEST" || attempt.status !== "SUCCEEDED" || attempt.currency !== "CAD" || invoice.currency !== "CAD" ||
+    if (attempt.provider !== (live ? "STRIPE" : "STRIPE_TEST") || attempt.status !== "SUCCEEDED" || attempt.currency !== "CAD" || invoice.currency !== "CAD" ||
         attempt.cents !== event.cents || event.cumulativeRefundCents > attempt.cents) {
       throw new Error("Stripe refund does not match the settled payment.");
     }
@@ -84,7 +89,7 @@ export async function reconcileStripeTestRefund(event: Extract<VerifiedStripeEve
         data: { paidCents, status: paidCents ? "PARTIALLY_PAID" : "ISSUED" },
       });
       await tx.invoicePayment.create({
-        data: { invoiceId: invoice.id, method: "STRIPE_TEST_REFUND", reference: event.eventId, cents: -delta, actor: "stripe-test-webhook" },
+        data: { invoiceId: invoice.id, method: attempt.provider + "_REFUND", reference: event.eventId, cents: -delta, actor: attempt.provider === "STRIPE" ? "stripe-webhook" : "stripe-test-webhook" },
       });
       await tx.paymentAttempt.update({ where: { id: attempt.id }, data: { refundedCents: event.cumulativeRefundCents } });
     }

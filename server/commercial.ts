@@ -484,7 +484,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
           },
         });
         if (prior) return prior;
-        if (await tx.paymentAttempt.count({ where: { invoiceId: invoice.id, provider: "STRIPE_TEST", status: "PENDING" } })) throw new Conflict("A Stripe test checkout is in progress.");
+        if (await tx.paymentAttempt.count({ where: { invoiceId: invoice.id, provider: {in:["STRIPE_TEST","STRIPE"]}, status: "PENDING" } })) throw new Conflict("A Stripe checkout is in progress.");
         const cents = invoice.totalCents - invoice.paidCents;
         if (
           !["ISSUED", "PARTIALLY_PAID"].includes(invoice.status) ||
@@ -623,7 +623,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
           status: { in: ["DRAFT", "ISSUED"] },
           paidCents: 0,
           payments: { none: {} },
-          attempts: { none: { provider: "STRIPE_TEST", status: "PENDING" } },
+          attempts: { none: { provider: {in:["STRIPE_TEST","STRIPE"]}, status: "PENDING" } },
         },
         data: { status: "VOIDED" },
       });
@@ -721,7 +721,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
     document.getElementById("print").onclick=()=>window.print();
     function line(text){const p=document.createElement("p");p.textContent=text;document.getElementById("details").append(p)}
     const cad=cents=>new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(cents/100);
-    fetch(location.pathname,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})}).then(async r=>{if(!r.ok)throw Error();const v=await r.json();line(v.number);line(v.customerName);line("Issued / Émise "+v.issuedAt.slice(0,10));if(v.gstRegistration)line("GST / TPS "+v.gstRegistration+" "+cad(v.gstCents));if(v.qstRegistration)line("QST / TVQ "+v.qstRegistration+" "+cad(v.qstCents));line(v.description);line("Due / Échéance "+v.dueOn);for(const x of JSON.parse(v.lines))line(x.description+" · "+x.quantity+" × "+cad(x.unitCents));line("Subtotal / Sous-total "+cad(v.subtotalCents));line((v.taxLabel||"Tax / Taxe")+" "+cad(v.taxCents));line("Total CAD "+cad(v.totalCents));line("Paid / Payé "+cad(v.paidCents));line("Balance / Solde "+cad(v.totalCents-v.paidCents));line("Online payment unavailable / Paiement en ligne indisponible")}).catch(()=>line("Link unavailable / Lien indisponible"));
+    fetch(location.pathname,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})}).then(async r=>{if(!r.ok)throw Error();const v=await r.json();line(v.number);line(v.customerName);line("Issued / Émise "+v.issuedAt.slice(0,10));if(v.gstRegistration)line("GST / TPS "+v.gstRegistration+" "+cad(v.gstCents));if(v.qstRegistration)line("QST / TVQ "+v.qstRegistration+" "+cad(v.qstCents));line(v.description);line("Due / Échéance "+v.dueOn);for(const x of JSON.parse(v.lines))line(x.description+" · "+x.quantity+" × "+cad(x.unitCents));line("Subtotal / Sous-total "+cad(v.subtotalCents));line((v.taxLabel||"Tax / Taxe")+" "+cad(v.taxCents));line("Total CAD "+cad(v.totalCents));line("Paid / Payé "+cad(v.paidCents));line("Balance / Solde "+cad(v.totalCents-v.paidCents));if(v.totalCents>v.paidCents){const a=document.createElement("a");a.href="/portal#portal-invoices";a.textContent="View payment options in your account / Consulter les options de paiement";document.body.append(a)}}).catch(()=>line("Link unavailable / Lien indisponible"));
     </script></html>`);
   });
   r.get(
@@ -818,8 +818,8 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
           throw new Conflict(
             "Payment exceeds the open balance or invoice is closed."
           );
-        if (await tx.paymentAttempt.count({ where: { invoiceId: invoice.id, provider: "STRIPE_TEST", status: "PENDING" } })) {
-          throw new Conflict("A Stripe test checkout is in progress for this invoice.");
+        if (await tx.paymentAttempt.count({ where: { invoiceId: invoice.id, provider: {in:["STRIPE_TEST","STRIPE"]}, status: "PENDING" } })) {
+          throw new Conflict("A Stripe checkout is in progress for this invoice.");
         }
         const paidCents = invoice.paidCents + input.cents;
         const saved = await tx.invoice.updateMany({
