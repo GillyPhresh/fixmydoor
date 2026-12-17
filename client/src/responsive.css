@@ -86,3 +86,5 @@
 .fd-public .fd-section-intro h2{font-size:clamp(22px,6vw,28px)}
 .fd-dashboard .portal-header-actions{flex-wrap:wrap;gap:8px}
 }
+.mg-body input[type=file].sr-only{width:1px;height:1px;min-height:0;min-width:0;padding:0;border:0}
+.mg-body label[for="content-flyer-upload"]:has(+ input:focus-visible){outline:3px solid #ad5508;outline-offset:3px}
