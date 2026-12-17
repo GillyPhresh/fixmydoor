@@ -1752,3 +1752,28 @@ dl.fd-review div {
 .fd-public-footer .fd-footer-social {display:grid;grid-template-columns:repeat(6,minmax(0,38px));gap:5px}
 .fd-public-footer .fd-footer-social > :is(a,span) {width:100%;height:38px}
 .fd-public-footer .fd-footer-social > a:focus-visible {outline-color:white}
+
+.fd-public-footer .fd-payment-brands {
+  clear: both;
+  display: grid;
+  grid-template-columns: 1.25fr repeat(4, 1fr);
+  gap: 3%;
+  width: min(100%, 264px);
+  padding-top: 16px;
+  align-items: center;
+}
+.fd-public-footer .fd-payment-brands img {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1.56;
+  object-fit: contain;
+  border-radius: 4px;
+  background: white;
+}
+.fd-public-footer .fd-payment-brands img:first-child {
+  aspect-ratio: 1.95;
+  box-sizing: border-box;
+  padding: 8%;
+}

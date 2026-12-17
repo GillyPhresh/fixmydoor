@@ -1,0 +1,5 @@
+Card icons by Aaron Fagan, Apache 2.0 (see LICENSE.txt)
+https://github.com/aaronfagan/svg-credit-card-payment-icons/tree/master/flat
+Stripe wordmark
+https://commons.wikimedia.org/wiki/File:Stripe_Logo,_revised_2016.svg
+Trademarks belong to their respective owners.

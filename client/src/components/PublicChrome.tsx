@@ -284,6 +284,13 @@ export function PublicFooter() {
           <b>{local("Find service in your area", "Trouver un service dans votre secteur")}</b>
           <p>{local("Enter your postal code to check appointment availability for the work you need.", "Entrez votre code postal pour vérifier les disponibilités pour vos travaux.")}</p>
           <a className="fd-footer-coverage" href="/coverage">{local("Check service coverage", "Vérifier les secteurs desservis")} <ArrowRight aria-hidden="true" /></a>
+          <div className="fd-payment-brands" role="group" aria-label={local("Card payments through Stripe", "Paiements par carte avec Stripe")}>
+            <img src="/payment-brands/stripe.svg" width="54" height="28" alt="Stripe" />
+            <img src="/payment-brands/visa.svg" width="44" height="28" alt="Visa" />
+            <img src="/payment-brands/mastercard.svg" width="44" height="28" alt="Mastercard" />
+            <img src="/payment-brands/amex.svg" width="44" height="28" alt="American Express" />
+            <img src="/payment-brands/discover.svg" width="44" height="28" alt="Discover" />
+          </div>
         </section>
       </div>
       <div className="fd-footer-bottom">
