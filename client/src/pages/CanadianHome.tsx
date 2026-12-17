@@ -153,7 +153,7 @@ export default function CanadianHome() {
           <picture>
             <img alt="" src="/brand-scenes/craft-uniform.svg" fetchPriority="high" width="1903" height="826" />
           </picture>
-          <a className="fd-region" href="/services/regions"><MapPin/>{local("Serving all of Canada","Partout au Canada")}<ArrowRight/></a>
+          <a className="fd-region" href="/coverage"><MapPin/>{local("Serving all of Canada","Partout au Canada")}<ArrowRight/></a>
           <div className="fd-hero-inner">
             <div>
               <span className="fd-ribbon">
@@ -284,10 +284,11 @@ export default function CanadianHome() {
                 "Nous desservons les 10 provinces et les 3 territoires. Vérifiez les disponibilités avec votre code postal."
               )}
             </p>
-            <a href="/services/regions">
+            <a href="/coverage">
               {local("View service areas", "Voir les secteurs")} <ArrowRight />
             </a>
           </div>
+          <a href="/coverage" className="country-link" aria-label={local("Check Canadian coverage","Vérifier la couverture au Canada")}><img alt="" width="310" height="186" src="/brand-scenes/canada.svg" loading="lazy"/></a>
         </section>
         <section className="fd-trust-strip fd-bound" aria-label={local("Why choose FixMyDoor", "Pourquoi choisir FixMyDoor")}>
           <div>

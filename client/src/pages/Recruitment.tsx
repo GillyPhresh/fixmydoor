@@ -65,13 +65,15 @@ export function TechnicianApplicationPage() {
   return <main className="fd-recruit" lang={language} data-no-translate>
     <PublicHeader/>
     <section className="fd-recruit-intro">
+      <img className="recruit-photo" fetchPriority="high" src="/brand-scenes/technician-canada.webp" width="1536" height="1024" alt=""/>
       <div className="fd-wrap">
         <p className="fd-kicker"><Wrench aria-hidden="true" />{local("Technician network", "Réseau de techniciens")}</p>
         <h1>{local("Join the FixMyDoor Technician Network", "Rejoignez le réseau de techniciens FixMyDoor.")}</h1>
         <p>{local("Apply to work with FixMyDoor on repair, installation, and maintenance requests where your skills and service area match.", "Posez votre candidature pour des travaux de réparation, d’installation et d’entretien qui correspondent à vos compétences et à votre secteur.")}</p>
+        <a className="fd-button recruit-start" href="#application">{local("Start application","Commencer ma candidature")} <ArrowRight aria-hidden="true"/></a>
       </div>
     </section>
-    <div className="fd-wrap fd-recruit-layout">
+    <div className="fd-wrap fd-recruit-layout" id="application">
       <section className="fd-surface fd-apply">
         {state === "sent" ? <div className="fd-success" role="status"><CheckCircle2 aria-hidden="true" />
           <h2 tabIndex={-1} ref={confirmation}>{local("Application received.", "Candidature reçue.")}</h2>

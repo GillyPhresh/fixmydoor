@@ -1,4 +1,5 @@
 import "./design.css";
+import "./responsive.css";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";

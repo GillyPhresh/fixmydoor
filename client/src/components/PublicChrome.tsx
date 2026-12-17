@@ -105,7 +105,7 @@ export const sceneAlt = (name: string, language: "en" | "fr" = "en") => {
 export function Wordmark() {
   return (
     <span className="fd-wordmark">
-      <img className="fd-house-mark" src="/fixmydoor-official-logo.png" alt="" />
+      <img className="fd-house-mark" src={location.pathname === "/" ? "/icons/fixmydoor-app-192.png" : "/fixmydoor-official-logo.png"} alt="" />
       <span>
         <b>FixMyDoor</b>
         <small>Services</small>
@@ -280,6 +280,7 @@ export function PublicFooter() {
           <a href="/coverage">{local("Check service availability", "Vérifier la disponibilité")}</a>
         </section>
         <section className="fd-footer-updates">
+          {location.pathname!=="/" && <img className="fd-footer-map" src="/brand-scenes/canada.svg" alt="" width="210" height="128" loading="lazy"/>}
           <b>{local("Find service in your area", "Trouver un service dans votre secteur")}</b>
           <p>{local("Enter your postal code to check appointment availability for the work you need.", "Entrez votre code postal pour vérifier les disponibilités pour vos travaux.")}</p>
           <a className="fd-footer-coverage" href="/coverage">{local("Check service coverage", "Vérifier les secteurs desservis")} <ArrowRight aria-hidden="true" /></a>

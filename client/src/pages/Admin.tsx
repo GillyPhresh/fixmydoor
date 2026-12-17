@@ -685,7 +685,7 @@ export default function Admin() {
     confirmPassword: "",
   });
   const [passwordLoading, setPasswordLoading] = useState(false);
-  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(query.get("action")==="password");
   const [emailTestLoading, setEmailTestLoading] = useState(false);
   const [emailStatusLoading, setEmailStatusLoading] = useState(false);
   const [emailStatus, setEmailStatus] = useState<EmailRuntimeStatus | null>(null);
@@ -1554,8 +1554,8 @@ export default function Admin() {
   const changePassword = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (passwordDraft.newPassword.length < 8) {
-      toast.error("New password must be at least 8 characters long");
+    if (passwordDraft.newPassword.length < 12 || !/[a-z]/.test(passwordDraft.newPassword) || !/[A-Z]/.test(passwordDraft.newPassword) || !/\d/.test(passwordDraft.newPassword) || !/[^A-Za-z0-9]/.test(passwordDraft.newPassword)) {
+      toast.error("Use 12 or more characters with uppercase, lowercase, a number and a symbol.");
       return;
     }
 
@@ -2089,9 +2089,10 @@ export default function Admin() {
                       <span className="hidden sm:inline">Change Password</span>
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-lg">
+                  <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
                     <DialogHeader>
-                      <DialogTitle>Change Admin Password</DialogTitle>
+                      <DialogTitle>Change your password</DialogTitle>
+                      <p className="text-sm text-stone-700">Use at least 12 characters with uppercase and lowercase letters, a number and a symbol. Your other sessions will be signed out.</p>
                     </DialogHeader>
                     <form onSubmit={changePassword} className="space-y-4">
                       <div>
@@ -2113,7 +2114,7 @@ export default function Admin() {
                           value={passwordDraft.newPassword}
                           onChange={(event) => setPasswordDraft((draft) => ({ ...draft, newPassword: event.target.value }))}
                           autoComplete="new-password"
-                          minLength={8}
+                          minLength={12}
                           required
                         />
                       </div>
@@ -2125,7 +2126,7 @@ export default function Admin() {
                           value={passwordDraft.confirmPassword}
                           onChange={(event) => setPasswordDraft((draft) => ({ ...draft, confirmPassword: event.target.value }))}
                           autoComplete="new-password"
-                          minLength={8}
+                          minLength={12}
                           required
                         />
                       </div>

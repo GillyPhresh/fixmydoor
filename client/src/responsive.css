@@ -1,0 +1,88 @@
+/* Shared layout for public pages, booking and account workspaces. */
+:is(.fd-public,.fd-recruit,.portal-page,.cm-shell,.mg) :is(button,a,input,textarea,select){touch-action:manipulation}
+:is(.fd-public,.fd-recruit,.portal-page,.cm-shell,.mg) :is(button,a,input,textarea,select):focus-visible{outline:3px solid #bd6308;outline-offset:3px}
+:is(.fd-public,.fd-recruit,.portal-page,.mg) :is(fieldset,article,section,form,label,aside){min-width:0}
+:is(.fd-public,.fd-recruit,.portal-page,.mg) :is(h1,h2,h3){text-wrap:balance;overflow-wrap:anywhere}
+.fd-front .fd-public-header .fd-house-mark{width:43px;height:44px;object-fit:contain}
+.fd-front .fd-coverage:has(.country-link){display:grid;grid-template-columns:38% 1fr 25%;align-items:stretch;background:linear-gradient(110deg,#ffe6bf,#fff9ef 68%,#ffefd6);height:auto}
+.fd-front .fd-coverage:has(.country-link)>img{display:block;clip-path:ellipse(97% 166% at 0% 50%);height:100%;max-height:218px;min-height:165px;object-fit:cover}
+.fd-front .fd-coverage:has(.country-link)>div{align-self:center;background:none;margin:0;padding:18px 5%}
+.fd-front .fd-coverage a.country-link{display:grid;place-items:center;margin:0;padding:10px;background:none;border:0;align-self:center}
+.fd-front .fd-coverage a.country-link img{display:block;width:100%;height:clamp(152px,14vw,212px);object-fit:fill;clip-path:none;max-width:350px}
+.fd-front .fd-coverage:has(.country-link):before{content:none}
+.fd-public-footer .fd-footer-updates .fd-footer-map{width:175px;height:99px;object-fit:fill;margin:0 auto 8px}
+.fd-public-footer .fd-footer-grid{align-items:start;row-gap:26px}
+.fd-public-footer .fd-footer-grid>section{min-width:0;overflow-wrap:anywhere}
+.fd-recruit:not(.fd-review) section.fd-recruit-intro{position:relative;isolation:isolate;display:grid;align-items:center;min-height:clamp(340px,31vw,490px);background:linear-gradient(115deg,#fffaf3,#ffe8c6);padding:0;overflow:hidden}
+.fd-recruit .fd-recruit-intro .recruit-photo{position:absolute;right:0;top:0;width:54%;height:100%;object-fit:cover;object-position:62% 15%;border-left:9px solid #edb258;border-radius:38% 0 0 38% / 105% 0 0 105%;z-index:-1}
+.fd-recruit:not(.fd-review) .fd-recruit-intro .fd-wrap{padding-block:34px}
+.fd-recruit:not(.fd-review) .fd-recruit-intro .fd-wrap>:is(h1,p){max-width:46%;color:#391b0b}
+.fd-recruit:not(.fd-review) .fd-recruit-intro .fd-wrap>h1{font-size:clamp(34px,3.7vw,59px);line-height:1.06;letter-spacing:-.045em}
+.fd-recruit:not(.fd-review) .fd-recruit-intro .fd-wrap>.fd-kicker{color:#92440b;letter-spacing:.1em}
+.fd-recruit .recruit-start{margin-top:18px;color:white;background:linear-gradient(#e04b0c,#be3102);min-height:46px;padding-inline:22px;box-shadow:0 5px 14px #a3310b1c}
+.fd-recruit .fd-recruit-layout{scroll-margin-top:74px;align-items:start;gap:clamp(16px,2.4vw,36px)}
+.fd-recruit .fd-apply,.fd-recruit .fd-recruit-process,.portal-page .portal-auth-card,.fd-dashboard .portal-card,.fd-public .fd-info article,.fd-public .fd-wizard form{border:1px solid #e7d6c1;box-shadow:0 6px 20px #48230909;border-radius:18px}
+.fd-recruit .fd-apply form>fieldset{border:0;padding:16px 0 20px;margin:0;border-top:1px solid #ebded1}
+.fd-recruit .fd-apply legend{padding:0 14px 0 0;background:white;color:#552c12;font-weight:750}
+.fd-recruit .fd-recruit-process{background:linear-gradient(135deg,#fff2dc,#fffbf5);padding:clamp(16px,2vw,28px)}
+.fd-recruit .fd-recruit-process li{padding:13px 0;border-top:1px solid #ebdac3;margin:0}
+.fd-recruit .fd-recruit-process li svg{color:#ac5308}
+.fd-recruit .fd-recruit-process h2{margin-top:18px}
+@media(min-width:900px) and (min-height:760px){.fd-recruit .fd-recruit-process{position:sticky;top:88px}}
+.fd-dashboard .portal-grid,.mg .portal-page .portal-grid{gap:18px}
+.fd-dashboard .portal-card,.mg .portal-card{background:linear-gradient(150deg,#fff,#fffbf5);padding:clamp(15px,1.7vw,24px)}
+.fd-dashboard .portal-card-head,.mg .portal-card-head{padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #ecdfcf;align-items:center;flex-wrap:wrap}
+.fd-dashboard .portal-card-head h2,.mg .portal-card-head h2{font-size:clamp(18px,1.6vw,23px);font-weight:750;color:#411d0c}
+.fd-dashboard .portal-metrics>div{background:linear-gradient(135deg,#fff,#fff0da);border:1px solid #eedcc5;border-radius:16px;gap:7px}
+.fd-dashboard .portal-metrics>div svg{color:#a85906}
+.fd-dashboard .portal-metrics strong{font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.portal-page .portal-form,.fd-recruit .fd-field-grid{row-gap:16px}
+.portal-page :is(.portal-primary,.portal-quiet),.fd-recruit .fd-apply button,.fd-public :is(.fd-hot,.fd-outline){min-height:44px;white-space:normal}
+.fd-public .fd-info article{padding:clamp(15px,2vw,26px);background:#fffbf6}
+.fd-public :is(.fd-inline-request,.fd-wizard) :is(input,textarea,select):not([type=checkbox],[type=radio]),.fd-recruit .fd-field :is(input,textarea,select),.portal-page .portal-field :is(input,textarea,select){border:1px solid #cbb8a3;border-radius:10px;background:white;padding:11px 12px;width:100%;min-height:46px}
+.mg .mg-body .mg-line span{overflow-wrap:anywhere}
+.mg .mg-body .mg-line em{font-size:12px}
+.mg .mg-body .mg-actions a{padding:10px 4px}
+.mg .mg-rail,.mg dialog nav{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+@media(max-width:920px){
+.fd-front .fd-coverage:has(.country-link){grid-template-columns:1fr 34%}
+.fd-front .fd-coverage:has(.country-link)>img{display:none}
+.fd-front .fd-coverage a.country-link img{height:auto;aspect-ratio:1.52}
+.fd-public-footer .fd-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.fd-public-footer .fd-footer-grid>.fd-footer-brand{grid-column:1/-1}
+}
+@media(max-width:760px){
+.fd-recruit:not(.fd-review) section.fd-recruit-intro{display:flex;flex-direction:column;align-items:stretch;min-height:0}
+.fd-recruit .fd-recruit-intro .recruit-photo{position:static;order:2;border-radius:0;border:0;border-top:4px solid #e8b063;width:100%;height:clamp(188px,55vw,330px);object-position:60% 12%}
+.fd-recruit:not(.fd-review) .fd-recruit-intro .fd-wrap{padding-block:22px}
+.fd-recruit:not(.fd-review) .fd-recruit-intro .fd-wrap>:is(h1,p,a){max-width:100%}
+.fd-recruit:not(.fd-review) .fd-recruit-intro .fd-wrap>h1{font-size:clamp(29px,7vw,39px)}
+.fd-recruit .recruit-start,.fd-recruit .fd-apply button[type=submit]{width:100%;justify-content:center}
+.fd-recruit .fd-apply{padding:16px}
+.fd-recruit .fd-apply .fd-help{font-size:14px;line-height:1.5}
+.fd-front .fd-public-header .fd-house-mark{width:32px;height:34px}
+:is(.fd-public,.portal-page,.mg,.fd-recruit,.cm-shell) :is(input,select,textarea):not([type=checkbox],[type=radio]),[role=dialog] input{font-size:16px}
+:is(.fd-public,.fd-recruit,.portal-page,.mg) :is(p,li,label){overflow-wrap:anywhere}
+.fd-dashboard .portal-grid,.mg .portal-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+.fd-dashboard .portal-metrics>div{padding:12px}
+.fd-dashboard .portal-card-head,.mg .portal-card-head{gap:8px}
+.fd-public-footer .fd-footer-grid>section>a:not(.fd-hot){display:flex;align-items:center;min-height:37px;line-height:1.35}
+.fd-public-footer .fd-footer-grid>.fd-footer-updates{grid-column:1/-1}
+.fd-public-footer .fd-footer-updates .fd-footer-map{float:right}
+.fd-public .fd-wizard .fd-book-choices{gap:10px}
+.fd-public .fd-home-catalog .fd-section-intro p{font-size:14px;line-height:1.45}
+}
+@media(max-width:520px){
+.fd-front .fd-coverage:has(.country-link){grid-template-columns:minmax(0,1fr);text-align:center}
+.fd-front .fd-coverage:has(.country-link)>div{padding:18px 16px 0}
+.fd-front .fd-coverage:has(.country-link)>div>svg{margin:auto}
+.fd-front .fd-coverage:has(.country-link)>div>a{justify-content:center;margin-inline:auto}
+.fd-front .fd-coverage a.country-link{padding:6px 12px 14px}
+.fd-front .fd-coverage a.country-link img{width:215px}
+.fd-public-footer .fd-footer-grid>.fd-footer-updates,.fd-public-footer .fd-footer-grid>section:has(a[href^="tel:"]){grid-column:1/-1}
+.fd-public-footer .fd-footer-grid .fd-footer-social{grid-template-columns:repeat(6,minmax(0,44px))}
+.fd-public-footer .fd-footer-grid .fd-footer-social>*{height:44px}
+.fd-public .fd-ctas{gap:10px}
+.fd-public .fd-section-intro h2{font-size:clamp(22px,6vw,28px)}
+.fd-dashboard .portal-header-actions{flex-wrap:wrap;gap:8px}
+}

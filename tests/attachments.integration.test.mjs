@@ -412,6 +412,13 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     if(status===200){
       const headers={cookie:result.headers.get("set-cookie").split(";")[0]};
       assert.equal((await fetch(appUrl+"/api/admin/compliance",{headers})).status,200);
+      const change = currentPassword => fetch(appUrl+"/api/auth/change-password",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({currentPassword,newPassword:"NewSynthetic2026!"})});
+      assert.equal((await change("wrong")).status,401);
+      assert.equal((await change(password)).status,200);
+      assert.equal((await fetch(appUrl+"/api/admin/compliance",{headers})).status,200);
+      const loginAgain = password => fetch(appUrl+"/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+      assert.equal((await loginAgain(password)).status,401);
+      assert.equal((await loginAgain("NewSynthetic2026!")).status,200);
       const account=await prisma.admin.findUniqueOrThrow({where:{username:username.trim().toLowerCase()}});
       await prisma.admin.update({where:{id:account.id},data:{username:"retired"}});
       assert.equal((await fetch(appUrl+"/api/admin/compliance",{headers})).status,401);

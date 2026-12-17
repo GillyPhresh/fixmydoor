@@ -300,6 +300,10 @@ export default function Management({ children }: { children?: ReactNode }) {
       <a className="mg-brand" href="/admin">
         <Wordmark />
       </a>
+      <a href="/admin?tab=overview&action=password">
+        <KeyRound size={19} />
+        Change password
+      </a>
       <small>Operations</small>
       {items}
       <button
