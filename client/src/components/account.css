@@ -229,3 +229,12 @@
     display: none;
   }
 }
+.fmd-account>button{position:relative}
+.fmd-account .acct-badge{position:absolute;top:-4px;right:-4px;min-width:19px;line-height:19px;padding-inline:3px;background:#a32d05;color:white;font-size:12px;border-radius:14px}
+@media(min-width:801px){
+.mg #owner-controls>div>div:first-child{grid-template-columns:minmax(175px,1fr) minmax(0,2fr);justify-items:stretch}
+.mg #owner-controls>div>div:first-child>div:nth-child(2){grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+}
+@media(min-width:1230px){
+.mg #owner-controls>div>div:first-child>div:nth-child(2){grid-template-columns:repeat(4,minmax(0,1fr))}
+}

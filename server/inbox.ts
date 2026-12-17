@@ -11,6 +11,12 @@ export function inbox(staff: boolean) {
       return res.sendStatus(401);
     next();
   });
+  router.get("/unread",async(req,res,next)=>{
+    try {
+      const unread=await prisma.supportMessage.count({where:{staff:!staff,readAt:null,...(staff?{}:{accountId:req.session.portalAccountId!})}});
+      res.json({unread});
+    }catch(err){next(err)}
+  });
   router.get("/", async (req, res, next) => {
     try {
       const accountId = staff

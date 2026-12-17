@@ -1828,7 +1828,7 @@ export default function Admin() {
         <div className="mg-toolhead"><h1>{activeMobileSection==="overview"?"Settings":activeMobileSection==="jobs"?"Service requests":mobileAdminSections.find(item=>item.value===activeMobileSection)?.label}</h1>
         <Button onClick={refreshDashboard} disabled={dashboardRefreshing}><RefreshCw size={16}/> Refresh</Button></div>
         {loading && <p role="status">Updating requests…</p>}
-        {activeMobileSection==="overview" && <div className="flex flex-wrap gap-2 mb-4"><Button onClick={installAdminApp}><Download size={16}/> Install app</Button><Button onClick={enableAdminNotifications} disabled={adminNotificationLoading}>Browser alerts</Button></div>}
+        {activeMobileSection==="overview" && <div className="flex flex-wrap gap-2 mb-4"><Button onClick={installAdminApp}><Download size={16}/> Install app</Button><Button onClick={()=>window.dispatchEvent(new Event("openInbox"))}><MessageCircle size={16}/> Support inbox</Button></div>}
         {showReminderWatch && activeMobileSection==="jobs" && (
           <Card className={`${mobileSectionClass("jobs")} mb-4 border-[#e7c7b5] bg-[#fff7f0] shadow-sm md:mb-6`}>
             <CardContent className="p-3 md:p-4">
@@ -1893,6 +1893,7 @@ export default function Admin() {
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:justify-end">
+                <Button variant="outline" onClick={()=>location.assign("/admin/portals")}>Portal access</Button>
                 <Dialog open={ownerPhotoDialogOpen} onOpenChange={setOwnerPhotoDialogOpen}>
                   <DialogTrigger asChild>
                     <Button type="button" variant="outline" className="h-10 bg-white px-2 text-xs md:text-sm">
@@ -2147,10 +2148,10 @@ export default function Admin() {
                   type="button"
                   variant="outline"
                   className="h-10 bg-white px-2 text-xs md:text-sm"
-                  onClick={() => showMobileSection("alerts", "push-notification-manager")}
+                  onClick={() => location.assign("/admin/coverage")}
                 >
                   <Bell className="mr-1.5 h-4 w-4" />
-                  Notifications
+                  Coverage
                 </Button>
                 <Button
                   type="button"

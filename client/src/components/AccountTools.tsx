@@ -56,6 +56,14 @@ export default function AccountTools({
       .then(r => setImage(r.data.image || ""))
       .catch(() => say(failed));
   }, [base]);
+  const [unread,count]=useState(0);
+  useEffect(()=>{
+    const update=()=>{if(!document.hidden)axios.get(base+"/inbox/unread",{timeout:8000}).then(r=>count(r.data.unread)).catch(()=>{})};
+    update();
+    const timer=setInterval(update,60000);
+    window.addEventListener("focus",update);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",update)};
+  },[base]);
   async function run(action: () => Promise<void>) {
     if (busy) return;
     lock(true);
@@ -100,6 +108,7 @@ export default function AccountTools({
     const ids = rows.filter(m => !m.readAt && m.staff !== staff).map(m => m.id);
     if (ids.length)
       await axios.post(base + "/inbox/read", { account: target?.id, ids });
+    count(n=>Math.max(0,n-ids.length));
   }
   function change(next: string, target?: Thread) {
     if (busy) return;
@@ -118,6 +127,11 @@ export default function AccountTools({
     if (!dialog.current?.open) dialog.current?.showModal();
     if (next === "mail") void run(() => load(target));
   }
+  useEffect(()=>{
+    const open=()=>{if(!dialog.current?.open)change("mail")};
+    window.addEventListener("openInbox",open);
+    return ()=>window.removeEventListener("openInbox",open);
+  });
   return (
     <div className="fmd-account">
       <button
@@ -135,6 +149,7 @@ export default function AccountTools({
         onClick={() => change("mail")}
       >
         <MessagesSquare size={20} />
+        {unread>0&&<span className="acct-badge" role="status">{unread>99?"99+":unread}</span>}
       </button>
       <dialog
         ref={dialog}
