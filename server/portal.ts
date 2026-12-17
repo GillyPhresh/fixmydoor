@@ -305,7 +305,7 @@ export function registerPortal(
 
   portal.use("/photo",photoRouter("portal"));
   portal.use("/inbox",inbox(false));
-  portal.post("/change-password",rateLimit({windowMs:15*60000,max:5,keyGenerator:req=>req.session.portalAccountId!,skipSuccessfulRequests:true}),safeRoute(async(req,res)=>{
+  portal.post("/change-password",rateLimit({windowMs:15*60000,max:5,keyGenerator:(req:Request)=>req.session.portalAccountId!,skipSuccessfulRequests:true}),safeRoute(async(req,res)=>{
     const input=z.object({currentPassword:z.string().min(1).max(100),newPassword:passwordSchema}).strict().parse(req.body);
     const account=await accountFor(req);
     if(!account || !(await verifyPassword(input.currentPassword,account.passwordHash)))return res.status(401).json({error:"Check your current password."});
