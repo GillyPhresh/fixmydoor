@@ -1,3 +1,6 @@
+import { photoRouter } from "./photo";
+import { inbox } from "./inbox";
+import { mailActivity } from "./mail-activity";
 import { createHash as managementHash } from "node:crypto";
 import { bookingCategory, cityKey, provinces, validFsa } from "../shared/regions";
 import { regionInput, regionalTechnicians } from "./regions";
@@ -552,6 +555,10 @@ function allowedOriginsForRequest(req: express.Request) {
     "http://127.0.0.1:3000",
   ].filter(Boolean));
 
+  if (host === "www.fixmydoor.ca" || host === "fixmydoor.ca") {
+    origins.add("https://fixmydoor.ca");
+    origins.add("https://www.fixmydoor.ca");
+  }
   if (host) {
     origins.add(`${req.protocol}://${host}`);
   }
@@ -1733,7 +1740,7 @@ async function startServer() {
     res.json({ authenticated: !!req.session.adminId, manager: res.locals.manager });
   });
 
-  app.post("/api/auth/change-password", requireAuth, async (req, res) => {
+  app.post("/api/auth/change-password", requireAuth, authLimiter, async (req, res) => {
     const { currentPassword, newPassword } = req.body;
 
     if (!currentPassword || !newPassword) {
@@ -1771,13 +1778,19 @@ async function startServer() {
     }
   });
 
-  app.post("/api/admin/email-test", requireAuth, async (_req, res) => {
+  app.use("/api/admin/photo", requireAuth, photoRouter("admin"));
+  app.use("/api/admin/inbox", requireAuth, inbox(true));
+  app.get("/api/admin/mail/activity",requireAuth,async(req,res)=>{
+    res.set("Cache-Control","private, no-store");
+    res.json({status:{...emailService.getStatus(),activity:await mailActivity(req.query.refresh==="1")}});
+  });
+  app.post("/api/admin/email-test", requireAuth, rateLimit({windowMs:60000,max:3}), async (_req, res) => {
     try {
       const sent = await emailService.sendTestEmail();
       if (!sent) {
         return res.status(500).json({
           success: false,
-          error: "Email test failed. Check the email diagnostics below and confirm SMTP_USER and SMTP_PASS are set in Railway.",
+          error: "Email test failed. Check the active provider and sender address below.",
           status: emailService.getStatus(),
         });
       }

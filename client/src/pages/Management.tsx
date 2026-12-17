@@ -1,3 +1,4 @@
+import AccountTools from "../components/AccountTools";
 import { lazy, useEffect, useState, useRef, type ReactNode } from "react";
 import axios from "axios";
 import {
@@ -305,7 +306,13 @@ export default function Management({ children }: { children?: ReactNode }) {
         Change password
       </a>
       <small>Operations</small>
-      {items}
+      {items.slice(0,4)}
+      <small>Clients & billing</small>
+      {items.slice(4,10)}
+      <small>Network</small>
+      {items.slice(10,14)}
+      <small>Communication</small>
+      {items.slice(14)}
       <button
         onClick={async () => {
           try {
@@ -349,6 +356,7 @@ export default function Management({ children }: { children?: ReactNode }) {
             aria-label="Search service requests"
           />
         </form>
+        <AccountTools staff/>
         <a href="/admin?tab=jobs&flow=REMINDERS" aria-label="Reminders">
           <Bell size={21} />
         </a>

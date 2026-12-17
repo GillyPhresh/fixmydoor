@@ -325,6 +325,7 @@ const reminderHelpSteps = [
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 
 type EmailRuntimeStatus = {
+  activity?: {state:string;delivered:number;failed:number;pending:number;latest:string|null;lastEvent:string|null};
   configured: boolean;
   verified: boolean;
   provider: "resend" | "smtp" | "none";
@@ -422,7 +423,7 @@ function getEmailStatusLabel(status: EmailRuntimeStatus) {
   }
 
   if (status.provider === "resend") {
-    return "Resend configured, test email pending";
+    return status.activity?.state==="connected"?"Resend connected":"Resend configured";
   }
 
   return status.verified ? "Ready with SMTP" : "SMTP verification pending/failed";
@@ -898,7 +899,7 @@ export default function Admin() {
   const fetchEmailStatus = async (showToast = false) => {
     setEmailStatusLoading(true);
     try {
-      const response = await axios.get<{ status: EmailRuntimeStatus }>("/api/admin/email-status");
+      const response = await axios.get<{ status: EmailRuntimeStatus }>("/api/admin/mail/activity", {params:{refresh:showToast?1:0},timeout:15000});
       setEmailStatus(response.data.status);
       if (showToast) {
         toast.success("Email status refreshed");
@@ -906,7 +907,8 @@ export default function Admin() {
     } catch (err) {
       console.error("Failed to fetch email status:", err);
       if (showToast) {
-        toast.error("Unable to refresh email status");
+        const code=(err as any)?.response?.status;
+        toast.error(code===401?"Sign in again to check email.":code===429?"Too many checks. Wait a minute and retry.":"Email check unavailable. Check your connection and retry.");
       }
     } finally {
       setEmailStatusLoading(false);
@@ -1729,7 +1731,8 @@ export default function Admin() {
     try {
       const response = await axios.post<{ status: EmailRuntimeStatus }>("/api/admin/email-test");
       setEmailStatus(response.data.status);
-      toast.success("Test email sent to the business inbox");
+      toast.success("Provider accepted the test. Check your business inbox and spam folder.");
+      await fetchEmailStatus();
     } catch (err: any) {
       if (err?.response?.data?.status) {
         setEmailStatus(err.response.data.status);
@@ -1884,9 +1887,9 @@ export default function Admin() {
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8a5a2d]">Operations settings</p>
-                <h2 className="mt-1 text-lg font-display font-bold leading-tight text-secondary md:text-xl">Manage security, email, bookings, and website content</h2>
+                <h2 className="mt-1 text-lg font-display font-bold leading-tight text-secondary md:text-xl">Account & communications</h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground md:text-sm">
-                  Manage your password, service agreements and communication tools.
+                  Use the profile icon above for your private photo. Website photo is public.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:justify-end">
@@ -1894,7 +1897,7 @@ export default function Admin() {
                   <DialogTrigger asChild>
                     <Button type="button" variant="outline" className="h-10 bg-white px-2 text-xs md:text-sm">
                       <ImageIcon className="mr-1.5 h-4 w-4" />
-                      Owner Photo
+                      Website photo
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="max-h-[88vh] w-[calc(100vw-1rem)] max-w-lg overflow-x-hidden overflow-y-auto rounded-2xl p-4">
@@ -2180,7 +2183,7 @@ export default function Admin() {
                       Email status: {getEmailStatusLabel(emailStatus)}
                     </p>
                     <p className="mt-1 break-words">
-                      Provider: {emailStatus.provider.toUpperCase()} | SMTP: {emailStatus.host || "missing"}{emailStatus.port ? `:${emailStatus.port}` : ""} | User: {emailStatus.smtpUser || "missing"} | Resend: {emailStatus.resendConfigured ? "configured" : "not set"} | Admin: {emailStatus.adminEmail}
+                      Business inbox · {emailStatus.businessEmail}
                     </p>
                   </div>
                   <Button
@@ -2193,6 +2196,9 @@ export default function Admin() {
                     {emailStatusLoading ? "Refreshing..." : "Refresh Email Status"}
                   </Button>
                 </div>
+                {emailStatus.activity?.state==="connected"?<>
+                <div className="mail-tally"><span><b>{emailStatus.activity.delivered}</b>Delivered</span><span><b>{emailStatus.activity.pending}</b>Other</span><span><b>{emailStatus.activity.failed}</b>Issues</span></div>
+                {emailStatus.activity.latest&&<p>Latest · {emailStatus.activity.lastEvent} · {new Date(emailStatus.activity.latest).toLocaleString()}</p>}</>:emailStatus.provider==="resend"&&<p>Delivery history {emailStatus.activity?.state||"unavailable"}. Refresh to retry.</p>}
                 {emailStatus.missing.length > 0 && (
                   <p className="mt-2 font-semibold">Missing in Railway: {emailStatus.missing.join(", ")}</p>
                 )}
@@ -2202,7 +2208,7 @@ export default function Admin() {
                   </p>
                 )}
                 <p className="mt-2 text-xs">
-                  Links: {emailStatus.publicBaseUrl} | Admin: {emailStatus.adminDashboardUrl}
+                  {emailStatus.provider==="resend" ? "Recent sender activity from the last 100 provider records. Delivery does not verify forwarding or inbox placement." : "Check the inbox after testing."}
                 </p>
               </div>
             )}

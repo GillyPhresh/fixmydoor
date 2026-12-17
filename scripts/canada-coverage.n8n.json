@@ -1,0 +1,114 @@
+{
+  "name": "FixMyDoor Canada coverage check",
+  "active": false,
+  "nodes": [
+    {
+      "id": "fmd-0",
+      "name": "Run check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "fmd-1",
+      "name": "Canadian capitals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "return Object.entries({\"AB\":\"Edmonton\",\"BC\":\"Victoria\",\"MB\":\"Winnipeg\",\"NB\":\"Fredericton\",\"NL\":\"St. John's\",\"NS\":\"Halifax\",\"NT\":\"Yellowknife\",\"NU\":\"Iqaluit\",\"ON\":\"Toronto\",\"PE\":\"Charlottetown\",\"QC\":\"Québec\",\"SK\":\"Regina\",\"YT\":\"Whitehorse\"}).map(([province,city])=>({json:{province,city}}));"
+      },
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "id": "fmd-2",
+      "name": "Check service availability",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "url": "https://fixmydoor.ca/api/coverage",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "province",
+              "value": "={{ $json.province }}"
+            },
+            {
+              "name": "city",
+              "value": "={{ $json.city }}"
+            },
+            {
+              "name": "category",
+              "value": "MAINTENANCE"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "id": "fmd-3",
+      "name": "Regional report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const cities=$('Canadian capitals').all();const rows=$input.all();if(rows.length!==13||rows.some(r=>typeof r.json.available!=='boolean'))throw new Error(\"Invalid coverage response\");return rows.map((r,i)=>({json:{...cities[i].json,appointmentCoverage:r.json.available?'Matched':'Check local availability',checkedAt:new Date().toISOString()}}));"
+      },
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run check": {
+      "main": [
+        [
+          {
+            "node": "Canadian capitals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Canadian capitals": {
+      "main": [
+        [
+          {
+            "node": "Check service availability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check service availability": {
+      "main": [
+        [
+          {
+            "node": "Regional report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

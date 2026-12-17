@@ -1,3 +1,4 @@
+import AccountTools from "../components/AccountTools";
 import { ChangeRequest,PaymentNotice,NoticeCentre,PolicyLink,ReportLink } from "./Policies";
 import CustomerWorkspace from "./CustomerWorkspace";
 import {MobileDock, Wordmark, scene} from "@/components/PublicChrome";
@@ -424,7 +425,7 @@ export default function Portal() {
           <a key={i} href={"#"+row.target} onClick={() => setSearchTerm("")}>{row.title}<small>{row.detail}</small></a>) :
           <p>{locale === "fr" ? "Aucun résultat" : "No matches"}</p>}</div>}
       </div>
-      <div className="portal-header-actions">
+      <div className="portal-header-actions"><AccountTools fr={locale==="fr"}/>
         {account.organizations.length > 0 && <label className="portal-org-select"><span>{t("Organization")}</span><select value={organizationId} onChange={event => void switchOrganization(event.target.value)}>{account.kind === "CUSTOMER" && <option value="">Personal account</option>}{account.organizations.map(org => <option key={org.id} value={org.id}>{org.name} · {t(org.role)}</option>)}</select></label>}
         <button className="portal-quiet" onClick={() => setLanguage(locale === "en" ? "fr" : "en")}>{t(language === "EN" ? "Français" : "English")}</button>
         <button className="portal-quiet" onClick={() => void logout()}>{t("Sign out")}</button>

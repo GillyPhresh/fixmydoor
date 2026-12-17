@@ -1,0 +1,231 @@
+.fmd-account,
+.acct-top,
+.acct-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fmd-account {
+  flex-shrink: 0;
+}
+.fmd-account > button,
+.fmd-account .acct-sheet button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #fffaf4;
+  color: #562608;
+  border: 1px solid #e3cbb7;
+  border-radius: 12px;
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+  padding: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.fmd-account > button:first-child {
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
+}
+.fmd-account img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+}
+.fmd-account dialog[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(460px, 96vw);
+  height: fit-content;
+  max-height: 90dvh;
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fffdfa;
+  color: #331908;
+  box-shadow: 0 20px 60px #29140733;
+  text-align: left;
+}
+.fmd-account dialog::backdrop {
+  background: #210f057a;
+}
+.fmd-account .acct-sheet,
+.fmd-account .acct-sheet form,
+.fmd-account .acct-sheet label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fmd-account .acct-sheet {
+  padding: clamp(14px, 4vw, 24px);
+}
+.acct-top {
+  justify-content: space-between;
+  font-size: 19px;
+}
+.fmd-account .acct-sheet label {
+  gap: 5px;
+  font-weight: 650;
+}
+.fmd-account .acct-sheet :is(input, textarea) {
+  width: 100%;
+  background: white;
+  border: 1px solid #cbb8a3;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 16px;
+  min-height: 46px;
+  min-width: 0;
+  color: #331908;
+}
+.fmd-account .acct-tabs button {
+  flex: 1;
+  padding: 6px 2px;
+  font-size: 13px;
+}
+.fmd-account .acct-sheet button[aria-pressed="true"],
+.fmd-account .acct-sheet .acct-primary {
+  color: white;
+  background: #ad3506;
+  border-color: #ad3506;
+}
+.fmd-account .acct-sheet .acct-thread {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+.acct-portrait,
+.acct-portrait img {
+  height: 90px;
+  width: 90px;
+  border-radius: 50%;
+  background: #f8ead8;
+  display: grid;
+  place-items: center;
+  margin: auto;
+}
+.fmd-account .acct-sheet small {
+  display: block;
+  font-size: 13px;
+  color: #704e39;
+}
+.acct-message {
+  border-radius: 14px;
+  background: #f4eee6;
+  padding: 12px;
+  white-space: pre-wrap;
+  margin-right: 8%;
+}
+.acct-message[data-mine="true"] {
+  background: #ffe4c0;
+  margin: 0 0 0 8%;
+}
+.mg .mg-brand .fd-wordmark {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: 17px;
+  gap: 7px;
+}
+.mg .mg-brand .fd-wordmark :is(b, strong) {
+  font-size: 18px;
+  letter-spacing: -0.6px;
+}
+.mg .mg-brand .fd-house-mark {
+  width: 32px;
+  height: 36px;
+}
+.mg .mg-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.mg .mg-bar form {
+  margin-right: auto;
+  flex: 1;
+}
+.mg .mg-bar .fmd-account {
+  margin-left: auto;
+}
+.mg #owner-controls > div > div:first-child {
+  display: grid;
+  gap: 16px;
+}
+.mg #owner-controls > div > div:first-child > div:nth-child(2) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+}
+.mg #owner-controls > div > div:first-child > div:nth-child(2) > button {
+  min-height: 46px;
+  height: auto;
+  white-space: normal;
+}
+.mg .mg-rail > small {
+  margin: 12px 0 3px;
+}
+.mail-tally {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-block: 12px;
+}
+.mail-tally span {
+  border: 1px solid #dccab8;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px;
+  color: #54260c;
+  display: grid;
+}
+.mail-tally b {
+  font-size: 21px;
+}
+@media (max-width: 800px) {
+  .mg .mg-bar {
+    gap: 5px;
+    padding-inline: 9px;
+  }
+  .mg .mg-bar > a[href="/admin"] .fd-wordmark {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .mg .mg-bar > a[href="/admin"] .fd-wordmark strong {
+    font-size: 16px;
+  }
+  .mg .mg-bar > a[href="/admin"] .fd-house-mark {
+    display: none;
+  }
+  .mg .mg-bar > button[aria-label="Account menu"] {
+    display: none;
+  }
+  .mg #owner-controls > div > div:first-child > div:nth-child(2) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fd-dashboard .portal-header .portal-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .fd-dashboard .portal-header {
+    flex-wrap: wrap;
+    height: auto;
+  }
+}
+@media (max-width: 390px) {
+  .mg .mg-bar > a[aria-label="Reminders"] {
+    display: none;
+  }
+}

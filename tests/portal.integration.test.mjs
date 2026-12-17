@@ -95,6 +95,8 @@ const staffAuth = (req, res, next) => {
 };
 const { registerCompliance } = await import("../server/compliance.ts");
 registerCompliance(app,staffAuth);
+const { inbox } = await import("../server/inbox.ts");
+app.use("/api/admin/inbox",staffAuth,inbox(true));
 registerCommercial(app, staffAuth);
 const { registerRecruitment } = await import("../server/recruitment.ts");
 registerRecruitment(app, staffAuth);
@@ -252,6 +254,24 @@ test("customer, organization, technician, AI and membership portal workflows enf
   }
   const techEmail = await invite("TECHNICIAN", technicianA.id);
   const techCookie = await login(techEmail);
+  await t.test("photos are private and messages isolate accounts and deduplicate retries",async()=>{
+    const sharp=(await import("sharp")).default;
+    const image=(await sharp({create:{width:60,height:60,channels:3,background:"orange"}}).png().toBuffer()).toString("base64");
+    const url="/api/portal/photo",cookie=customerCookie;
+    assert.equal((await call(url)).status,401);
+    assert.equal((await call(url,{cookie,method:"PUT",body:{image:"fake"}})).status,415);
+    assert.equal((await call(url,{cookie,method:"PUT",body:{image}})).status,200);
+    assert.match((await call(url,{cookie})).data.image,/^data:image\/webp/);
+    assert.equal((await call(url,{cookie:techCookie})).data.image,null);
+    assert.equal((await call(url,{cookie,method:"DELETE"})).status,204);
+    const body={token:crypto.randomUUID(),body:"What time?"};
+    for(let i=0;i<2;i++)assert.equal((await call("/api/portal/inbox",{cookie,method:"POST",body})).status,204);
+    const threads=(await call("/api/admin/inbox",{staff:true})).data.threads;
+    assert.equal(threads[0].unread,1);
+    assert.equal((await call("/api/admin/inbox",{staff:true,method:"POST",body:{account:threads[0].id,token:crypto.randomUUID(),body:"Noon"}})).status,204);
+    assert.equal((await call("/api/portal/inbox?account="+threads[0].id,{cookie:billingCookie})).data.messages.length,0);
+    assert.equal((await call("/api/portal/inbox",{cookie})).data.messages.length,2);
+  });
   const terms={policyVersion:"2026-12-16.1",language:"fr",accepted:true};
   const adminPath="/api/admin/compliance";
   const adminCommand=async body=>{
@@ -492,7 +512,12 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal(changed.status, 204);
     assert.equal((await call("/api/portal/me", { cookie: customerCookie })).status, 401, "existing sessions fail after credential version changes");
     assert.equal((await call("/api/portal/auth/login", { method: "POST", body: { email: customerEmail, password: "Portal-User-2026!Secure" } })).status, 401);
-    assert.equal((await call("/api/portal/auth/login", { method: "POST", body: { email: customerEmail, password: "Portal-Recovered-2026!Secure" } })).status, 200);
+    const fresh=await call("/api/portal/auth/login",{method:"POST",body:{email:customerEmail,password:"Portal-Recovered-2026!Secure"}});
+    assert.equal(fresh.status,200);
+    const change=currentPassword=>call("/api/portal/change-password",{cookie:fresh.cookie,method:"POST",body:{currentPassword,newPassword:"Replacement-2026!Secure"}});
+    assert.equal((await change("incorrect")).status,401);
+    assert.equal((await change("Portal-Recovered-2026!Secure")).status,200);
+    assert.equal((await call("/api/portal/me",{cookie:fresh.cookie})).status,200);
     assert.equal((await call("/api/portal/auth/recovery/complete", { method: "POST", body: { token, password: "Portal-Recovered-2026!Secure" } })).status, 409, "recovery tokens are single-use");
 
     await call("/api/portal/auth/recovery", { method: "POST", body: { email: customerEmail } });

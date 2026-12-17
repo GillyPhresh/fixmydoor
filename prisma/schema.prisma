@@ -657,3 +657,19 @@ model ComplianceEntry {
   createdAt DateTime @default(now())
   @@index([kind,subject,id])
 }
+
+model AccountPhoto {
+  owner String @id
+  image String
+}
+
+model SupportMessage {
+  id Int @id @default(autoincrement())
+  accountId String
+  staff Boolean
+  token String @unique
+  body String
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  @@index([accountId,id])
+}

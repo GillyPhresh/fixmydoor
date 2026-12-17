@@ -1,3 +1,5 @@
+import { photoRouter } from "./photo";
+import { inbox } from "./inbox";
 import { compliancePortal,record } from "./compliance";
 import { bookingCategory, cityKey, onsiteCategories } from "../shared/regions";
 import { jobTechnicians, propertyTechnicians } from "./regions";
@@ -300,6 +302,24 @@ export function registerPortal(
     if (!account) { res.status(401).json({ error: "Portal sign-in required." }); return; }
     next();
   });
+
+  portal.use("/photo",photoRouter("portal"));
+  portal.use("/inbox",inbox(false));
+  portal.post("/change-password",rateLimit({windowMs:15*60000,max:5,keyGenerator:req=>req.session.portalAccountId!,skipSuccessfulRequests:true}),safeRoute(async(req,res)=>{
+    const input=z.object({currentPassword:z.string().min(1).max(100),newPassword:passwordSchema}).strict().parse(req.body);
+    const account=await accountFor(req);
+    if(!account || !(await verifyPassword(input.currentPassword,account.passwordHash)))return res.status(401).json({error:"Check your current password."});
+    if(input.currentPassword===input.newPassword || Buffer.byteLength(input.newPassword)>72)return res.sendStatus(400);
+    const passwordHash=await hashPassword(input.newPassword);
+    await prisma.$transaction(async tx=>{
+      const changed=await tx.portalAccount.updateMany({where:{id:account.id,credentialVersion:account.credentialVersion,status:"ACTIVE"},data:{passwordHash,credentialVersion:{increment:1}}});
+      deny(changed.count===1,"Sign in again.");
+      await tx.portalPasswordReset.updateMany({where:{accountId:account.id,consumedAt:null},data:{consumedAt:new Date()}});
+      await tx.auditEvent.create({data:auditData("portal",account.id,"PASSWORD_CHANGED","portal_account",account.id)});
+    });
+    req.session.portalCredentialVersion=account.credentialVersion+1;
+    res.json({success:true});
+  }));
 
   compliancePortal(portal,async req=>{
     const account=await accountFor(req);
