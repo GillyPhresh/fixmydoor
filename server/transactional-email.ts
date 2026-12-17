@@ -7,12 +7,13 @@ export async function postTransactionalEmail(
   key: string,
   message: object,
   request = fetch,
-  pause: (ms: number) => Promise<void> = wait
+  pause: (ms: number) => Promise<void> = wait,
+  idempotencyKey:string=randomUUID()
 ) {
   const headers = {
     Authorization: "Bearer " + key,
     "Content-Type": "application/json",
-    "Idempotency-Key": randomUUID(),
+    "Idempotency-Key": idempotencyKey,
   };
   const body = JSON.stringify(message);
   for (let attempt = 0; ; attempt++) {

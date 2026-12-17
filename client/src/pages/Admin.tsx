@@ -764,11 +764,6 @@ export default function Admin() {
       if (activeMobileSection === "overview") fetchEmailStatus();
       if (activeMobileSection === "alerts") fetchPushNotifications();
       if (activeMobileSection === "sms") fetchSmsDrafts();
-      if (adminNotificationSupported && Notification.permission === "granted") {
-        subscribeAdminAlerts().catch((error) => {
-          console.error("Admin push re-subscribe error:", error);
-        });
-      }
       if (window.location.pathname === "/admin/notify" && activeMobileSection === "alerts") {
         setActiveMobileSection("alerts");
         window.setTimeout(() => {
@@ -1447,7 +1442,7 @@ export default function Admin() {
       await fetchStats();
       toast.success("Booking details saved");
     } catch (err) {
-      toast.error("Failed to save booking details");
+      toast.error(axios.isAxiosError(err)?err.response?.data?.error||"Could not save booking details. Please refresh.":"Could not save booking details.");
     }
   };
 
@@ -1748,22 +1743,7 @@ export default function Admin() {
   };
 
   const updateBookingStatus = async (id: string, status: BookingStatus) => {
-    setStatusUpdateLoading(id);
-    try {
-      const response = await axios.patch(`/api/bookings/${id}`, { status });
-      const updatedBooking = response.data as Booking;
-      setBookings((currentBookings) =>
-        currentBookings.map((booking) => (booking.id === id ? updatedBooking : booking)),
-      );
-      setSelectedBooking((currentBooking) =>
-        currentBooking?.id === id ? updatedBooking : currentBooking,
-      );
-      toast.success("Status updated and customer email was queued");
-    } catch (err) {
-      toast.error("Failed to update status");
-    } finally {
-      setStatusUpdateLoading(null);
-    }
+    location.assign("/admin?tab=jobs&booking="+encodeURIComponent(id)+"&next="+status);
   };
 
   const deleteBooking = async (id: string) => {
@@ -2758,7 +2738,7 @@ export default function Admin() {
                         </div>
                       ))}
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2">
+                    <div className="booking-actions mt-3 grid grid-cols-3 gap-2">
                       <Select
                         value={booking.status}
                         onValueChange={(value: BookingStatus) => updateBookingStatus(booking.id, value)}
@@ -3304,6 +3284,7 @@ export default function Admin() {
                             <DialogContent className="max-h-[90vh] w-[min(980px,calc(100vw-1.25rem))] max-w-none overflow-x-hidden overflow-y-auto rounded-3xl p-3 sm:p-5">
                               <DialogHeader>
                                 <DialogTitle>Booking Details</DialogTitle>
+                                {selectedBooking&&<a className="block rounded-xl bg-orange-800 p-3 text-center text-white" href={"/admin?tab=jobs&booking="+encodeURIComponent(selectedBooking.id)+"&next=CONFIRMED"}>Confirm or reschedule appointment</a>}
                               </DialogHeader>
                               {selectedBooking && (
                                 <div className="space-y-4">

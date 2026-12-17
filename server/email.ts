@@ -549,7 +549,7 @@ class EmailService {
           headers: options.headers,
           tags: options.tags,
           attachments: attachments.length ? attachments : undefined,
-      });
+      },fetch,undefined,options.noticeId);
 
       if (status === 403 && /domain is not verified/i.test(responseBody) && this.verified && this.transporter && this.config) {
         this.resendVerified = false;
@@ -810,6 +810,14 @@ class EmailService {
     }
   }
 
+  async sendExecutiveAlert(to:string,id:string){
+    if(!this.canSendEmail())return false;
+    const url=getAdminDashboardUrl()+"?tab=jobs&booking="+encodeURIComponent(id);
+    return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),subject:"FixMyDoor Services | New service request",
+      text:"A service request is ready for review. Sign in to manage the appointment: "+url,
+      html:'<div style="font-family:Arial;padding:24px;background:#fff7ed;color:#40230f"><strong>FixMyDoor Services</strong><h2>New service request</h2><p>Sign in to review this request and arrange the appointment.</p><a style="display:inline-block;padding:14px 20px;background:#ad3609;color:white;border-radius:10px" href="'+escapeHtml(url)+'">Review booking</a></div>'},"Executive booking alert");
+  }
+
   async sendAdminNotification(booking: Booking) {
     if (!this.canSendEmail()) {
       console.warn("Email service not initialized");
@@ -818,7 +826,7 @@ class EmailService {
 
     const businessEmail = getBusinessEmail();
     const adminEmail = normalizeEnvValue(process.env.ADMIN_EMAIL) || businessEmail || this.config?.auth.user;
-    const adminUrl = getAdminDashboardUrl();
+    const adminUrl = getAdminDashboardUrl()+"?tab=jobs&booking="+encodeURIComponent(booking.id);
     const mapQuery = getBookingMapQuery(booking);
     const mapsUrl = getGoogleMapsUrl(booking);
     const photoAttachments = getPhotoAttachments(booking);
@@ -929,7 +937,7 @@ class EmailService {
     }
   }
 
-  async sendStatusUpdate(booking: Booking) {
+  async sendStatusUpdate(booking: Booking,noticeId?:string) {
     if (!this.canSendEmail()) {
       console.warn("Email service not initialized");
       return false;
@@ -942,7 +950,13 @@ class EmailService {
 
     const businessEmail = getBusinessEmail();
     const trackingUrl = booking.customerToken ? `${getPublicBaseUrl()}/track/${booking.customerToken}` : "";
-    const subject = `FixMyDoor Services request update: ${booking.status.replace("_", " ")}`;
+    const confirmed=booking.status==="CONFIRMED";
+    const date=booking.appointmentTime?new Date(booking.appointmentTime):null;
+    let appointment=booking.appointmentTime;
+    if(date&&Number.isFinite(date.getTime())){
+      try{appointment=new Intl.DateTimeFormat("en-CA",{weekday:"long",month:"long",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:booking.timeZone||"UTC",timeZoneName:"short"}).format(date)}catch{appointment=date.toUTCString()}
+    }
+    const subject = confirmed?"Appointment confirmation | FixMyDoor Services - "+formatBookingDisplayId(booking):`FixMyDoor Services request update: ${booking.status.replace("_", " ")}`;
     const useResend = this.getProviderName() === "resend";
     const logoAttachment = useResend ? undefined : getLogoAttachment();
     const bookingDisplayId = formatBookingDisplayId(booking);
@@ -952,13 +966,14 @@ class EmailService {
           ${renderEmailLogo(logoAttachment, { marginBottom: "0", textSize: "28px", hosted: useResend })}
         </div>
         <div style="padding:26px; color:#3a281f;">
-          <h1 style="color:#6B4423; margin-top:0;">Your request status changed</h1>
-          <p>Hi ${escapeHtml(booking.name)},</p>
-          <p>${escapeHtml(statusMessage(booking.status))}</p>
+          <h1 style="color:#6B4423; margin-top:0;">${confirmed?"Your appointment is confirmed":"Your request status changed"}</h1>
+          <p>Dear ${escapeHtml(booking.name)},</p>
+          <p>${confirmed?"Thank you for choosing FixMyDoor Services. We are pleased to confirm your service appointment. Please review the details below and reply to this email if you need to reschedule.":escapeHtml(statusMessage(booking.status))}</p>
+          ${formatOptionalRow("Service",booking.repairType.replace(/-/g," "))}
           <div style="background:#F5F1E8; padding:18px; border-radius:14px; margin:20px 0;">
             <p><strong>Booking ID:</strong> ${escapeHtml(bookingDisplayId)}</p>
             <p><strong>Current Status:</strong> ${escapeHtml(booking.status.replace("_", " "))}</p>
-            ${formatOptionalRow("Appointment Time", booking.appointmentTime)}
+            ${formatOptionalRow("Appointment Time", appointment)}
             ${formatOptionalRow("Quote Amount", booking.quoteAmount)}
             ${formatOptionalRow("Invoice Status", booking.invoiceStatus)}
             ${formatOptionalRow("Payment Status", booking.paymentStatus)}
@@ -978,6 +993,7 @@ class EmailService {
         replyTo: businessEmail,
         subject,
         html,
+        noticeId,
         ...getCustomerEmailMetadata("status", bookingDisplayId),
         attachments: logoAttachment ? [logoAttachment] : undefined,
       }, "Status update", (error) => {

@@ -1,0 +1,110 @@
+.mg .phone-alerts,
+.mg .request-review :is(section, form) {
+  display: grid;
+  gap: 14px;
+  padding: clamp(15px, 2vw, 24px);
+  background: #fffdfa;
+  border: 1px solid #ead7c4;
+  border-radius: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 5px 18px #411b0809;
+}
+.mg .phone-alerts {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  background: linear-gradient(110deg, #ffedcf, #fffdfa);
+}
+.mg .phone-alerts svg,
+.mg .request-review svg {
+  color: #a04c05;
+  flex-shrink: 0;
+}
+.mg .phone-alerts small,
+.mg .request-review small {
+  display: block;
+  font-size: 14px;
+  color: #704c35;
+  margin-top: 4px;
+}
+.mg :is(.phone-alerts, .request-review) button {
+  background: #ac3709;
+  color: white;
+  min-height: 46px;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-weight: 700;
+}
+.mg .request-review {
+  max-width: 760px;
+  margin: auto;
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.mg .request-review :is(h1, h2, p) {
+  margin: 0;
+  line-height: 1.4;
+}
+.mg .request-review h1 {
+  font-size: clamp(24px, 4vw, 33px);
+}
+.mg .request-review h2 {
+  font-size: 20px;
+}
+.mg .request-review :is(a, h2, p) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mg .request-review a {
+  font-weight: 650;
+  color: #853b10;
+  min-height: 40px;
+}
+.mg .request-review label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 650;
+}
+.mg .request-review :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  font-size: 16px;
+  background: white;
+  border: 1px solid #c9ad97;
+  border-radius: 10px;
+  padding: 10px;
+}
+.mg .request-review button:disabled {
+  background: #79665a;
+}
+.mg .request-review [role="alert"] {
+  background: #fff1df;
+  color: #892f04;
+}
+.mg .request-review [role="status"]:empty {
+  display: none;
+}
+@media (max-width: 740px) {
+  .mg .phone-alerts {
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+  }
+  .mg .phone-alerts button {
+    grid-column: 1/-1;
+  }
+  .mg .booking-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mg .booking-actions > [role="combobox"] {
+    grid-column: 1/-1;
+  }
+  .mg .booking-actions > :is(button, a) {
+    min-height: 46px;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+}

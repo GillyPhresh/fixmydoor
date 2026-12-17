@@ -1,3 +1,4 @@
+import {alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
 import { photoRouter } from "./photo";
 import { inbox } from "./inbox";
 import { mailActivity } from "./mail-activity";
@@ -1843,7 +1844,8 @@ async function startServer() {
     });
   });
 
-  // Legacy push grants and keys are retired. No registration, network delivery or fan-out.
+  registerAlerts(app,requireAuth);
+  // Visitor and legacy broadcast endpoints remain disabled.
   const pushUnavailable: express.RequestHandler = (_req, res) => {
     res.status(503).json({ enabled: false, error: "Web Push is paused. Use the staff dashboard." });
   };
@@ -2163,6 +2165,7 @@ async function startServer() {
         (await regionalTechnicians(prisma,{province:booking.serviceProvince || "",city:booking.city || "",fsa:booking.serviceFsa,category:bookingCategory(booking.repairType)})).length ? "AVAILABLE" : "ENQUIRY";
       const savedBooking = await saveWithAttachments(booking, req.session.uploadOwner);
       const trackingUrl = savedBooking.customerToken ? `${getPublicBaseUrl()}/track/${savedBooking.customerToken}` : "";
+      void alertManagers(savedBooking.id).catch(()=>console.warn("Manager push unavailable"));
       const emailPromise = sendBookingEmailsWithStatus(savedBooking);
       const emailStatus = await Promise.race([
         emailPromise,
@@ -2454,7 +2457,7 @@ async function startServer() {
         const appointmentTime = cleanOptionalText(update.appointmentTime, 160);
         updateData.appointmentTime = appointmentTime;
 
-        if (appointmentTime && !("reminderAt" in update) && !(existingBooking as any).reminderAt) {
+        if (appointmentTime && !("reminderAt" in update) && (!(existingBooking as any).reminderAt || (appointmentTime!==existingBooking.appointmentTime && existingBooking.reminderWindow==="2 hours before appointment"))) {
           const autoReminderAt = getTwoHourAppointmentReminderAt(appointmentTime);
           if (autoReminderAt) {
             updateData.reminderAt = autoReminderAt;
@@ -2481,37 +2484,53 @@ async function startServer() {
       if ("reminderNote" in update) updateData.reminderNote = cleanOptionalText(update.reminderNote, 400);
       const requestedEmailOptOut = "emailOptOut" in update ? update.emailOptOut === true : undefined;
 
-      const booking = await prisma.$transaction(async tx => {
+      let conflict="The request changed. Refresh and try again.";
+      const outcome = await prisma.$transaction(async tx => {
         const current = await tx.booking.findUniqueOrThrow({where:{id},include:{property:true}});
-        if(current.status!==previousStatus) return null;
+        if(current.status!==previousStatus||current.appointmentTime!==existingBooking.appointmentTime||(req.body.expectedStatus&&req.body.expectedStatus!==current.status)||("expectedAppointment" in update && req.body.expectedAppointment!==(current.appointmentTime||null)))return null;
+        const appointment=("appointmentTime" in update?updateData.appointmentTime:current.appointmentTime) as string|null;
+        const changingTime=appointment!==current.appointmentTime;
+        if((nextStatus==="CONFIRMED"&&(current.status!==nextStatus||changingTime))||changingTime&&appointment){
+          if(!appointment||!(Date.parse(appointment)>Date.now())){conflict="Choose a future appointment date and time.";return null;}
+          if(req.body.timeZone){
+            try{new Intl.DateTimeFormat("en-CA",{timeZone:req.body.timeZone});}catch{conflict="Select a valid time zone.";return null}
+            updateData.timeZone=req.body.timeZone;
+          }
+        }
         const setsAppointment = "appointmentTime" in update && !!updateData.appointmentTime && updateData.appointmentTime!==current.appointmentTime;
         if(current.visitMode !== "REMOTE" && (setsAppointment || (status !== current.status && (status==="CONFIRMED" || status==="IN_PROGRESS")))) {
+          conflict="On-site scheduling needs a Canadian service address. Review the property, province and postal code.";
           const p = current.property;
+          if(!p && req.body.location){
+            const input=regionInput.safeParse({...req.body.location,category:bookingCategory(current.repairType)});
+            if(!input.success||!input.data.city||!input.data.fsa){conflict="Check the city, province and first three postal code characters. Restricted service types require review.";return null;}
+            updateData.serviceProvince=input.data.province;
+            updateData.city=input.data.city;
+            updateData.serviceFsa=input.data.fsa;
+          }
           if(!["CA","CANADA"].includes(cityKey(p?.country || current.country || "Canada"))) return null;
-          const matches = await regionalTechnicians(tx,{province:p?.province || current.serviceProvince || "",city:p?.city || current.city || "",
-            fsa:p?.postalCode.slice(0,3) || current.serviceFsa || "",category:bookingCategory(current.repairType)});
-          if(!matches.length) return null;
+          const matches = await regionalTechnicians(tx,{province:p?.province || String(updateData.serviceProvince||current.serviceProvince||""),city:p?.city || String(updateData.city||current.city||""),
+            fsa:p?.postalCode.slice(0,3) || String(updateData.serviceFsa||current.serviceFsa||""),category:bookingCategory(current.repairType)},appointment&&Date.parse(appointment)>Date.now()?new Date(appointment):new Date());
+          if(!matches.length){conflict="No eligible technician matches this service area and date. Check the province, postal code, active coverage and technician qualifications before confirming.";return null;}
         }
         const saved = await tx.booking.update({where:{id},data:updateData as any});
         if (requestedEmailOptOut !== undefined) {
           await tx.$executeRaw`UPDATE "Booking" SET "emailOptOut" = ${requestedEmailOptOut ? 1 : 0} WHERE "id" = ${id}`;
           (saved as any).emailOptOut = requestedEmailOptOut;
         }
-        return saved;
+        const notify=nextStatus!==previousStatus||changingTime&&nextStatus==="CONFIRMED";
+        const notice=notify&&!saved.emailOptOut&&saved.email?.trim()?await tx.bookingNotice.create({data:{bookingId:id,status:saved.status,appointment:saved.appointmentTime}}):null;
+        return {saved,notice,notify};
       });
-      if(!booking) return res.status(409).json({error:"Review the current booking, local coverage and technician eligibility before scheduling."});
+      if(!outcome)return res.status(409).json({error:conflict});
+      const booking=outcome.saved;
       const normalizedBooking = toBooking(booking);
 
-      if (status && status !== previousStatus && !normalizedBooking.emailOptOut) {
-        emailService.sendStatusUpdate(normalizedBooking).catch(err =>
-          console.error("Failed to send status update email:", err)
-        );
-
-      } else if (status && status !== previousStatus && normalizedBooking.emailOptOut) {
-        console.log(`Customer email skipped for ${formatBookingDisplayId(normalizedBooking)} because email is stopped`);
-      }
-
-      res.json(normalizedBooking);
+      const notification=outcome.notice?await Promise.race([
+        handleNotice(outcome.notice.id).catch(()=>"queued"),
+        new Promise<string>(resolve=>setTimeout(()=>resolve("queued"),4000))
+      ]):outcome.notify?"skipped":"unchanged";
+      res.json({...normalizedBooking,notification});
     } catch (error) {
       console.error("Error updating booking:", error);
       res.status(500).json({ success: false, error: "Failed to update booking" });

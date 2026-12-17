@@ -1,0 +1,474 @@
+import { provinces } from "../../../shared/regions";
+import { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  BellRing,
+  CalendarDays,
+  ArrowLeft,
+  Mail,
+  Phone,
+  MapPin,
+} from "lucide-react";
+import "./request-actions.css";
+
+export function PhoneAlerts() {
+  const [state, set] = useState("Checking"),
+    [note, say] = useState(""),
+    [busy, lock] = useState(false);
+  const [key, store] = useState("");
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as any).standalone;
+  const url = "/api/admin/devices";
+  useEffect(() => {
+    (async () => {
+      if (ios && !standalone) {
+        set("Install");
+        return;
+      }
+      if (
+        !(
+          "PushManager" in window &&
+          "Notification" in window &&
+          "serviceWorker" in navigator
+        )
+      ) {
+        set("Unsupported");
+        return;
+      }
+      const { data } = await axios.get(url);
+      if (!data.publicKey) {
+        set("Unavailable");
+        return;
+      }
+      store(data.publicKey);
+      const registration = await navigator.serviceWorker.register("/sw.js", {
+        updateViaCache: "none",
+      });
+      const sub = await registration.pushManager.getSubscription();
+      set(
+        sub &&
+          Notification.permission === "granted" &&
+          (await axios.post(url, { endpoint: sub.endpoint, action: "check" }))
+            .data.enabled
+          ? "On"
+          : "Off"
+      );
+    })().catch(() => set("Unavailable"));
+  }, []);
+  async function action(mode: string) {
+    lock(true);
+    say("");
+    try {
+      if (
+        mode === "enable" &&
+        (await Notification.requestPermission()) !== "granted"
+      ) {
+        say("Allow notifications in your phone settings and try again.");
+        return;
+      }
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<never>((_, reject) => setTimeout(reject, 12000)),
+      ]);
+      let sub = await reg.pushManager.getSubscription();
+      if (mode === "enable") {
+        const bytes = Uint8Array.from(
+          atob(key.replace(/-/g, "+").replace(/_/g, "/")),
+          c => c.charCodeAt(0)
+        );
+        if (
+          sub &&
+          String(
+            new Uint8Array(
+              sub.options.applicationServerKey || new ArrayBuffer(0)
+            )
+          ) !== String(bytes)
+        ) {
+          await sub.unsubscribe();
+          sub = null;
+        }
+        sub ??= await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: bytes,
+        });
+      }
+      if (!sub) {
+        set("Off");
+        return;
+      }
+      await axios.post(
+        url,
+        { ...sub.toJSON(), action: mode },
+        { timeout: 35000 }
+      );
+      if (mode === "remove") {
+        await sub.unsubscribe();
+        set("Off");
+      }
+      if (mode === "enable") {
+        set("On");
+        say("Enabled on this phone. Send a test to verify delivery.");
+      }
+      if (mode === "test")
+        say("Push service accepted the test. Check your notifications.");
+    } catch (error: any) {
+      if (error.response?.status === 404) set("Off");
+      say(
+        "Could not complete this action. Check notification permission and try again."
+      );
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <section className="phone-alerts">
+      <BellRing />
+      <div>
+        <strong>Booking alerts · {state}</strong>
+        <small>
+          {state === "Install"
+            ? "In Safari, tap Share → Add to Home Screen. Open the installed app and sign in to enable alerts."
+            : state === "Unsupported"
+              ? "Use a browser that supports Web Push."
+              : state === "Unavailable"
+                ? "Push is unavailable here. Check the live management app."
+                : "Tap a new request notification to review the booking. Enable separately on each device."}
+        </small>
+        {note && <small role="status">{note}</small>}
+      </div>
+      {state === "Off" && (
+        <button disabled={busy} onClick={() => action("enable")}>
+          Enable alerts
+        </button>
+      )}
+      {state === "On" && (
+        <>
+          <button disabled={busy} onClick={() => action("test")}>
+            Test alert
+          </button>
+          <button disabled={busy} onClick={() => action("remove")}>
+            Turn off
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+const options = {
+  PENDING: "Pending",
+  CONFIRMED: "Confirmed",
+  IN_PROGRESS: "In progress",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+import { instant, local, zones, zoneFor } from "../../../shared/appointment";
+export function RequestActions({ id }: { id: string }) {
+  const [row, save] = useState<any>(),
+    [error, fail] = useState(""),
+    [busy, lock] = useState(false),
+    [status, setStatus] = useState(""),
+    [time, setTime] = useState(""),
+    [success, notify] = useState("");
+  const [zone, setZone] = useState("America/Toronto");
+  const url = "/api/admin/requests/" + encodeURIComponent(id);
+  function apply(data: any) {
+    save(data);
+    setStatus(data.status);
+    const selected = zoneFor(data.serviceProvince, data.timeZone);
+    setZone(selected);
+    setTime(
+      data.appointmentTime && Number.isFinite(Date.parse(data.appointmentTime))
+        ? local(new Date(data.appointmentTime), selected)
+        : ""
+    );
+  }
+  useEffect(() => {
+    axios
+      .get(url)
+      .then(({ data }) => {
+        apply(data);
+        const initial = new URLSearchParams(location.search).get("next");
+        if (initial && Object.prototype.hasOwnProperty.call(options, initial))
+          setStatus(initial);
+      })
+      .catch(() =>
+        fail("Booking unavailable. Sign in again or open the requests list.")
+      );
+  }, [url]);
+  useEffect(() => {
+    if (row?.notification !== "queued") return;
+    const timer = setInterval(
+      () =>
+        axios
+          .get(url)
+          .then(({ data }) => {
+            if (
+              data.status === row.status &&
+              data.appointmentTime === row.appointmentTime
+            )
+              save(data);
+            else fail("This booking changed. Refresh before continuing.");
+          })
+          .catch(() => {}),
+      12000
+    );
+    return () => clearInterval(timer);
+  }, [row, url]);
+  const confirm = status === "CONFIRMED";
+  const changed =
+    row &&
+    (status !== row.status ||
+      (confirm &&
+        time !==
+          (row.appointmentTime &&
+          Number.isFinite(Date.parse(row.appointmentTime))
+            ? local(new Date(row.appointmentTime), zone)
+            : "")));
+  const needsArea =
+    row &&
+    !row.propertyId &&
+    row.visitMode !== "REMOTE" &&
+    (confirm || status === "IN_PROGRESS") &&
+    (!row.city || !row.serviceProvince || !row.serviceFsa);
+  const disabled = row?.emailOptOut || !row?.email;
+  return (
+    <div className="request-review">
+      <a href="/admin?tab=jobs">
+        <ArrowLeft size={18} /> Service requests
+      </a>
+      {row && (
+        <>
+          <section>
+            <small>
+              {row.repairType.replaceAll("-", " ")} ·{" "}
+              {row.status.replace("_", " ")}
+            </small>
+            <h1>{row.name}</h1>
+            <p>
+              <MapPin size={17} />
+              {[row.address, row.city, row.serviceProvince, row.serviceFsa]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+            <a href={"tel:" + row.phone}>
+              <Phone size={17} />
+              {row.phone}
+            </a>
+            {row.email && (
+              <a href={"mailto:" + row.email}>
+                <Mail size={17} />
+                {row.email}
+              </a>
+            )}
+            <p>{row.message}</p>
+            <small>Requested date · {row.preferredDate || "Flexible"}</small>
+            {row.appointmentTime && (
+              <p>
+                Appointment ·{" "}
+                {new Date(row.appointmentTime).toLocaleString("en-CA", {
+                  timeZone: zone,
+                })}{" "}
+                ({zone})
+              </p>
+            )}
+            <a href={"/admin/commercial#booking/" + encodeURIComponent(id)}>
+              Full booking details →
+            </a>
+          </section>
+          <form
+            onSubmit={async e => {
+              e.preventDefault();
+              fail("");
+              notify("");
+              if (!changed || busy) return;
+              const fields = new FormData(e.currentTarget);
+              const date = instant(time, zone);
+              if (
+                confirm &&
+                (!(date.getTime() > Date.now()) || local(date, zone) !== time)
+              ) {
+                fail(
+                  "Select a future time outside skipped or repeated daylight-saving hours."
+                );
+                return;
+              }
+              lock(true);
+              try {
+                const { data } = await axios.patch(
+                  "/api/bookings/" + encodeURIComponent(id),
+                  {
+                    status,
+                    ...(needsArea
+                      ? {
+                          location: {
+                            province: fields.get("province"),
+                            city: fields.get("city"),
+                            fsa: fields.get("fsa"),
+                          },
+                        }
+                      : {}),
+                    expectedStatus: row.status,
+                    expectedAppointment: row.appointmentTime || null,
+                    ...(confirm
+                      ? { appointmentTime: date.toISOString(), timeZone: zone }
+                      : {}),
+                  }
+                );
+                apply(data);
+                notify("Booking updated.");
+                history.replaceState(
+                  null,
+                  "",
+                  "/admin?tab=jobs&booking=" + encodeURIComponent(id)
+                );
+              } catch (e: any) {
+                fail(
+                  e.response?.data?.error ||
+                    "Unable to verify this update. Refresh before trying again."
+                );
+              } finally {
+                lock(false);
+              }
+            }}
+          >
+            <h2>
+              <CalendarDays /> Manage appointment
+            </h2>
+            <label>
+              Booking status
+              <select
+                value={status}
+                disabled={busy}
+                onChange={e => {
+                  setStatus(e.target.value);
+                  fail("");
+                  notify("");
+                }}
+              >
+                {Object.entries(options).map(([v, k]) => (
+                  <option key={v} value={v}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {needsArea && (
+              <>
+                <p>
+                  Complete the service area from the verified customer address.
+                </p>
+                <label>
+                  Province or territory
+                  <select
+                    name="province"
+                    required
+                    defaultValue={row.serviceProvince || ""}
+                  >
+                    <option value="">Select province</option>
+                    {provinces.map(p => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  City
+                  <input
+                    name="city"
+                    defaultValue={row.city}
+                    required
+                    maxLength={100}
+                  />
+                </label>
+                <label>
+                  First three postal code characters
+                  <input
+                    autoCapitalize="characters"
+                    required
+                    name="fsa"
+                    maxLength={3}
+                    minLength={3}
+                    defaultValue={row.serviceFsa}
+                  />
+                </label>
+              </>
+            )}
+            {confirm && (
+              <>
+                <label>
+                  Appointment date and time
+                  <input
+                    required
+                    disabled={busy}
+                    type="datetime-local"
+                    value={time}
+                    onChange={e => {
+                      setTime(e.target.value);
+                      fail("");
+                    }}
+                  />
+                </label>
+                <label>
+                  Service time zone
+                  <select
+                    disabled={busy}
+                    value={zone}
+                    onChange={e => setZone(e.target.value)}
+                  >
+                    {zones.map(z => (
+                      <option key={z} value={z}>
+                        {z.slice(8).replaceAll("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+                  <small>Check the local time at the service address.</small>
+                </label>
+              </>
+            )}
+            <p>
+              {disabled
+                ? "Customer email is unavailable or turned off."
+                : confirm
+                  ? "The client will receive a confirmation email with the service, date, time and time zone."
+                  : "Changing status sends an email update to the client."}
+            </p>
+            <button disabled={busy || !changed}>
+              {busy
+                ? "Saving…"
+                : confirm
+                  ? disabled
+                    ? "Confirm appointment"
+                    : "Confirm & email client"
+                  : "Save status"}
+            </button>
+            <div role="status">
+              {success}{" "}
+              {row.notification &&
+                (
+                  {
+                    accepted: "Email accepted by the provider.",
+                    queued: "Email queued. Delivery will retry automatically.",
+                    skipped: "No email sent.",
+                    failed:
+                      "Email failed after retries. Contact the customer directly.",
+                  } as Record<string, string>
+                )[row.notification]}
+            </div>
+          </form>
+        </>
+      )}
+      {!row && !error && <p>Loading request…</p>}
+      {error && (
+        <section role="alert">
+          {error}
+          <a href="/admin/coverage">Review service areas</a>
+          <button onClick={() => location.reload()}>Refresh booking</button>
+        </section>
+      )}
+    </div>
+  );
+}

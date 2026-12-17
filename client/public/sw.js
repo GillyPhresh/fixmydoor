@@ -1,4 +1,4 @@
-const CACHE_NAME = "fixmydoor-v13";
+const CACHE_NAME = "fixmydoor-v14";
 const URLS_TO_CACHE = [
   "/",
   "/door-repair",
@@ -24,7 +24,7 @@ const URLS_TO_CACHE = [
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(URLS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) => Promise.allSettled(URLS_TO_CACHE.map(url=>cache.add(url))))
   );
 });
 self.addEventListener("activate", (event) => {
@@ -105,27 +105,25 @@ self.addEventListener("message", (event) => {
   }
 });
 
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const targetUrl = event.notification.data?.url || "/";
-
-  event.waitUntil((async () => {
-    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const origin = self.location.origin;
-    const absoluteUrl = new URL(targetUrl, origin).toString();
-
-    for (const client of clients) {
-      if ("focus" in client && client.url.startsWith(origin)) {
-        await client.focus();
-        if ("navigate" in client) {
-          await client.navigate(absoluteUrl);
-        }
-        return;
-      }
-    }
-
-    if (self.clients.openWindow) {
-      await self.clients.openWindow(absoluteUrl);
-    }
-  })());
+function requestUrl(id){
+ return typeof id==="string"&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"/admin?tab=jobs&booking="+encodeURIComponent(id):"/admin";
+}
+self.addEventListener("push",event=>{
+ let id;
+ try{id=event.data.json().booking}catch{}
+ const booking=requestUrl(id)!=="/admin";
+ event.waitUntil(self.registration.showNotification("FixMyDoor Services",{
+  body:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
+  icon:"/icons/fixmydoor-app-192.png",tag:booking?"request-"+id:"test",data:{id}
+ }));
+});
+self.addEventListener("notificationclick",event=>{
+ event.notification.close();
+ const url=new URL(requestUrl(event.notification.data?.id),self.location.origin);
+ event.waitUntil((async()=>{
+ const tabs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+ const same=tabs.find(t=>t.url===url.href);
+ if(same)return same.focus();
+ return self.clients.openWindow(url.href);
+ })());
 });

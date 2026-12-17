@@ -673,3 +673,22 @@ model SupportMessage {
   readAt DateTime?
   @@index([accountId,id])
 }
+
+model ManagementDevice {
+  endpoint String @id
+  adminId String
+  keys String
+  stamp String
+  updatedAt DateTime @updatedAt
+}
+model BookingNotice {
+  id String @id @default(cuid())
+  bookingId String
+  status String
+  appointment String?
+  state String @default("queued")
+  attempts Int @default(0)
+  nextAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@index([state,nextAt])
+}

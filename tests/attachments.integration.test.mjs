@@ -656,6 +656,18 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
   await prisma.booking.update({where:{id:saved.id},data:{serviceProvince:"QC",serviceFsa:"H2X",city:"Montréal",repairType:"door-repair"}});
   assert.equal((await fetch(appUrl+"/api/bookings/"+saved.id,{method:"PATCH",headers:{"content-type":"application/json",cookie:adminCookie},body:JSON.stringify({status:"CONFIRMED"})})).status,409);
   await verifySyntheticMaintenance("Montréal");
+  const detail=appUrl+"/api/admin/requests/"+saved.id;
+  assert.equal((await fetch(detail)).status,401);
+  assert.equal((await fetch(detail,{headers:{cookie:adminCookie}})).status,200);
+  const confirm=appointmentTime=>fetch(appUrl+"/api/bookings/"+saved.id,{method:"PATCH",headers:{"content-type":"application/json",cookie:adminCookie},body:JSON.stringify({status:"CONFIRMED",appointmentTime,timeZone:"America/Toronto",expectedStatus:"PENDING"})});
+  assert.equal((await confirm("2000-01-01T12:00:00Z")).status,409);
+  const slot=new Date(Date.now()+86400000).toISOString();
+  const accepted=await confirm(slot);
+  assert.equal(accepted.status,200);
+  assert.equal((await accepted.json()).notification,"accepted");
+  assert.equal((await confirm(slot)).status,409);
+  assert.equal((await prisma.booking.findUnique({where:{id:saved.id}})).appointmentTime,slot);
+  assert.ok(smtpMessages.some(m=>m.includes("Appointment confirmation")&&m.includes("with-photo@example.invalid")));
   const statusUpdate = await fetch(`${appUrl}/api/bookings/${saved.id}`, {
     method: "PATCH",
     headers: { "content-type": "application/json", cookie: adminCookie },
@@ -798,7 +810,10 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
   assert.ok(
     homeSource.includes("const PUBLIC_PUSH_NOTIFICATIONS_ENABLED = false;")
   );
-  assert.ok(!workerSource.includes('self.addEventListener("push"'));
+  assert.ok(workerSource.includes('self.addEventListener("push"'));
+  assert.equal((await fetch(appUrl+"/api/admin/devices")).status,401);
+  assert.equal((await fetch(appUrl+"/api/admin/devices",{method:"POST"})).status,401);
+  assert.equal((await fetch(appUrl+"/api/admin/devices",{method:"POST",headers:{cookie:adminCookie,"content-type":"application/json"},body:JSON.stringify({action:"enable",endpoint:"https://example.org/key"})})).status,400);
   assert.ok(
     workerSource.includes(
       "const isPrivate = /^\\/(?:track\\/|admin(?:\\/|$))/.test(requestUrl.pathname);"

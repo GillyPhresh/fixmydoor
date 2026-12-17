@@ -1,3 +1,4 @@
+import {PhoneAlerts,RequestActions} from "../components/RequestActions";
 import AccountTools from "../components/AccountTools";
 import { lazy, useEffect, useState, useRef, type ReactNode } from "react";
 import axios from "axios";
@@ -177,7 +178,7 @@ function Dashboard({ manager }: { manager: Manager }) {
                   <a
                     className="mg-line"
                     key={b.id}
-                    href={"/admin/commercial#booking/" + b.id}
+                    href={"/admin?tab=jobs&booking=" + encodeURIComponent(b.id)}
                   >
                     <b>{b.name.slice(0, 1)}</b>
                     <span>
@@ -377,7 +378,8 @@ export default function Management({ children }: { children?: ReactNode }) {
         </button>
       </header>
       <div className="mg-body">
-        {children ??
+        {path==="/admin"&&(!tab||tab==="overview")&&<PhoneAlerts/>}
+        {path==="/admin/notify"||tab==="alerts"?<PhoneAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (
