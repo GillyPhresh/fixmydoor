@@ -948,7 +948,7 @@ class EmailService {
     }
   }
 
-  async sendStatusUpdate(booking: Booking,noticeId?:string) {
+  async sendStatusUpdate(booking: Booking,noticeId?:string,reminder=false) {
     if (!this.canSendEmail()) {
       console.warn("Email service not initialized");
       return false;
@@ -967,7 +967,7 @@ class EmailService {
     if(date&&Number.isFinite(date.getTime())){
       try{appointment=new Intl.DateTimeFormat("en-CA",{weekday:"long",month:"long",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:booking.timeZone||"UTC",timeZoneName:"short"}).format(date)}catch{appointment=date.toUTCString()}
     }
-    const subject = confirmed?"Appointment confirmation | FixMyDoor Services - "+formatBookingDisplayId(booking):`FixMyDoor Services request update: ${booking.status.replace("_", " ")}`;
+    const subject = reminder?"Appointment reminder / Rappel de rendez-vous | FixMyDoor Services":confirmed?"Appointment confirmation | FixMyDoor Services - "+formatBookingDisplayId(booking):`FixMyDoor Services request update: ${booking.status.replace("_", " ")}`;
     const useResend = this.getProviderName() === "resend";
     const logoAttachment = useResend ? undefined : getLogoAttachment();
     const bookingDisplayId = formatBookingDisplayId(booking);
@@ -977,9 +977,9 @@ class EmailService {
           ${renderEmailLogo(logoAttachment, { marginBottom: "0", textSize: "28px", hosted: useResend })}
         </div>
         <div style="padding:26px; color:#3a281f;">
-          <h1 style="color:#6B4423; margin-top:0;">${confirmed?"Your appointment is confirmed":"Your request status changed"}</h1>
+          <h1 style="color:#6B4423; margin-top:0;">${reminder?"Appointment reminder / Rappel de rendez-vous":confirmed?"Your appointment is confirmed":"Your request status changed"}</h1>
           <p>Dear ${escapeHtml(booking.name)},</p>
-          <p>${confirmed?"Thank you for choosing FixMyDoor Services. We are pleased to confirm your service appointment. Please review the details below and reply to this email if you need to reschedule.":escapeHtml(statusMessage(booking.status))}</p>
+          <p>${reminder?"Your appointment is coming up. Reply if you need to reschedule. / Votre rendez-vous approche. Répondez à ce courriel pour demander un changement.":confirmed?"Thank you for choosing FixMyDoor Services. We are pleased to confirm your service appointment. Please review the details below and reply to this email if you need to reschedule.":escapeHtml(statusMessage(booking.status))}</p>
           ${formatOptionalRow("Service",booking.repairType.replace(/-/g," "))}
           <div style="background:#F5F1E8; padding:18px; border-radius:14px; margin:20px 0;">
             <p><strong>Booking ID:</strong> ${escapeHtml(bookingDisplayId)}</p>

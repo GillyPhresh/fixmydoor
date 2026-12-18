@@ -1,5 +1,11 @@
 # Engineering status
 
+## Reminders and technician earnings
+
+New confirmed booking updates schedule consented email reminders 24 and 2 hours before the appointment when at least 30 minutes remain before the reminder. Status and schedule changes cancel old reminders. Use the customer portal invoice print dialog to save a PDF.
+
+In Money, the technician earnings section uses fully collected CAD jobs. Confirm eligible labour and agreed commercial terms per job before recording the reporting split. The editable 20% example does not initiate a payout. Reconcile records flagged after invoice changes.
+
 ## Business centre — December 18, 2026
 
 Both managers can use /admin?tab=business to review monthly CAD payments, outstanding invoices, notice attempts, scheduled visits and shared tasks. The ledger excludes sandbox transactions. It does not represent bank deposits or profit.

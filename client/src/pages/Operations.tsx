@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Earnings from "../components/Earnings";
 import axios from "axios";
 import {
   ArrowRight,
@@ -188,6 +189,7 @@ export default function Operations() {
             CAD · Monthly payments use Toronto time. Open balances cover all
             dates. Stripe fees are excluded.
           </small>
+          <Earnings key={version}/>
           <div className="ops-cols">
             <section>
               <h2>Outstanding invoices</h2>

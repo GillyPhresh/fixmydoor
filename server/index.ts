@@ -1,3 +1,4 @@
+import {registerEarnings} from "./earnings";
 import {registerOperations} from "./operations";
 import {alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
 import { photoRouter } from "./photo";
@@ -1847,6 +1848,7 @@ async function startServer() {
 
   registerAlerts(app,requireAuth);
   registerOperations(app,requireAuth);
+  registerEarnings(app,requireAuth);
   // Visitor and legacy broadcast endpoints remain disabled.
   const pushUnavailable: express.RequestHandler = (_req, res) => {
     res.status(503).json({ enabled: false, error: "Web Push is paused. Use the staff dashboard." });
@@ -2522,6 +2524,16 @@ async function startServer() {
         }
         const notify=nextStatus!==previousStatus||changingTime&&nextStatus==="CONFIRMED";
         const notice=notify&&!saved.emailOptOut&&saved.email?.trim()?await tx.bookingNotice.create({data:{bookingId:id,status:saved.status,appointment:saved.appointmentTime}}):null;
+        if(notify || requestedEmailOptOut===true){
+          await tx.bookingNotice.updateMany({where:{bookingId:id,status:{startsWith:"REMINDER_"},state:"queued"},data:{state:"skipped"}});
+          if(notice && saved.customerConsent && saved.status==="CONFIRMED" && saved.appointmentTime){
+            for(const hours of [24,2]){
+              const nextAt=new Date(Date.parse(saved.appointmentTime)-hours*3600000);
+              if(nextAt.getTime()>Date.now()+30*60000)
+                await tx.bookingNotice.create({data:{bookingId:id,status:"REMINDER_"+hours+"H",appointment:saved.appointmentTime,nextAt}});
+            }
+          }
+        }
         return {saved,notice,notify};
       });
       if(!outcome)return res.status(409).json({error:conflict});

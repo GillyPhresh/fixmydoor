@@ -100,6 +100,8 @@ app.use("/api/admin/inbox",staffAuth,inbox(true));
 registerCommercial(app, staffAuth);
 const {registerOperations,processBilling}=await import("../server/operations.ts");
 registerOperations(app,staffAuth);
+const {registerEarnings}=await import("../server/earnings.ts");
+registerEarnings(app,staffAuth);
 const { registerRecruitment } = await import("../server/recruitment.ts");
 registerRecruitment(app, staffAuth);
 const recoveryLinks = new Map();
@@ -459,6 +461,14 @@ test("customer, organization, technician, AI and membership portal workflows enf
     const path="/api/admin/operations";
     const post=body=>call(path,{staff:true,method:"POST",body});
     assert.equal((await call(path)).status,401);
+    const automation=base+"/api/automation/operations";
+    assert.equal((await fetch(automation)).status,404);
+    process.env.FMD_N8N_REPORT_KEY="S".repeat(48);
+    try{
+      assert.equal((await fetch(automation,{headers:{"X-FMD-Report":"T".repeat(48)}})).status,404);
+      const stats=await (await fetch(automation,{headers:{"X-FMD-Report":process.env.FMD_N8N_REPORT_KEY}})).json();
+      assert.deepEqual(Object.keys(stats).sort(),["checkedAt","failedEmails","lateTasks","overdue","pending"]);
+    }finally{delete process.env.FMD_N8N_REPORT_KEY}
     assert.equal((await post({action:"assign",owner:"OTHER",title:"Review",due:"2027-01-01"})).status,400);
     assert.equal((await post({action:"assign",owner:"CTO",title:"Review",due:"2027-01-01"})).status,204);
     const report=await call(path,{staff:true});
@@ -485,6 +495,26 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal(await processBilling("skip",send),"skipped");
     assert.equal(sent,1);
     await prisma.organization.update({where:{id:old.id},data:{email:old.email}});
+  });
+  await t.test("management approves collected labour once and refunds suspend the split", async()=>{
+    const path="/api/admin/earnings";
+    assert.equal((await call(path)).status,401);
+    const q=await addQuote("earn-quote",individualA.id,null,"ACCEPTED","Labour");
+    const j=await prisma.job.create({data:{reference:"earn-demo",quoteId:q.id,agreement:"{}",category:"MAINTENANCE",province:"QC",city:"MONTREAL",location:"test",description:"test",status:"COMPLETED",technicianId:technicianA.id}});
+    const i=await prisma.invoice.create({data:{number:"INV-EARN",quoteId:q.id,customerName:"Demo",description:"test",lines:"[]",subtotalCents:9000,taxLabel:"Test",taxCents:1000,totalCents:10000,dueOn:"2026-12-10",status:"PAID",issuedAt:new Date(),paidCents:10000,createdBy:"staff"}});
+    const read=async()=> (await call(path,{staff:true})).data.find(r=>r.id===j.id);
+    assert.equal(await read(),undefined);
+    await prisma.invoicePayment.create({data:{invoiceId:i.id,method:"STRIPE",reference:"pi_fake01",actor:"staff",cents:10000}});
+    const row=await read();
+    const approve=labour=>call(path,{method:"POST",staff:true,body:{id:j.id,token:row.token,labour,percent:20,agreed:true}});
+    assert.equal((await approve(10000)).status,409);
+    assert.equal((await approve(8000)).status,204);
+    assert.equal((await approve(8000)).status,409);
+    assert.equal((await read()).approved.fee,1600);
+    assert.equal((await read()).approved.technician,6400);
+    await prisma.invoice.update({where:{id:i.id},data:{paidCents:5000,status:"PARTIALLY_PAID"}});
+    assert.equal((await read()).review,true);
+    assert.equal((await read()).approved,null);
   });
   await t.test("verified Stripe payment settles once and leaves incorrect attempts untouched", async () => {
     const { reconcileStripeTestRefund, settleVerifiedStripeCheckout } = await import("../server/stripe-test-settlement.ts");

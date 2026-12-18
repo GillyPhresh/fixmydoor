@@ -17,7 +17,7 @@ type Booking = { id: string; visitMode: string; repairType: string; status: stri
 type QuoteLine = { id: string; kind: string; description: string; quantity: number; unitCents: number };
 type Quote = { id: string; description: string; status: string; currency: string; expiresOn: string; subtotalCents: number; taxLabel: string; taxCents: number; totalCents: number; version: number; lines: QuoteLine[]; testCheckoutAvailable?: boolean; depositRequest?: { amountCents: number; dueOn: string } | null; job?: { id: string; status: string } | null };
 type InvoicePayment = { id: string; cents: number; method: string; reference: string; createdAt: string };
-type Invoice = { id: string; number: string; description: string; totalCents: number; paidCents: number; balanceCents: number; currency: string; status: string; dueOn: string; lines?: string; onlinePaymentAvailable: boolean; pendingCents?:number; depositCents?:number; payments: InvoicePayment[] };
+type Invoice = { issuedAt?:string; subtotalCents?:number; gstCents?:number; qstCents?:number; taxCents?:number; taxLabel?:string; gstRegistration?:string; qstRegistration?:string; id: string; number: string; description: string; totalCents: number; paidCents: number; balanceCents: number; currency: string; status: string; dueOn: string; lines?: string; onlinePaymentAvailable: boolean; pendingCents?:number; depositCents?:number; payments: InvoicePayment[] };
 export function printRecordedPayment(invoice: Invoice, payment: InvoicePayment, customer: string, translate: (label: string) => string) {
   const receipt = window.open("", "_blank", "popup,width=620,height=650");
   if (!receipt) return false;
@@ -67,6 +67,7 @@ export type Dashboard = {
 };
 
 const fr: Record<string, string> = {
+  "Print invoice / Save PDF":"Imprimer la facture / Enregistrer en PDF", "Subtotal before tax":"Sous-total avant taxes", "Issued on":"Date d’émission", "Taxes included":"Taxes incluses",
   "Pay balance":"Payer le solde","Pay deposit":"Payer l’acompte","Refresh invoice":"Actualiser la facture","Resume checkout":"Reprendre le paiement","Stripe refund":"Remboursement Stripe",
   "Checkout started. Check payment history before retrying.":"Paiement commencé. Vérifiez l’historique avant de réessayer.",
   "Secure card payment through Stripe":"Paiement par carte sécurisé avec Stripe",
@@ -580,6 +581,38 @@ const paymentMethods: Record<string, string> = {
   BANK_TRANSFER: "Bank transfer", CHEQUE: "Cheque", CASH: "Cash",
 };
 
+function printInvoice(i:Invoice,customer:string,t:(s:string)=>string){
+  const receipt=window.open("","_blank","popup,width=800,height=880");
+  if(!receipt){window.alert(t("Allow pop-ups to print the receipt."));return}
+  receipt.opener=null;
+  const doc=receipt.document;
+  doc.title="FixMyDoor "+i.number;
+  doc.documentElement.lang=document.documentElement.lang;
+  doc.body.style.cssText="font:15px system-ui;color:#361d0c;max-width:44rem;margin:30px auto;padding:16px;overflow-wrap:anywhere";
+  function row(label:string,value:string,emphasis=false){
+    const line=doc.createElement("div");
+    line.style.cssText="display:flex;gap:14px;justify-content:space-between;border-bottom:1px solid #dfd4c8;padding:12px 0;break-inside:avoid;"+(emphasis?"font-weight:700;font-size:18px":"");
+    for(const v of [label,value]){const span=doc.createElement("span");span.textContent=v;line.append(span)}
+    doc.body.append(line);
+  }
+  const cad=(n:number)=>money(n,i.currency)+" CAD";
+  row("FixMyDoor Services",i.number,true);
+  row(customer,t(invoiceStatuses[i.status]??i.status));
+  row(t("Issued on")+" · "+i.issuedAt?.slice(0,10),t("Due date")+" · "+i.dueOn);
+  row(i.description,"",true);
+  for(const item of invoiceLines(i.lines))row(item.description+" × "+item.quantity,cad(item.quantity*item.cents));
+  if(i.subtotalCents!=null)row(t("Subtotal before tax"),cad(i.subtotalCents));
+  if(i.gstCents)row("GST / TPS "+(i.gstRegistration||""),cad(i.gstCents));
+  if(i.qstCents)row("QST / TVQ "+(i.qstRegistration||""),cad(i.qstCents));
+  const other=(i.taxCents||0)-(i.gstCents||0)-(i.qstCents||0);
+  if(other>0)row(i.taxLabel||t("Taxes included"),cad(other));
+  row(t("Invoice total"),cad(i.totalCents),true);
+  row(t("Amount paid"),cad(i.paidCents));
+  row(t("Balance due"),cad(i.balanceCents),true);
+  row("fixmydoor.ca","booking@fixmydoor.ca");
+  receipt.focus();receipt.print();
+}
+
 function InvoiceCard({ invoice, t, customer, organizationId }: { organizationId:string; invoice: Invoice; t: (label: string) => string; customer: string }) {
   const [paying,setPaying]=useState(false);
   const [issue,setIssue]=useState("");
@@ -606,6 +639,7 @@ function InvoiceCard({ invoice, t, customer, organizationId }: { organizationId:
       <div><dt>{t("Amount paid")}</dt><dd>{money(invoice.paidCents, invoice.currency)}</dd></div>
       <div><dt>{t("Balance due")}</dt><dd>{money(invoice.balanceCents, invoice.currency)}</dd></div>
     </dl>
+    {invoice.issuedAt && ["ISSUED","PARTIALLY_PAID","PAID"].includes(invoice.status) && <button type="button" className="fd-button fd-button-outline" onClick={()=>printInvoice(invoice,customer,t)}><Printer size={17}/>{t("Print invoice / Save PDF")}</button>}
     {invoice.onlinePaymentAvailable && <div style={{display:"grid",gap:10,marginBlock:12}}>
       <small>{t("Secure card payment through Stripe")} · CAD · {invoice.number}</small>
       {invoice.pendingCents && <p role="status">{t("Checkout started. Check payment history before retrying.")}</p>}

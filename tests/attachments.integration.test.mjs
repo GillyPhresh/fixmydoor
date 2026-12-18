@@ -585,6 +585,7 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     photos: refs,
     phone: "5145550102",
     email: "with-photo@example.invalid",
+    customerConsent: true,
   });
   const submitted = await fetch(`${appUrl}/api/bookings`, {
     method: "POST",
@@ -661,12 +662,14 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
   assert.equal((await fetch(detail,{headers:{cookie:adminCookie}})).status,200);
   const confirm=appointmentTime=>fetch(appUrl+"/api/bookings/"+saved.id,{method:"PATCH",headers:{"content-type":"application/json",cookie:adminCookie},body:JSON.stringify({status:"CONFIRMED",appointmentTime,timeZone:"America/Toronto",expectedStatus:"PENDING"})});
   assert.equal((await confirm("2000-01-01T12:00:00Z")).status,409);
-  const slot=new Date(Date.now()+86400000).toISOString();
+  const slot=new Date(Date.now()+2*86400000).toISOString();
   const accepted=await confirm(slot);
   assert.equal(accepted.status,200);
   assert.equal((await accepted.json()).notification,"accepted");
   assert.equal((await confirm(slot)).status,409);
   assert.equal((await prisma.booking.findUnique({where:{id:saved.id}})).appointmentTime,slot);
+  const scheduled=await prisma.bookingNotice.findMany({where:{bookingId:saved.id,status:{startsWith:"REMINDER_"}},orderBy:{nextAt:"asc"}});
+  assert.deepEqual(scheduled.map(m=>(Date.parse(slot)-m.nextAt.getTime())/3600000),[24,2]);
   assert.ok(smtpMessages.some(m=>m.includes("Appointment confirmation")&&m.includes("with-photo@example.invalid")));
   const statusUpdate = await fetch(`${appUrl}/api/bookings/${saved.id}`, {
     method: "PATCH",
@@ -674,6 +677,7 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     body: JSON.stringify({ status: "IN_PROGRESS" }),
   });
   assert.equal(statusUpdate.status, 200);
+  assert.equal(await prisma.bookingNotice.count({where:{bookingId:saved.id,status:{startsWith:"REMINDER_"},state:"queued"}}),0);
   for (
     let attempt = 0;
     attempt < 20 &&

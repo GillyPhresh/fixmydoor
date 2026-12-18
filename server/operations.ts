@@ -163,6 +163,7 @@ export async function operationsReport(month: string) {
       take: 100,
     }),
     prisma.bookingNotice.findMany({
+      where:{OR:[{status:{notIn:["REMINDER_24H","REMINDER_2H"]}},{attempts:{gt:0}}]},
       orderBy: { createdAt: "desc" },
       take: 100,
       select: {

@@ -164,7 +164,7 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
       });
       if (!row) return res.sendStatus(404);
       const notice = await prisma.bookingNotice.findFirst({
-        where: { bookingId: row.id },
+        where: { bookingId: row.id,status:{notIn:["REMINDER_24H","REMINDER_2H"]} },
         orderBy: { createdAt: "desc" },
         select: { state: true },
       });
@@ -190,17 +190,18 @@ export async function handleNotice(id: string) {
   if (!claim.count) return "queued";
   const job = await prisma.bookingNotice.findUniqueOrThrow({ where: { id } });
   const row = await prisma.booking.findUnique({ where: { id: job.bookingId } });
+  const reminder = job.status==="REMINDER_24H" ? 24 : job.status==="REMINDER_2H" ? 2 : 0;
   let state = "skipped";
   if (
     row &&
-    row.status === job.status &&
+    (reminder ? row.customerConsent && row.status==="CONFIRMED" && Date.parse(job.appointment||"")>Date.now()+(reminder===24?3*3600000:15*60000) : row.status === job.status) &&
     (row.appointmentTime || null) === (job.appointment || null) &&
     !toBooking(row).emailOptOut &&
     row.email?.trim() &&
     !isStagingMode
   ) {
     const ok = await emailService
-      .sendStatusUpdate(toBooking(row), id)
+      .sendStatusUpdate(toBooking(row), id,Boolean(reminder))
       .catch(() => false);
     state = ok ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
   }

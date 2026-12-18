@@ -128,7 +128,7 @@ export function PhoneAlerts() {
     <section className="phone-alerts">
       <BellRing />
       <div>
-        <strong>Booking alerts · {state}</strong>
+        <strong>{state==="Off"?"Booking alerts are off on this device":state==="Install"?"Install FixMyDoor for iPhone alerts":"Booking alerts · "+state}</strong>
         <small>
           {state === "Install"
             ? "In Safari, tap Share → Add to Home Screen. Open the installed app and sign in to enable alerts."
@@ -136,7 +136,7 @@ export function PhoneAlerts() {
               ? "Use a browser that supports Web Push."
               : state === "Unavailable"
                 ? "Push is unavailable here. Check the live management app."
-                : "Tap a new request notification to review the booking. Enable separately on each device."}
+                : state==="Off"?"Select Enable alerts, allow notifications, then send a test. Repeat on each executive phone.":"Tap a new request notification to review the booking. Enable separately on each device."}
         </small>
         {note && <small role="status">{note}</small>}
       </div>
