@@ -1,3 +1,4 @@
+import {technicianStatement} from "./earnings";
 import {alertManagers} from "./booking-alerts";
 import { photoRouter } from "./photo";
 import { inbox } from "./inbox";
@@ -305,6 +306,16 @@ export function registerPortal(
     next();
   });
 
+  portal.post("/jobs/:id/receipt",safeRoute(async(req,res)=>{
+    const account=await accountFor(req);
+    deny(account?.kind==="CUSTOMER" && account.customerId,"Customer access required.");
+    const input=z.object({signature:z.string().trim().min(2).max(100),rating:z.number().int().min(1).max(5),comment:z.string().trim().max(500),confirmed:z.literal(true)}).strict().parse(req.body);
+    await prisma.$transaction(async tx=>{
+      const job=await tx.job.findFirstOrThrow({where:{id:req.params.id,status:"COMPLETED",quote:{customerId:account.customerId!}},select:{id:true,reference:true}});
+      await tx.auditEvent.create({data:{id:"receipt-"+job.id,entityType:"JobReceipt",entityId:job.id,actorType:"CUSTOMER",actorId:account.id,action:"ACKNOWLEDGED",metadata:JSON.stringify({...input,reference:job.reference})}});
+    });
+    res.sendStatus(204);
+  }));
   portal.use("/photo",photoRouter("portal"));
   portal.use("/inbox",inbox(false));
   portal.post("/change-password",rateLimit({windowMs:15*60000,max:5,keyGenerator:(req:Request)=>req.session.portalAccountId!,skipSuccessfulRequests:true}),safeRoute(async(req,res)=>{
@@ -439,6 +450,7 @@ export function registerPortal(
       const membership = await prisma.technicianMembership.findUnique({ where: { technicianId: account.technicianId! }, select: { plan: true, status: true, billingPeriod: true, startsOn: true, renewsOn: true, includedBenefits: true } });
       res.json({
         kind: "TECHNICIAN",
+        statement: account.technician?.status==="APPROVED" ? await technicianStatement(account.technicianId!) : [],
         profile: account.technician && {
           id: account.technician.id,
           name: account.technician.name,
@@ -497,7 +509,8 @@ export function registerPortal(
     if (!customer) { res.sendStatus(404); return; }
     const currentConsent: Record<string, { granted: boolean; capturedAt: Date }> = {};
     for (const consent of consents) if (!currentConsent[consent.channel]) currentConsent[consent.channel] = { granted: consent.granted, capturedAt: consent.capturedAt };
-    res.json({ kind: account.kind, scope, customer, properties, bookings, quotations: quotations.map(({ invoice, ...quote }) => ({ ...quote, testCheckoutAvailable: Boolean(isStagingMode && stripeTestWebhookSecret() && /^(?:sk|rk)_test_[a-zA-Z0-9]+$/.test(process.env.FMD_STRIPE_TEST_SECRET_KEY ?? "") && ["CUSTOMER", "ORG_ADMIN", "BILLING"].includes(scope.role) && quote.status === "ACCEPTED" && quote.currency === "CAD" && quote.depositRequest && quote.depositRequest.amountCents >= 50 && quote.depositRequest.dueOn >= new Date().toISOString().slice(0, 10) && invoice?.status === "ISSUED" && invoice.paidCents === 0) })), invoices: invoices.map(({quote,attempts,...i}) => ({ ...i, ...(liveStripe() && payable(i,scope.role)?{pendingCents:attempts[0]?.cents,depositCents:!i.paidCents && quote.status==="ACCEPTED" && quote.depositRequest && quote.depositRequest.dueOn>=new Date().toISOString().slice(0,10) ? quote.depositRequest.amountCents:undefined}:{}), payments: i.issuedAt && ["ISSUED", "PARTIALLY_PAID", "PAID"].includes(i.status) ? i.payments : [], balanceCents: Math.max(0, i.totalCents - i.paidCents), onlinePaymentAvailable: Boolean(liveStripe() && !isStagingMode && payable(i,scope.role)) })), jobs, agreements, communicationPreferences: currentConsent, memberships: account.organizationMemberships.map(m => ({ id: m.organization.id, name: m.organization.name, role: m.role })) });
+    const receipts=account.kind==="CUSTOMER"?await prisma.auditEvent.findMany({where:{entityType:"JobReceipt",actorId:account.id},select:{entityId:true}}):[];
+    res.json({ receipts:receipts.map(r=>r.entityId),kind: account.kind, scope, customer, properties, bookings, quotations: quotations.map(({ invoice, ...quote }) => ({ ...quote, testCheckoutAvailable: Boolean(isStagingMode && stripeTestWebhookSecret() && /^(?:sk|rk)_test_[a-zA-Z0-9]+$/.test(process.env.FMD_STRIPE_TEST_SECRET_KEY ?? "") && ["CUSTOMER", "ORG_ADMIN", "BILLING"].includes(scope.role) && quote.status === "ACCEPTED" && quote.currency === "CAD" && quote.depositRequest && quote.depositRequest.amountCents >= 50 && quote.depositRequest.dueOn >= new Date().toISOString().slice(0, 10) && invoice?.status === "ISSUED" && invoice.paidCents === 0) })), invoices: invoices.map(({quote,attempts,...i}) => ({ ...i, ...(liveStripe() && payable(i,scope.role)?{pendingCents:attempts[0]?.cents,depositCents:!i.paidCents && quote.status==="ACCEPTED" && quote.depositRequest && quote.depositRequest.dueOn>=new Date().toISOString().slice(0,10) ? quote.depositRequest.amountCents:undefined}:{}), payments: i.issuedAt && ["ISSUED", "PARTIALLY_PAID", "PAID"].includes(i.status) ? i.payments : [], balanceCents: Math.max(0, i.totalCents - i.paidCents), onlinePaymentAvailable: Boolean(liveStripe() && !isStagingMode && payable(i,scope.role)) })), jobs, agreements, communicationPreferences: currentConsent, memberships: account.organizationMemberships.map(m => ({ id: m.organization.id, name: m.organization.name, role: m.role })) });
   }));
 
   portal.post("/invoices/:id/checkout",authLimit,safeRoute(async(req,res)=>{

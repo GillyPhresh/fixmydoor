@@ -189,7 +189,7 @@ export default function Operations() {
             CAD · Monthly payments use Toronto time. Open balances cover all
             dates. Stripe fees are excluded.
           </small>
-          <Earnings key={version}/>
+          <details><summary>Monthly net collections by payment method</summary><div className="ops-totals">{["STRIPE","CASH","BANK_TRANSFER","CHEQUE"].map(m=><div key={m}>{m.replace("_"," ")}<strong>{money(ledger.filter(p=>p.method===m||(m==="STRIPE"&&p.method==="STRIPE_REFUND")).reduce((n,p)=>n+p.cents,0))}</strong></div>)}</div></details><Earnings key={version}/>
           <div className="ops-cols">
             <section>
               <h2>Outstanding invoices</h2>
@@ -313,6 +313,11 @@ export default function Operations() {
             <a href="/admin?tab=alerts">
               Manage this device <ChevronRight />
             </a>
+            <h2>Verified job reviews</h2>
+            {!data.feedback.length&&<p>No signed reviews yet.</p>}
+            {data.feedback.map(f=><article key={f.id}><div><strong>{f.reference} · {f.rating}/5</strong><small>{date(f.createdAt)}</small><p>{f.comment}</p></div></article>)}
+            <h2>Account security</h2>
+            <button disabled={busy} onClick={()=>{if(window.confirm("Sign out your other management sessions? This device stays signed in.")) void save({action:"signOutOthers"},"Your other management sessions have been signed out.")}}>Sign out my other sessions</button>
             <h2>Configuration</h2>
             <p>Resend · {data.email ? "Configured" : "Unavailable"}</p>
             <p>Live Stripe · {data.stripe ? "Configured" : "Unavailable"}</p>
@@ -325,6 +330,9 @@ export default function Operations() {
       {data && section === "Schedule" && (
         <div className="ops-cols">
           <section>
+            <h2>Agreement renewals · next 30 days and overdue</h2>
+            {!data.renewals.length&&<p>No renewals due.</p>}
+            {data.renewals.map(r=><article key={r.id}><strong>{r.property.label}</strong> · {r.endOn}</article>)}
             <h2>Upcoming visits</h2>
             <small>
               Next 40 appointments in your device time zone ·{" "}

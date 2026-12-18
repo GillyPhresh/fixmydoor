@@ -23,6 +23,7 @@ const actions = z.discriminatedUnion("action", [
     id: z.string().max(120),
     done: z.boolean(),
   }),
+  z.object({ action: z.literal("signOutOthers") }).strict(),
   z.object({ action: z.literal("retryBooking"), id: z.string().max(120) }),
   z.object({ action: z.literal("retry"), id: z.string().max(120) }),
   z.object({ action: z.literal("remind"), id: z.string().max(120) }),
@@ -204,6 +205,10 @@ export async function operationsReport(month: string) {
       select: { actorId: true, action: true, createdAt: true },
     }),
   ]);
+  const [renewals,receipts]=await Promise.all([
+    prisma.maintenanceAgreement.findMany({where:{status:"ACTIVE",endOn:{lte:localDay(new Date(Date.now()+30*86400000))}},orderBy:{endOn:"asc"},select:{id:true,endOn:true,property:{select:{label:true}}}}),
+    prisma.auditEvent.findMany({where:{entityType:"JobReceipt"},orderBy:{createdAt:"desc"},take:40,select:{id:true,metadata:true,createdAt:true}})
+  ]);
   const admins = await prisma.admin.findMany({
     select: { id: true, username: true },
   });
@@ -213,8 +218,12 @@ export async function operationsReport(month: string) {
     .map(p => ({ ...p, date: localDay(p.createdAt) }))
     .filter(p => p.date.startsWith(month));
   return {
-    today,
-    month,
+    renewals,
+    feedback: receipts.map(({id,createdAt,metadata})=>{
+      const {reference,rating,comment}=JSON.parse(metadata) as {reference:string;rating:number;comment:string};
+      return {id,createdAt,reference,rating,comment};
+    }),
+    today,month,
     ledger,
     attempts,
     invoices: invoices.map(i => ({
@@ -302,7 +311,11 @@ export function registerOperations(app: Express, auth: RequestHandler) {
     try {
       const ok = await prisma.$transaction(async tx => {
         let id = "";
-        if (data.action === "assign") {
+        if (data.action === "signOutOthers") {
+          id=req.session.adminId!;
+          if(!id || !req.sessionID) return false;
+          await tx.$executeRaw`DELETE FROM "Session" WHERE sid <> ${req.sessionID} AND json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END, '$.adminId') = ${id}`;
+        } else if (data.action === "assign") {
           const { action, ...task } = data;
           id = (await tx.operationsTask.create({ data: task })).id;
         } else {

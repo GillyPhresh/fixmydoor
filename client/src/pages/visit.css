@@ -96,3 +96,45 @@
   outline: 3px solid var(--fmd-brown);
   outline-offset: 2px;
 }
+
+.visit-actions {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--fmd-paper);
+  border: 1px solid var(--fmd-line);
+  margin: 16px 0;
+  min-width: 0;
+}
+.visit-actions label {
+  min-width: 0;
+  font-weight: 600;
+}
+.visit-actions :is(select, input:not([type="checkbox"]), textarea),
+.dispatch-list select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border-radius: 9px;
+  border: 1px solid var(--fmd-gold);
+  background: white;
+  color: var(--fmd-ink);
+  padding: 10px;
+  font-size: 16px;
+  min-height: 46px;
+  margin-top: 6px;
+}
+.visit-actions button {
+  background: var(--fmd-brown);
+  color: white;
+  border-radius: 10px;
+  min-height: 46px;
+  font-weight: bold;
+}
+.visit-actions input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}

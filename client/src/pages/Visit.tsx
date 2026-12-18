@@ -117,12 +117,20 @@ export function DispatchBoard({
 }) {
   const [day, setDay] = useState(""),
     [q, search] = useState("");
+  const [range, setRange] = useState("day");
+  function matches(value: Date | string | null | undefined) {
+    if (!day) return true;
+    if (!value) return false;
+    const when = new Date(value).toLocaleDateString("sv-SE");
+    if (range === "month") return when.slice(0, 7) === day.slice(0, 7);
+    if (range === "week")
+      return when >= day && Date.parse(when) < Date.parse(day) + 7 * 86400000;
+    return when === day;
+  }
   const results = jobs
     .filter(
       j =>
-        (!day ||
-          (j.startsAt &&
-            new Date(j.startsAt).toLocaleDateString("sv-SE") === day)) &&
+        matches(j.startsAt) &&
         [j.reference, j.description, j.city, j.province, j.category]
           .join(" ")
           .toLowerCase()
@@ -152,6 +160,22 @@ export function DispatchBoard({
       <label>
         {t("Visit date · local time", "Date de visite · heure locale")}
         <input type="date" value={day} onChange={e => setDay(e.target.value)} />
+      </label>
+      <label>
+        {t("Schedule range", "Période")}
+        <select
+          value={range}
+          onChange={e => {
+            setRange(e.target.value);
+            if (!day) setDay(new Date().toLocaleDateString("sv-SE"));
+          }}
+        >
+          <option value="day">{t("Day", "Jour")}</option>
+          <option value="week">
+            {t("7 days from date", "7 jours à partir de la date")}
+          </option>
+          <option value="month">{t("Calendar month", "Mois civil")}</option>
+        </select>
       </label>
       <strong aria-live="polite">
         {results.length}{" "}

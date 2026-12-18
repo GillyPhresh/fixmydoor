@@ -162,3 +162,6 @@ The opt-in local entrance prototype is ready for visual review at `http://127.0.
 
 ### 2026-12-18 — Visits and dispatch
 Customer and technician visit progress, calendar export, accepted job directions, dispatch date and keyword filters and eligible technician workload. Restricted job photos by organization role and request ownership. Management can requeue failed booking emails through the existing worker. No changes to payment or payout settings.
+
+### 2026-12-18 — Customer follow-up and account controls
+Individual customers can request date changes or cancellation through the private inbox. Staff must confirm changes. Completed jobs accept one signed private rating per job. Executive summaries omit signatures. Technician statements show approved individual shares and flag changes for review. Operations adds renewal and payment method summaries and sign-out of other sessions for the current executive. Dispatch supports a day, rolling week or calendar month. Email and push remain configured as before. SMS, WhatsApp, n8n and automatic payouts remain inactive.

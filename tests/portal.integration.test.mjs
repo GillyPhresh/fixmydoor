@@ -469,6 +469,10 @@ test("customer, organization, technician, AI and membership portal workflows enf
     const path="/api/admin/operations";
     const post=body=>call(path,{staff:true,method:"POST",body});
     assert.equal((await call(path)).status,401);
+    for(const adminId of ["synthetic-staff","other-manager"]) await prisma.session.create({data:{sid:adminId,data:JSON.stringify({adminId}),expiresAt:new Date(Date.now()+90000)}});
+    assert.equal((await post({action:"signOutOthers"})).status,204);
+    assert.equal(await prisma.session.count({where:{sid:"synthetic-staff"}}),0);
+    assert.equal(await prisma.session.count({where:{sid:"other-manager"}}),1);
     const failed = await prisma.bookingNotice.create({data:{bookingId:"synthetic-removed",status:"CONFIRMED",state:"failed",attempts:5}});
     const retry={action:"retryBooking",id:failed.id};
     assert.equal((await post(retry)).status,204);
@@ -514,6 +518,13 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal((await call(path)).status,401);
     const q=await addQuote("earn-quote",individualA.id,null,"ACCEPTED","Labour");
     const j=await prisma.job.create({data:{reference:"earn-demo",quoteId:q.id,agreement:"{}",category:"MAINTENANCE",province:"QC",city:"MONTREAL",location:"test",description:"test",status:"COMPLETED",technicianId:technicianA.id}});
+    const sign=cookie=>call("/api/portal/jobs/"+j.id+"/receipt",{method:"POST",cookie,body:{signature:"Synthetic customer",confirmed:true,comment:"All done",rating:5}});
+    assert.notEqual((await sign(techCookie)).status,204);
+    assert.equal((await sign(customerCookie)).status,204);
+    assert.equal((await sign(customerCookie)).status,409);
+    const report=(await call("/api/admin/operations",{staff:true})).data;
+    assert.equal(report.feedback[0].rating,5);
+    assert.equal(report.feedback[0].signature,undefined);
     const i=await prisma.invoice.create({data:{number:"INV-EARN",quoteId:q.id,customerName:"Demo",description:"test",lines:"[]",subtotalCents:9000,taxLabel:"Test",taxCents:1000,totalCents:10000,dueOn:"2026-12-10",status:"PAID",issuedAt:new Date(),paidCents:10000,createdBy:"staff"}});
     const read=async()=> (await call(path,{staff:true})).data.find(r=>r.id===j.id);
     assert.equal(await read(),undefined);
@@ -525,6 +536,9 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal((await approve(8000)).status,409);
     assert.equal((await read()).approved.fee,1600);
     assert.equal((await read()).approved.technician,6400);
+    const {technicianStatement}=await import("../server/earnings.ts");
+    assert.equal((await technicianStatement(technicianA.id))[0].approved.technician,6400);
+    assert.equal((await technicianStatement(technicianB.id)).length,0);
     await prisma.invoice.update({where:{id:i.id},data:{paidCents:5000,status:"PARTIALLY_PAID"}});
     assert.equal((await read()).review,true);
     assert.equal((await read()).approved,null);

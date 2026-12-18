@@ -18,12 +18,12 @@ export function splitLabour(labour: number, percent: number) {
   return { labour, percent, fee, technician: labour - fee };
 }
 
-async function records(tx: Prisma.TransactionClient, jobId?: string) {
+async function records(tx: Prisma.TransactionClient, jobId?: string, technicianId?: string) {
   const jobs = await tx.job.findMany({
     where: {
       id: jobId,
       status: "COMPLETED",
-      technicianId: { not: null },
+      technicianId: technicianId ?? { not: null },
       quote: { invoice: { currency: "CAD", issuedAt: { not: null } } },
     },
     select: {
@@ -53,7 +53,7 @@ async function records(tx: Prisma.TransactionClient, jobId?: string) {
     orderBy: { completedAt: "desc" },
   });
   const approvals = await tx.auditEvent.findMany({
-    where: { entityType: "JobEarnings", entityId: jobId },
+    where: { entityType: "JobEarnings", entityId: technicianId ? {in:jobs.map(j=>j.id)} : jobId },
     orderBy: { createdAt: "desc" },
   });
   return jobs.flatMap(job => {
@@ -92,6 +92,11 @@ async function records(tx: Prisma.TransactionClient, jobId?: string) {
       },
     ];
   });
+}
+
+export async function technicianStatement(id:string){
+  if(!id) return [];
+  return (await records(prisma,undefined,id)).filter(r=>r.approved||r.review).map(({job,approved,review})=>({job,approved,review}));
 }
 
 export function registerEarnings(app: Express, auth: RequestHandler) {

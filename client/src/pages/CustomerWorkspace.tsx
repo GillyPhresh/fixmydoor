@@ -1,3 +1,5 @@
+import {Visit} from "./Visit";
+import {VisitActions} from "./VisitActions";
 import {PaymentNotice} from "./Policies";
 import {
   Children,
@@ -523,7 +525,9 @@ export default function CustomerWorkspace({
                       l("en-CA", "fr-CA")
                     )}
                 </p>
+                <Visit job={selectedJob} fr={locale==="fr"}/>
                 <p>{selectedJob.customerSummary}</p>
+                {selectedJob.status==="COMPLETED"&&(data.receipts?.includes(selectedJob.id)?<p>{l("Completion confirmed","Travaux confirmés")}</p>:<VisitActions key={selectedJob.id} complete id={selectedJob.id} fr={locale==="fr"}/> )}
                 <a className="cw-button" href="/contact">
                   {l("Contact Support", "Nous contacter")}
                 </a>
@@ -531,6 +535,8 @@ export default function CustomerWorkspace({
             ) : selected ? (
               <article>
                 <h1>{selected.repairType}</h1>
+                {["PENDING","CONFIRMED"].includes(selected.status)&&<VisitActions key={selected.id} id={selected.id} fr={locale==="fr"}/>}
+
                 <p>
                   {date(selected.createdAt)} · {translate(selected.status)}
                 </p>

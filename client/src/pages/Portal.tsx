@@ -51,6 +51,8 @@ type Job = { id: string; reference?: string; category: string; status: string; s
 type Membership = { plan: string; status: string; billingPeriod: string; startsOn?: string | null; renewsOn?: string | null; includedBenefits: string };
 type TechnicianDocument = { id: string; kind: string; originalName: string; mediaType: string; status: string; reviewNote: string; expiresOn?: string | null; createdAt: string };
 export type Dashboard = {
+  receipts?:string[];
+  statement?:{job:string;review:boolean;approved:null|{labour:number;technician:number;fee:number;percent:number}}[];
   kind: Kind;
   scope?: { customerId: string; organizationId: string | null; role: string };
   customer?: { id: string; name: string; email?: string; phone: string; preferredContactMethod?: string; category?: string; status?: string };
@@ -515,6 +517,11 @@ export default function Portal() {
             const statusLabel: Record<string, string> = { PENDING: "Pending", VERIFIED: "Verified", REJECTED: "Rejected" };
             return <article className="portal-list-row" key={document.id}><div><strong>{t(kindLabel[document.kind] || "Other requested document")} · {document.originalName}</strong><small>{document.createdAt.slice(0, 10)}{document.expiresOn ? ` · ${document.expiresOn}` : ""}{document.reviewNote ? ` · ${document.reviewNote}` : ""}</small><a className="portal-photo" href={`/api/portal/technician/documents/${encodeURIComponent(document.id)}/download`}>{language === "FR" ? "Télécharger mon document" : "Download my document"}</a></div><Badge>{t(statusLabel[document.status] || document.status)}</Badge></article>;
           })}</div> : <p className="portal-empty">{t("No verification documents submitted yet.")}</p>}
+        </Card>
+        <Card id="portal-statement" title={locale==="fr"?"Relevé des gains":"Earnings statement"}>
+          <p>{locale==="fr"?"Parts approuvées en CAD, avant versement.":"Approved CAD shares. Payouts are tracked separately."}</p>
+          {!dashboard.statement?.length&&<p>{locale==="fr"?"Aucun gain approuvé.":"No approved earnings yet."}</p>}
+          {dashboard.statement?.map(({job,approved:a})=><article key={job} className="portal-job"><strong>{job} · {a?money(a.technician,"CAD"):(locale==="fr"?"En révision":"Under review")}</strong>{a&&<p>{locale==="fr"?"Main-d’œuvre":"Labour"} {money(a.labour,"CAD")} · FixMyDoor ({a.percent}%) {money(a.fee,"CAD")}</p>}</article>)}
         </Card>
         <Card id="portal-work" title={t("Assigned work")}>
           {(dashboard.jobs || []).length === 0 ? <p className="portal-empty">{t("No assigned work right now.")}</p> : <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-job" key={job.id}>
