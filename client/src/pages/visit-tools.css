@@ -1,0 +1,59 @@
+.visit-tools {
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #fff4df, #fffcf9);
+  border: 1px solid #eed6bc;
+  color: #49240e;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+section.visit-tools,
+.visit-tools[open] form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.visit-tools summary {
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 10px 0;
+}
+.visit-tools :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  font: inherit;
+  font-size: 16px;
+  background: white;
+  border: 1px solid #b18c6d;
+  border-radius: 9px;
+  padding: 8px;
+}
+.visit-tools button,
+.visit-tools > a {
+  min-height: 44px;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #562a14;
+  color: white;
+  font-weight: 600;
+}
+.visit-tools > a {
+  background: white;
+  color: #562a14;
+  border-left: 4px solid #db7100;
+  text-decoration: none;
+}
+.visit-tools > a.expiry {
+  color: #912900;
+  background: #ffe5d3;
+}
+.portal-job[id^="visit-"] {
+  scroll-margin-top: 100px;
+}
+.portal-job[id^="visit-"]:target {
+  outline: 2px solid #db7100;
+}

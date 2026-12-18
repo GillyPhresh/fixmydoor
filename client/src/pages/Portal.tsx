@@ -1,3 +1,4 @@
+import { AddressForm, QuotePrint, TechnicianDay } from "./VisitTools";
 import {PasswordInput} from "@/components/Interface";
 import {Visit} from "./Visit";
 import AccountTools from "../components/AccountTools";
@@ -53,7 +54,9 @@ type Membership = { plan: string; status: string; billingPeriod: string; startsO
 type TechnicianDocument = { id: string; kind: string; originalName: string; mediaType: string; status: string; reviewNote: string; expiresOn?: string | null; createdAt: string };
 export type Dashboard = {
   receipts?:string[];
-  statement?:{job:string;review:boolean;approved:null|{labour:number;technician:number;fee:number;percent:number}}[];
+  daysOff?:{start:string;end:string}[];
+  rating?:{count:number;average:number}|null;
+  statement?:{job:string;payoutApproved:boolean;review:boolean;approved:null|{labour:number;technician:number;fee:number;percent:number}}[];
   kind: Kind;
   scope?: { customerId: string; organizationId: string | null; role: string };
   customer?: { id: string; name: string; email?: string; phone: string; preferredContactMethod?: string; category?: string; status?: string };
@@ -135,12 +138,25 @@ export default function Portal() {
   const t = (value: string) => translate(language, value);
 
   const dashboardGeneration = useRef(0);
+  const lastVisit=useRef(new Map<string,string>());
   const loadDashboard = useCallback(async (current: Account, orgId = "") => {
     const generation = ++dashboardGeneration.current;
     try {
       const suffix = orgId ? `?organizationId=${encodeURIComponent(orgId)}` : "";
       const result = await api<Dashboard>(`/api/portal/dashboard${suffix}`);
-      if (generation === dashboardGeneration.current) setDashboard(result);
+      if (generation === dashboardGeneration.current) {
+        const alerts:string[]=[];
+        for(const job of result.jobs??[]){
+          const key=current.id+":"+job.id, prev=lastVisit.current.get(key);
+          lastVisit.current.set(key,job.status);
+          if(current.kind==="TECHNICIAN"||!prev||prev===job.status)continue;
+          const fr=document.documentElement.lang.startsWith("fr");
+          const message=job.status==="ON_SITE"?(fr?"Technicien sur place":"Technician has arrived"):job.status==="EN_ROUTE"?(fr?"Technicien en route":"Technician is on the way"):"";
+          if(message)alerts.push((job.reference||job.category)+" · "+message);
+        }
+        if(alerts.length)setNotice(alerts.join(" / "));
+        setDashboard(result);
+      }
     } catch {
       if (generation !== dashboardGeneration.current) return;
       setDashboard(null);
@@ -241,7 +257,7 @@ export default function Portal() {
 
   const logout = async () => {
     await api("/api/portal/auth/logout", "POST").catch(() => undefined);
-    ++dashboardGeneration.current; setAccount(null); setDashboard(null); setLocation("/portal/login");
+    lastVisit.current.clear(); ++dashboardGeneration.current; setAccount(null); setDashboard(null); setLocation("/portal/login");
   };
   const switchOrganization = async (id: string) => {
     setDashboard(null); setOrganizationId(id); setError(""); setNotice("");
@@ -392,7 +408,7 @@ export default function Portal() {
           {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" key={booking.id}><div><strong>{isBusiness ? booking.repairType : <a href={"#portal-booking/"+booking.id}>{booking.repairType} →</a>}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${booking.preferredDate}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
         </Card>
         <Card id="portal-quotes" title={t("Quotations")}>
-          {(dashboard.quotations || []).length ? <div className="portal-stack">{dashboard.quotations?.map(quote => <article className="portal-job" key={quote.id}><div className="portal-card-head"><h3>{quote.description}</h3><Badge>{quote.status}</Badge></div><p>Valid through {quote.expiresOn} · {money(quote.totalCents, quote.currency)}</p>{quote.depositRequest && quote.status === "ACCEPTED" && <p>{t("Requested deposit")}: {money(quote.depositRequest.amountCents, quote.currency)} · {t("Deposit due")}: {quote.depositRequest.dueOn}</p>}<ul className="portal-lines">{quote.lines.map(line => <li key={line.id}>{line.description} · {line.quantity} × {money(line.unitCents, quote.currency)}</li>)}</ul>{quote.testCheckoutAvailable && <button type="button" className="portal-primary" disabled={busy} onClick={async () => {
+          {(dashboard.quotations || []).length ? <div className="portal-stack">{dashboard.quotations?.map(quote => <article className="portal-job" key={quote.id}><div className="portal-card-head"><h3>{quote.description}</h3><Badge>{quote.status}</Badge></div><QuotePrint quote={quote} fr={locale==="fr"}/><p>Valid through {quote.expiresOn} · {money(quote.totalCents, quote.currency)}</p>{quote.depositRequest && quote.status === "ACCEPTED" && <p>{t("Requested deposit")}: {money(quote.depositRequest.amountCents, quote.currency)} · {t("Deposit due")}: {quote.depositRequest.dueOn}</p>}<ul className="portal-lines">{quote.lines.map(line => <li key={line.id}>{line.description} · {line.quantity} × {money(line.unitCents, quote.currency)}</li>)}</ul>{quote.testCheckoutAvailable && <button type="button" className="portal-primary" disabled={busy} onClick={async () => {
                   setBusy(true);
                   setError("");
                   try {
@@ -412,9 +428,9 @@ export default function Portal() {
           </div> : <p className="portal-empty">{t("No invoices to display.")}</p>}
         </Card>
         <Card id="portal-history" title={t("Service history")}>
-          {(dashboard.jobs || []).length ? <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-job" key={job.id}><div><strong>{job.reference || job.category}</strong><small>{job.category} · {job.startsAt ? new Date(job.startsAt).toLocaleString() : ""}</small><Visit job={job} fr={locale==="fr"}/>{job.customerSummary && <small>{job.customerSummary}</small>}{job.photos.map(photo => <a className="portal-photo" key={photo.id} href={`/api/portal/jobs/${job.id}/photos/${photo.id}${organizationId ? `?organizationId=${organizationId}` : ""}`} target="_blank" rel="noreferrer">{photo.kind} photo</a>)}</div><Badge>{job.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
+          {(dashboard.jobs || []).length ? <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-job" id={"visit-"+job.id} key={job.id}><div><strong>{job.reference || job.category}</strong><small>{job.category} · {job.startsAt ? new Date(job.startsAt).toLocaleString() : ""}</small><Visit job={job} fr={locale==="fr"}/>{job.customerSummary && <small>{job.customerSummary}</small>}{job.photos.map(photo => <a className="portal-photo" key={photo.id} href={`/api/portal/jobs/${job.id}/photos/${photo.id}${organizationId ? `?organizationId=${organizationId}` : ""}`} target="_blank" rel="noreferrer">{photo.kind} photo</a>)}</div><Badge>{job.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
         </Card>
-        <Card id="portal-properties" title={t("Properties")}>
+        <Card id="portal-properties" title={t("Properties")}>{account.kind==="CUSTOMER"&&<AddressForm fr={locale==="fr"} busy={busy} save={data=>mutate("/api/portal/properties",data,locale==="fr"?"Adresse enregistrée":"Address saved")}/>}
           {properties.map(property => <article className="portal-list-row" key={property.id}><div><strong>{property.label}</strong><small>{property.type} · {property.address}, {property.city}, {property.province} {property.postalCode}</small></div><Badge>{property.country}</Badge></article>)}
           {dashboard.agreements?.map(agreement => <article className="portal-list-row" key={agreement.id}><div><strong>{t("Maintenance agreement")}</strong><small>{agreement.scope} · {agreement.startOn} – {agreement.endOn}</small></div><Badge>{agreement.status}</Badge></article>)}
         </Card>
@@ -498,7 +514,7 @@ export default function Portal() {
       {dashboard.profile?.status !== "APPROVED" && <p className="portal-notice">{t("Your account is awaiting verification. You can submit documents; job offers and availability stay disabled until staff approves your profile and coverage.")}</p>}
       {dashboard.profile?.status === "APPROVED" && <p className="portal-help">{language === "FR" ? "Secteur de service approuvé" : "Approved service area"}: {dashboard.profile.baseFsa} · {dashboard.profile.serviceRadiusKm} km</p>}
       <div className="portal-grid">
-        <Card id="portal-profile" title={t("Technician portal")}><PolicyLink/>
+        <Card id="portal-profile" title={t("Technician portal")}><PolicyLink/><TechnicianDay data={dashboard} fr={locale==="fr"} busy={busy} save={data=>mutate("/api/portal/days-off",data,locale==="fr"?"Calendrier actualisé":"Schedule updated")}/>
           {dashboard.membership && <p>{t("Membership foundation")} · {dashboard.membership.plan}</p>}
           {dashboard.profile?.status === "APPROVED" ? <form className="portal-form" onSubmit={async event => { event.preventDefault(); const f = new FormData(event.currentTarget); setBusy(true); try { await api("/api/portal/technician/profile", "PATCH", { phone: f.get("phone"), city: f.get("city"), province: f.get("province"), experience: f.get("experience"), available: f.get("available") === "on" }); setNotice("Technician profile saved."); if (account) await loadDashboard(account); } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Profile could not be saved." : "Profile could not be saved."); } finally { setBusy(false); } }}>
             <Field label={t("Phone")}><input name="phone" required defaultValue={dashboard.profile?.phone} /></Field><Field label="City"><input name="city" required defaultValue={dashboard.profile?.city} /></Field><Field label="Province"><input name="province" required defaultValue={dashboard.profile?.province} /></Field><Field label="Skills and experience"><textarea name="experience" maxLength={2000} defaultValue={dashboard.profile?.experience} /></Field><label className="portal-check"><input name="available" type="checkbox" defaultChecked={dashboard.profile?.available} />{t("Available")}</label><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button>
@@ -522,10 +538,10 @@ export default function Portal() {
         <Card id="portal-statement" title={locale==="fr"?"Relevé des gains":"Earnings statement"}>
           <p>{locale==="fr"?"Parts approuvées en CAD, avant versement.":"Approved CAD shares. Payouts are tracked separately."}</p>
           {!dashboard.statement?.length&&<p>{locale==="fr"?"Aucun gain approuvé.":"No approved earnings yet."}</p>}
-          {dashboard.statement?.map(({job,approved:a})=><article key={job} className="portal-job"><strong>{job} · {a?money(a.technician,"CAD"):(locale==="fr"?"En révision":"Under review")}</strong>{a&&<p>{locale==="fr"?"Main-d’œuvre":"Labour"} {money(a.labour,"CAD")} · FixMyDoor ({a.percent}%) {money(a.fee,"CAD")}</p>}</article>)}
+          {dashboard.statement?.map(({job,approved:a,payoutApproved})=><article key={job} className="portal-job">{payoutApproved&&<p>{locale==="fr"?"Versement autorisé · Aucun transfert effectué":"Payout approved · No transfer initiated"}</p>}<strong>{job} · {a?money(a.technician,"CAD"):(locale==="fr"?"En révision":"Under review")}</strong>{a&&<p>{locale==="fr"?"Main-d’œuvre":"Labour"} {money(a.labour,"CAD")} · FixMyDoor ({a.percent}%) {money(a.fee,"CAD")}</p>}</article>)}
         </Card>
         <Card id="portal-work" title={t("Assigned work")}>
-          {(dashboard.jobs || []).length === 0 ? <p className="portal-empty">{t("No assigned work right now.")}</p> : <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-job" key={job.id}>
+          {(dashboard.jobs || []).length === 0 ? <p className="portal-empty">{t("No assigned work right now.")}</p> : <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-job" id={"visit-"+job.id} key={job.id}>
             <div className="portal-card-head"><div><div className="portal-eyebrow">{job.reference || job.category}</div><h3>{job.description || job.category}</h3></div><Badge>{job.status}</Badge></div>
             <p>{job.property?.address || job.location}{job.property?.city ? ` · ${job.property.city}, ${job.property.province}` : ""}</p><p>{job.customer?.name} · {job.customer?.phone}</p>
             <Visit job={job} fr={locale==="fr"} address={job.technicianResponse==="ACCEPTED"?(job.property?[job.property.address,job.property.city,job.property.province,"Canada"].join(", "):job.location):undefined}/>

@@ -117,6 +117,21 @@ export async function regionalTechnicians(
   );
 }
 
+export async function daysOff(db: Prisma.TransactionClient,ids:string[]){
+  const events=await db.auditEvent.findMany({
+    where:{entityType:"TechnicianDay",entityId:{in:ids}},
+    select:{entityId:true,metadata:true,action:true}, orderBy:[{createdAt:"desc"},{id:"desc"}]
+  });
+  const seen=new Set<string>();
+  return events.flatMap(event=>{
+    const {start,end}=JSON.parse(event.metadata) as {start:string;end:string};
+    const key=event.entityId+start;
+    if(seen.has(key))return [];
+    seen.add(key);
+    return event.action==="BLOCK"&&Date.parse(end)>Date.now()?[{id:event.entityId,start,end}]:[];
+  });
+}
+
 export async function jobTechnicianMatches(
   db: Prisma.TransactionClient,
   job: Region & { id?: string; quoteId: string; startsAt?: Date | null; endsAt?: Date | null },
@@ -176,6 +191,9 @@ export async function jobTechnicianMatches(
     select: { technicianId: true },
   });
   const busyIds = new Set(busy.flatMap(row => row.technicianId ? [row.technicianId] : []));
+  for(const block of await daysOff(db,ranked.map(m=>m.technicianId))){
+    if(Date.parse(block.start)<job.endsAt.getTime()&&Date.parse(block.end)>job.startsAt.getTime())busyIds.add(block.id);
+  }
   return ranked.filter(match => !busyIds.has(match.technicianId));
 }
 

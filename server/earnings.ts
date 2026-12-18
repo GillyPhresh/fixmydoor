@@ -18,7 +18,11 @@ export function splitLabour(labour: number, percent: number) {
   return { labour, percent, fee, technician: labour - fee };
 }
 
-async function records(tx: Prisma.TransactionClient, jobId?: string, technicianId?: string) {
+async function records(
+  tx: Prisma.TransactionClient,
+  jobId?: string,
+  technicianId?: string
+) {
   const jobs = await tx.job.findMany({
     where: {
       id: jobId,
@@ -53,9 +57,23 @@ async function records(tx: Prisma.TransactionClient, jobId?: string, technicianI
     orderBy: { completedAt: "desc" },
   });
   const approvals = await tx.auditEvent.findMany({
-    where: { entityType: "JobEarnings", entityId: technicianId ? {in:jobs.map(j=>j.id)} : jobId },
+    where: {
+      entityType: "JobEarnings",
+      entityId: technicianId ? { in: jobs.map(j => j.id) } : jobId,
+    },
     orderBy: { createdAt: "desc" },
   });
+  const payouts = new Set(
+    (
+      await tx.auditEvent.findMany({
+        where: {
+          entityType: "PayoutApproval",
+          entityId: { in: jobs.map(j => j.id) },
+        },
+        select: { id: true },
+      })
+    ).map(r => r.id)
+  );
   return jobs.flatMap(job => {
     const i = job.quote.invoice!;
     const prior = approvals.find(a => a.entityId === job.id);
@@ -88,15 +106,24 @@ async function records(tx: Prisma.TransactionClient, jobId?: string, technicianI
         token,
         eligible,
         approved,
+        approvedOn: approved ? prior!.createdAt.toISOString() : null,
+        payoutApproved: !!approved && payouts.has("release-" + token),
         review: !!prior && !approved,
       },
     ];
   });
 }
 
-export async function technicianStatement(id:string){
-  if(!id) return [];
-  return (await records(prisma,undefined,id)).filter(r=>r.approved||r.review).map(({job,approved,review})=>({job,approved,review}));
+export async function technicianStatement(id: string) {
+  if (!id) return [];
+  return (await records(prisma, undefined, id))
+    .filter(r => r.approved || r.review)
+    .map(({ job, approved, review, payoutApproved }) => ({
+      job,
+      approved,
+      review,
+      payoutApproved,
+    }));
 }
 
 export function registerEarnings(app: Express, auth: RequestHandler) {
@@ -105,6 +132,56 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
     try {
       res.set("Cache-Control", "no-store").json(await records(prisma));
     } catch (e) {
+      next(e);
+    }
+  });
+  app.post(path + "/approval", auth, async (req, res, next) => {
+    const input = z
+      .object({
+        id: z.string().min(1).max(120),
+        token: z.string().regex(/^[a-f0-9]{64}$/),
+        confirmed: z.literal(true),
+      })
+      .strict()
+      .safeParse(req.body);
+    if (!input.success || !req.is("application/json")) {
+      res.sendStatus(400);
+      return;
+    }
+    const { id, token } = input.data;
+    try {
+      const ok = await prisma.$transaction(async tx => {
+        const [row] = await records(tx, id);
+        if (
+          !row?.approved ||
+          row.payoutApproved ||
+          row.token !== token ||
+          !row.eligible ||
+          row.approved.technician <= 0
+        )
+          return false;
+        await tx.auditEvent.create({
+          data: {
+            id: "release-" + token,
+            entityType: "PayoutApproval",
+            entityId: id,
+            actorType: "ADMIN",
+            actorId: req.session.adminId!,
+            action: "APPROVED_FOR_PAYOUT",
+            metadata: JSON.stringify({
+              cents: row.approved.technician,
+              invoiceId: row.invoiceId,
+            }),
+          },
+        });
+        return true;
+      });
+      res.sendStatus(ok ? 204 : 409);
+    } catch (e: any) {
+      if (e.code === "P2002") {
+        res.sendStatus(409);
+        return;
+      }
       next(e);
     }
   });

@@ -544,12 +544,36 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal((await approve(8000)).status,409);
     assert.equal((await read()).approved.fee,1600);
     assert.equal((await read()).approved.technician,6400);
+    const release=(token=row.token)=>call(path+"/approval",{method:"POST",staff:true,body:{id:j.id,token,confirmed:true}});
+    assert.equal((await release("0".repeat(64))).status,409);
+    assert.equal((await release()).status,204);
+    assert.equal((await release()).status,409);
+    assert.equal((await read()).payoutApproved,true);
     const {technicianStatement}=await import("../server/earnings.ts");
     assert.equal((await technicianStatement(technicianA.id))[0].approved.technician,6400);
     assert.equal((await technicianStatement(technicianB.id)).length,0);
     await prisma.invoice.update({where:{id:i.id},data:{paidCents:5000,status:"PARTIALLY_PAID"}});
+    assert.equal((await read()).payoutApproved,false);
+    assert.equal((await release()).status,409);
     assert.equal((await read()).review,true);
     assert.equal((await read()).approved,null);
+  });
+  await t.test("technicians can block and reopen a day",async()=>{
+    const start=new Date(Date.now()+230*86400000).toISOString(),end=new Date(Date.parse(start)+86400000).toISOString();
+    const change=(cookie,block)=>call("/api/portal/days-off",{method:"POST",cookie,body:{start,end,block}});
+    assert.equal((await change(customerCookie,true)).status,409);
+    assert.equal((await change(techCookie,true)).status,200);
+    const dashboard=(await call("/api/portal/dashboard",{cookie:techCookie})).data;
+    assert.ok(dashboard.daysOff.some(r=>r.start===start));
+    assert.ok(dashboard.rating.count>0);
+    assert.equal((await change(techCookie,false)).status,200);
+  });
+  await t.test("personal properties are scoped and validated",async()=>{
+    const add=(cookie,province="ON")=>call("/api/portal/properties",{method:"POST",cookie,body:{label:"Home",address:"99 Sample Road",city:"Toronto",province,postalCode:"M5V 2T6"}});
+    assert.equal((await add(techCookie)).status,409);
+    assert.equal((await add(customerCookie,"BC")).status,400);
+    assert.equal((await add(customerCookie)).status,201);
+    assert.equal((await add(customerCookie)).status,409);
   });
   await t.test("verified Stripe payment settles once and leaves incorrect attempts untouched", async () => {
     const { reconcileStripeTestRefund, settleVerifiedStripeCheckout } = await import("../server/stripe-test-settlement.ts");

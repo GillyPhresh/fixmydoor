@@ -1,5 +1,11 @@
 # Engineering status
 
+## Portal scheduling and commission review
+
+Personal customers can add Canadian properties and print quotations. Open portals announce arrival transitions. Approved technicians can block device-local days for timed dispatch, see upcoming document expiries and view aggregate ratings. Existing assignments must be resolved first. Unscheduled offers still need a scheduling check.
+Commission reporting uses the allocation month in Toronto and current approved splits. Entered costs are temporary. Payout approval is an internal audit record tied to the payment snapshot and never transfers money.
+
+
 ## Management workday
 
 Business centre summary links filter the current report by device-local visits today, open tasks due through today in Toronto, and recent failed emails. Limits apply to the next 40 visits, 150 tasks and 100 notices per type. Managers can filter tasks by owner, email by delivery state and type, and confirmed visits by local day. Calendar downloads include a stable booking ID and UTC start without customer contact details. They do not sync, send invitations or change appointments.

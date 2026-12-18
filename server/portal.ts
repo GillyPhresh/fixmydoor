@@ -3,8 +3,8 @@ import {alertManagers} from "./booking-alerts";
 import { photoRouter } from "./photo";
 import { inbox } from "./inbox";
 import { compliancePortal,record } from "./compliance";
-import { bookingCategory, cityKey, onsiteCategories } from "../shared/regions";
-import { jobTechnicians, propertyTechnicians } from "./regions";
+import { bookingCategory, cityKey, onsiteCategories, validFsa, provinces } from "../shared/regions";
+import { daysOff, jobTechnicians, propertyTechnicians } from "./regions";
 import { declinedTechnicianSet, nextEligibleTechnician, technicianOfferDeadline } from "./dispatch";
 import { createStripeTestCheckout } from "./stripe-test-checkout";
 import {liveCheckout,payable} from "./stripe-invoice";
@@ -447,9 +447,14 @@ export function registerPortal(
       const assignedJobs = account.technician?.status === "APPROVED" ? await prisma.job.findMany({ where: { technicianId: account.technicianId }, include: { photos: { select: { id: true, kind: true } }, quote: { include: { customer: { select: { name: true, phone: true } }, property: { select: { address: true, city: true, province: true } }, booking: { select: { phone: true, address: true, appointmentTime: true } } } } }, orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }] }) : [];
       const jobs = [] as typeof assignedJobs;
       for (const job of assignedJobs) if (await hasCurrentTechnicianGrant(prisma, account.technicianId!, job)) jobs.push(job);
+      const receiptsForJobs=await prisma.auditEvent.findMany({where:{entityType:"JobReceipt",entityId:{in:assignedJobs.filter(j=>j.status==="COMPLETED").map(j=>j.id)}},select:{metadata:true}});
+      const scores=receiptsForJobs.map(r=>{try{return Number(JSON.parse(r.metadata).rating)}catch{return NaN}}).filter(n=>Number.isInteger(n)&&n>=1&&n<=5);
+      const rating=scores.length?{count:scores.length,average:scores.reduce((a,b)=>a+b,0)/scores.length}:null;
       const membership = await prisma.technicianMembership.findUnique({ where: { technicianId: account.technicianId! }, select: { plan: true, status: true, billingPeriod: true, startsOn: true, renewsOn: true, includedBenefits: true } });
       res.json({
         kind: "TECHNICIAN",
+        daysOff: await daysOff(prisma,[account.technicianId!]),
+        rating,
         statement: account.technician?.status==="APPROVED" ? await technicianStatement(account.technicianId!) : [],
         profile: account.technician && {
           id: account.technician.id,
@@ -604,6 +609,44 @@ export function registerPortal(
       await tx.auditEvent.create({ data: auditData("portal", account.id, "MARKETING_PREFERENCES_UPDATED", "customer", account.customerId!, { email: input.emailMarketing, sms: input.smsMarketing }) });
     });
     res.json({ emailMarketing: input.emailMarketing, smsMarketing: input.smsMarketing, promotionalDeliveryEnabled: false });
+  }));
+
+  portal.post("/days-off",safeRoute(async(req,res)=>{
+    const account=await accountFor(req);
+    deny(account?.kind==="TECHNICIAN"&&account.technicianId&&account.technician?.status==="APPROVED","Approved technician required.");
+    const technicianId=account.technicianId!;
+    const {start,end,block}=z.object({start:z.string().datetime(),end:z.string().datetime(),block:z.boolean()}).strict().parse(req.body);
+    const duration=(Date.parse(end)-Date.parse(start))/3600000;
+    deny(duration>=23&&duration<=25&&Date.parse(end)>Date.now()&&Date.parse(start)<Date.now()+366*86400000,"Select a day within the next year.");
+    await prisma.$transaction(async tx=>{
+      const active=await daysOff(tx,[technicianId]);
+      if(block){
+        deny(!active.some(r=>r.start===start),"Day already blocked.");
+        deny(!await tx.job.findFirst({where:{technicianId,status:{in:["ASSIGNED","SCHEDULED","EN_ROUTE","ON_SITE","IN_PROGRESS"]},startsAt:{lt:new Date(end)},OR:[{endsAt:{gt:new Date(start)}},{endsAt:null}]}}),"Resolve assigned visits before blocking this day.");
+      }else deny(active.some(r=>r.start===start&&r.end===end),"Day no longer blocked.");
+      await tx.auditEvent.create({data:auditData("technician",account.id,block?"BLOCK":"OPEN","TechnicianDay",technicianId,{start,end})});
+    });
+    res.json({ok:true});
+  }));
+
+  portal.post("/properties",safeRoute(async(req,res)=>{
+    const account=await accountFor(req);
+    deny(account?.kind==="CUSTOMER"&&account.customerId,"A personal customer account is required.");
+    const input=z.object({
+      label:z.string().trim().min(2).max(80),address:z.string().trim().min(3).max(180),
+      city:z.string().trim().min(2).max(100),province:z.enum(provinces),
+      postalCode:z.string().trim().toUpperCase().regex(/^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z] ?\d[ABCEGHJ-NPRSTV-Z]\d$/)
+    }).strict().parse(req.body);
+    const postalCode=input.postalCode.replace(" ","").replace(/^(.{3})/,"$1 ");
+    if(!validFsa(input.province,postalCode.slice(0,3))){res.status(400).json({message:"Postal code and province do not match."});return}
+    const customerId=account.customerId!;
+    const saved=await prisma.$transaction(async tx=>{
+      if(await tx.property.count({where:{customerId}})>=50||await tx.property.findFirst({where:{customerId,address:input.address,postalCode}}))return false;
+      const p=await tx.property.create({data:{...input,customerId,postalCode,type:"Residential",country:"Canada",notes:"",accessInstructions:""}});
+      await tx.auditEvent.create({data:auditData("portal",account.id,"PROPERTY_ADDED","property",p.id)});
+      return true;
+    });
+    res.status(saved?201:409).json(saved?{ok:true}:{message:"Address already saved or address limit reached."});
   }));
 
   portal.post("/requests", safeRoute(async (req, res) => {

@@ -1,3 +1,4 @@
+import { dayKey } from "../../../shared/workday";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import type { EarningsRow } from "../../../server/earnings";
@@ -6,6 +7,62 @@ const cad = (cents: number) =>
   new Intl.NumberFormat("en-CA", { currency: "CAD", style: "currency" }).format(
     cents / 100
   );
+
+export function MonthlyMargin({ rows }: { rows: EarningsRow[] }) {
+  const monthOf = (date: Date) => dayKey(date, "America/Toronto").slice(0, 7);
+  const [month, setMonth] = useState(monthOf(new Date()));
+  const [costs, setCosts] = useState("");
+  const selected = rows.filter(
+    r => r.approved && r.approvedOn && monthOf(new Date(r.approvedOn)) === month
+  );
+  const fees = selected.reduce((n, r) => n + r.approved!.fee, 0);
+  const authorized = selected.reduce(
+    (n, r) => n + (r.payoutApproved ? r.approved!.technician : 0),
+    0
+  );
+  return (
+    <details className="portal-job">
+      <summary>Monthly commission & expenses</summary>
+      <div className="portal-form">
+        <label>
+          Allocation month · Toronto time
+          <input
+            type="month"
+            value={month}
+            onChange={e => {
+              setMonth(e.target.value);
+              setCosts("");
+            }}
+          />
+        </label>
+        <p>
+          {selected.length} current allocations · Commission {cad(fees)} ·
+          Approved for payout {cad(authorized)}
+        </p>
+        <label>
+          Estimated operating costs (CAD)
+          <input
+            type="text"
+            inputMode="decimal"
+            value={costs}
+            onChange={e => setCosts(e.target.value)}
+            placeholder="0.00"
+          />
+        </label>
+        <output>
+          {/^\d{1,9}([.]\d{1,2})?$/.test(costs)
+            ? "Estimated commission after costs " +
+              cad(fees - Math.round(Number(costs) * 100))
+            : "Enter costs to estimate margin."}
+        </output>
+        <small>
+          Excludes allocations under review. Costs are temporary. This estimate
+          covers commission only.
+        </small>
+      </div>
+    </details>
+  );
+}
 
 function Allocation({ row, reload }: { row: EarningsRow; reload: () => void }) {
   const [amount, setAmount] = useState(""),
@@ -31,6 +88,45 @@ function Allocation({ row, reload }: { row: EarningsRow; reload: () => void }) {
         </span>
         <b>{cad(row.cap)} before tax</b>
       </a>
+      {row.approved &&
+        row.approved.technician > 0 &&
+        (row.payoutApproved ? (
+          <p>Approved for payout · No transfer initiated</p>
+        ) : (
+          <form
+            onSubmit={async e => {
+              e.preventDefault();
+              if (busy) return;
+              setBusy(true);
+              setError(false);
+              try {
+                await axios.post(url + "/approval", {
+                  id: row.id,
+                  token: row.token,
+                  confirmed: true,
+                });
+                reload();
+              } catch {
+                setError(true);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <label>
+              <input type="checkbox" required /> I verified the technician and
+              amount. Internal approval only, no transfer.
+            </label>
+            <button disabled={busy}>
+              Approve payout · {cad(row.approved.technician)}
+            </button>
+            {error && (
+              <p role="alert">
+                Approval failed. Refresh and verify the invoice.
+              </p>
+            )}
+          </form>
+        ))}
       {row.review && (
         <p role="status">
           The payment or assignment changed. The previous split is excluded from
@@ -156,6 +252,7 @@ export default function Earnings() {
           <p>Loading…</p>
         ) : (
           <>
+            <MonthlyMargin rows={rows} />
             <div className="ops-totals">
               <div>
                 FixMyDoor share
