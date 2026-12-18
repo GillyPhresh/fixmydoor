@@ -1,5 +1,16 @@
 # Engineering status
 
+## Batch B management, growth and reliability
+
+Business centre → Insights includes the regional tile map, customer directory, recent activity, login failures, daily snapshots after 07:00 Toronto and offer review. Quote prompts use creation age (72 hours) and current SENT status. Feedback uses the existing signed completion form. Portal prompts are in-app. Existing billing and appointment channels remain separate. Campaign links are for manual review and sharing. Referral and offer codes are untrusted booking annotations. Verify each request before setting a quoted price. No referral payments or automatic discounts.
+
+Business centre → Security enables individual authenticator enrollment. Save all six recovery codes privately before leaving setup. Encrypted authenticators require the existing SESSION_SECRET. Plan re-enrollment before rotating that secret. Never paste codes or keys in tickets. Failed management sign-ins for recognized accounts appear in Insights. Login alert counts use the preceding 24 hours.
+
+Search Console needs FMD_GSC_SERVICE_ACCOUNT with read access to sc-domain:fixmydoor.ca. The n8n digest uses the existing FMD_N8N_REPORT_KEY endpoint. Neither credential is provided by the repository. Review the verified Google Business Profile directly before publishing changes. Provider campaigns, WhatsApp and SMS remain off.
+
+The fmd-reliability workflow can be run manually. Enable FMD_MONITOR=enabled as a GitHub repository variable for scheduled checks, subject to available runner minutes. It checks health and runs disposable restore tests. It has no access to production archives. Keep actual recovery verification under the separate storage and recovery procedure.
+
+
 ## Portal scheduling and commission review
 
 Personal customers can add Canadian properties and print quotations. Open portals announce arrival transitions. Approved technicians can block device-local days for timed dispatch, see upcoming document expiries and view aggregate ratings. Existing assignments must be resolved first. Unscheduled offers still need a scheduling check.

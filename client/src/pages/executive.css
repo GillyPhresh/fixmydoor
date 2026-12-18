@@ -1,0 +1,98 @@
+.exec {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.exec :is(label, form, .ex-line) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.exec :is(input, select, button, summary, .ex-links a) {
+  box-sizing: border-box;
+  padding: 10px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid #dfcbb6;
+  font: inherit;
+}
+.exec :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+.exec summary {
+  font-weight: 700;
+  background: #fff5e9;
+  cursor: pointer;
+}
+.exec details > *:not(summary) {
+  margin: 10px 0;
+}
+.exec .ex-line {
+  padding: 9px;
+  border-bottom: 1px solid #ead7c2;
+}
+.ex-links {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.exec .ex-links a {
+  font-size: 14px;
+  text-decoration: none;
+}
+.ex-stats,
+.ex-map {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ex-stats a {
+  padding: 12px;
+  background: #4a2616;
+  color: white;
+  border-radius: 12px;
+  text-decoration: none;
+}
+.ex-stats strong {
+  display: block;
+  color: #ffd298;
+  font-size: 24px;
+}
+.ex-map {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 10px;
+  background: #fff0d9;
+  border-radius: 16px;
+}
+.exec .ex-map button {
+  display: grid;
+  padding: 5px 0;
+  min-width: 0;
+  color: #49240e;
+  background: white;
+  font-weight: 700;
+}
+.exec .ex-map button[aria-pressed="true"] {
+  background: #ad3407;
+  color: white;
+}
+.exec .ex-map small {
+  color: inherit;
+}
+@media (max-width: 600px) {
+  .ex-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ex-map {
+    gap: 3px;
+    padding: 4px;
+  }
+  .exec .ex-map button {
+    font-size: 13px;
+  }
+}

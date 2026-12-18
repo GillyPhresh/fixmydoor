@@ -1,3 +1,4 @@
+import {Executive,Authenticator} from "./Executive";
 import {
   dayKey,
   visitClock,
@@ -251,6 +252,9 @@ export default function Operations() {
       </nav>
       {message && <p role="status">{message}</p>}
       {!data && !message && <p>Loading records…</p>}
+      {data && section==="Insights"&&<Executive month={data.month} version={version} regions={data.insights.regions}/>}
+      {data && section==="Security"&&<Authenticator/>}
+      {data && section==="Messages"&&<button onClick={()=>window.dispatchEvent(new Event("openInbox"))}>Open customer inbox →</button>}
       {data && section === "Security" && (
         <section>
           <h2>Your management sessions</h2>

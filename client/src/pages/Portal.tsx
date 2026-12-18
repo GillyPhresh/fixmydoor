@@ -18,7 +18,7 @@ export type Account = { id: string; name: string; email: string; kind: Kind; org
 type Property = { id: string; label: string; type: string; address: string; city: string; province: string; postalCode: string; country: string };
 type Booking = { id: string; visitMode: string; repairType: string; status: string; preferredDate?: string | null; appointmentTime?: string | null; createdAt: string; propertyId?: string | null };
 type QuoteLine = { id: string; kind: string; description: string; quantity: number; unitCents: number };
-type Quote = { id: string; description: string; status: string; currency: string; expiresOn: string; subtotalCents: number; taxLabel: string; taxCents: number; totalCents: number; version: number; lines: QuoteLine[]; testCheckoutAvailable?: boolean; depositRequest?: { amountCents: number; dueOn: string } | null; job?: { id: string; status: string } | null };
+type Quote = { createdAt?:string; id: string; description: string; status: string; currency: string; expiresOn: string; subtotalCents: number; taxLabel: string; taxCents: number; totalCents: number; version: number; lines: QuoteLine[]; testCheckoutAvailable?: boolean; depositRequest?: { amountCents: number; dueOn: string } | null; job?: { id: string; status: string } | null };
 type InvoicePayment = { id: string; cents: number; method: string; reference: string; createdAt: string };
 type Invoice = { issuedAt?:string; subtotalCents?:number; gstCents?:number; qstCents?:number; taxCents?:number; taxLabel?:string; gstRegistration?:string; qstRegistration?:string; id: string; number: string; description: string; totalCents: number; paidCents: number; balanceCents: number; currency: string; status: string; dueOn: string; lines?: string; onlinePaymentAvailable: boolean; pendingCents?:number; depositCents?:number; payments: InvoicePayment[] };
 export function printRecordedPayment(invoice: Invoice, payment: InvoicePayment, customer: string, translate: (label: string) => string) {
@@ -53,6 +53,7 @@ type Job = { id: string; reference?: string; category: string; status: string; s
 type Membership = { plan: string; status: string; billingPeriod: string; startsOn?: string | null; renewsOn?: string | null; includedBenefits: string };
 type TechnicianDocument = { id: string; kind: string; originalName: string; mediaType: string; status: string; reviewNote: string; expiresOn?: string | null; createdAt: string };
 export type Dashboard = {
+  referral?:string;
   receipts?:string[];
   daysOff?:{start:string;end:string}[];
   rating?:{count:number;average:number}|null;

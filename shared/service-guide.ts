@@ -85,3 +85,11 @@ export function guideTopic(text: string) {
     .replace(/[^a-z0-9]+/g, " ");
   return topics.find(([, pattern]) => pattern.test(clean))?.[0] ?? "unknown";
 }
+
+export const cityPages=regionalPages.flatMap(region=>region.cities.map(city=>{
+ const slug=city.normalize("NFD").replace(/[\u0300-\u036f']/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-");
+ const label=city+", "+region.code;
+ return {...region,city,path:region.path+"-"+slug,title:label+" | Door repair & maintenance | FixMyDoor",frenchTitle:label+" | Réparation de portes et entretien | FixMyDoor",
+ description:"Check local availability in "+label+" for door repairs, furniture assembly and property maintenance using your postal prefix. Request a quote online.",
+ frenchDescription:"Vérifiez les disponibilités à "+label+" pour les portes, le montage de meubles et l’entretien avec votre préfixe postal. Demandez un devis."};
+}));

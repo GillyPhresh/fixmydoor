@@ -13,6 +13,7 @@ export function registerStripeTestWebhook(app: express.Express) {
       res.sendStatus(404);
       return;
     }
+    if(req.rawHeaders.filter((v,i)=>i%2===0&&v.toLowerCase()==="stripe-signature").length!==1){res.sendStatus(400);return}
     const signature = req.get("stripe-signature");
     if (!signature || !Buffer.isBuffer(req.body)) {
       res.sendStatus(400);

@@ -47,6 +47,7 @@ const links = [
   ["Requests", "/admin?tab=jobs", ClipboardList],
   ["Bookings", "/admin/commercial#bookings", CalendarDays],
   ["Dispatch", "/admin/commercial#delivery", HardHat],
+  ["Executive insights", "/admin?tab=business#Insights", ChartColumn],
   ["Business centre", "/admin?tab=business", ChartColumn],
   ["Customers", "/admin/commercial#customers", Users],
   ["Properties", "/admin/commercial#properties", Building2],
@@ -256,7 +257,7 @@ export default function Management({ children }: { children?: ReactNode }) {
               setError(
                 axios.isAxiosError(e) && e.response?.status === 429
                   ? "Too many attempts. Please wait 15 minutes."
-                  : "Sign-in failed. Check your email and password and try again."
+                  : "Sign-in failed. Check your email, password and security code."
               );
               setBusy(false);
             }
@@ -276,7 +277,7 @@ export default function Management({ children }: { children?: ReactNode }) {
           </label>
           <label>
             Password
-            <PasswordInput/>
+            <PasswordInput/></label><label>Authenticator or recovery code (if enabled)<input name="code" autoComplete="one-time-code" autoCapitalize="none" maxLength={20}/>
           </label>
           {error && <p role="alert">{error}</p>}
           <button disabled={busy}>

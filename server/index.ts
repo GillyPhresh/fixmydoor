@@ -1,4 +1,6 @@
-import { regionalPages } from "../shared/service-guide";
+import {registerCommand} from "./command";
+import {registerFactor,secondFactor} from "./executive-security";
+import { regionalPages,cityPages } from "../shared/service-guide";
 import {registerEarnings} from "./earnings";
 import {registerOperations} from "./operations";
 import {alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
@@ -647,7 +649,7 @@ function renderPageStructuredData(pagePath: string) {
   const canonicalBaseUrl = page.path === "/" ? `${publicBaseUrl}/` : `${publicBaseUrl}${page.path}`;
   const canonicalUrl = isFrench ? appendFrenchQuery(canonicalBaseUrl) : canonicalBaseUrl;
   const servicePage = serviceSeoPages[page.path];
-  const region=regionalPages.find(r=>r.path===page.path);
+  const region=[...regionalPages,...cityPages].find(r=>r.path===page.path);
   if(region) {
     const data={"@context":"https://schema.org","@type":"WebPage",url:canonicalUrl,name:localizedPage.title,description:localizedPage.description,inLanguage:isFrench?"fr-CA":"en-CA",about:{"@type":"AdministrativeArea",name:(isFrench?region.frenchTitle:region.title).split(" | ")[0]}};
     return '<script type="application/ld+json">'+JSON.stringify(data).replace(/</g,"\\u003c")+'</script>';
@@ -949,7 +951,7 @@ function renderAlternateLinks(canonicalBaseUrl: string, pagePath = "/") {
 
 function renderServiceFallbackMain(pagePath: string) {
   const page = resolveSeoPage(pagePath);
-  const region=regionalPages.find(r=>r.path===page.path);
+  const region=[...regionalPages,...cityPages].find(r=>r.path===page.path);
   if(region||page.path==="/coverage"){
     const fr=isFrenchSeoRequest(pagePath);
     const copy=getLocalizedSeoPageValues(page,fr);
@@ -1714,7 +1716,9 @@ async function startServer() {
       const email = username.trim().toLowerCase();
       const admin = managers.has(email) ? await findAdminByUsername(email) : null;
       const valid = await verifyPassword(password, admin?.password ?? "$2b$12$Q7yEDC2.uJ7LD8F5BqiIGeH9Gd6jbz6a5do.1VBiBWUY0qNpGWKgu");
-      if (!admin || !valid) return res.status(401).json({success:false,error:"Invalid credentials"});
+      const allowed=admin&&valid&&await secondFactor(admin.id,req.body.code);
+      if(admin)await prisma.auditEvent.create({data:{actorType:"MANAGEMENT",actorId:admin.id,entityType:"SignIn",entityId:admin.id,action:allowed?"LOGIN_SUCCESS":"LOGIN_FAILED"}});
+      if(!allowed||!admin)return res.status(401).json({success:false,error:"Invalid credentials"});
 
       req.session.regenerate((error) => {
         if (error) {
@@ -1863,6 +1867,8 @@ async function startServer() {
   });
 
   registerAlerts(app,requireAuth);
+  registerFactor(app,requireAuth,authLimiter);
+  registerCommand(app,requireAuth);
   registerOperations(app,requireAuth);
   registerEarnings(app,requireAuth);
   // Visitor and legacy broadcast endpoints remain disabled.

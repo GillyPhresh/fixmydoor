@@ -572,6 +572,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   const selectedTypes = selectedArea?.slug === "door-repair"
     ? ["door-repair", "entry-door-installation", "door-alignment"]
     : selectedArea?.slug === "furniture" ? ["furniture-repair", "furniture-installation"] : undefined;
+  const [offerCode,setOfferCode]=useState(()=>{const ref=new URLSearchParams(location.search).get("ref")??"";return /^FMD-[A-F0-9]{12}$/.test(ref)?ref:""});
   const form = useForm<BookingFormData>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
@@ -1063,7 +1064,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       currency: data.currency?.trim() || undefined,
       repairType: data.repairType,
       preferredDate: data.preferredDate || undefined,
-      message: data.message?.trim() || undefined,
+      message: [offerCode.trim()?"[Code: "+offerCode.trim().toUpperCase()+"]":"",data.message?.trim()].filter(Boolean).join(" ")||undefined,
       photos: photoPreviews,
       dimensions: data.dimensions?.trim() || undefined,
       quantity: data.quantity?.trim() || undefined,
@@ -2408,6 +2409,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     </div>
                   )}
                 </div>
+                <label className="sm:col-span-2">{local("Referral or promotion code (optional)","Code de recommandation ou promotionnel (facultatif)")}<input className="block w-full border rounded-lg p-3" value={offerCode} maxLength={24} onChange={e=>setOfferCode(e.target.value.replace(/[^a-zA-Z0-9-]/g,""))}/><small>{local("We review discounts before issuing your quote.","Nous vérifions les réductions avant de préparer votre devis.")}</small></label>
                 <FormField control={form.control} name="message" render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="font-semibold text-foreground">{local("Message","Description")}</FormLabel><FormControl><Textarea placeholder="What is not working, or what are you trying to buy?" className="min-h-20" {...field} /></FormControl><FormMessage /></FormItem>)} />
                 </>}
                 {(!bookingOnly || step === 5) && <>

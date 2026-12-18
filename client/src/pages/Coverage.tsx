@@ -1,4 +1,4 @@
-import {regionalPages} from "@shared/service-guide";
+import {regionalPages,cityPages} from "@shared/service-guide";
 import {ServiceGuide,ShareArea} from "./ServiceGuide";
 import { useEffect, useState, type FormEvent } from "react";
 import { PublicHeader, PublicFooter } from "@/components/PublicChrome";
@@ -23,7 +23,8 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
   const { local, language } = useDesignLanguage();
   const [service,setService]=useState<(typeof onsiteCategories)[number]>("MAINTENANCE")
   const [selected,select]=useState(code)
-  const region=regionalPages.find(r=>r.path==="/coverage/"+selected)
+  const cityPage=cityPages.find(r=>r.path==="/coverage/"+selected);
+  const region=cityPage??regionalPages.find(r=>r.path==="/coverage/"+selected)
   const fr=language==="fr"
   const [demand, setDemand] = useState<
     {
@@ -101,7 +102,7 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
         <h1>
           {staff
             ? local("Regional service controls", "Gestion des secteurs")
-            : region ? jurisdictionNames[region.code][fr?1:0]+local(" service availability"," · Disponibilité des services") : local(
+            : region ? (cityPage?.city??jurisdictionNames[region.code][fr?1:0])+local(" service availability"," · Disponibilité des services") : local(
                 "Check on-site service coverage",
                 "Vérifier le service sur place"
               )}
@@ -113,6 +114,7 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
           )}
         </p>
         {region&&<p><strong>{local("Postal prefixes","Préfixes postaux")} · {region.prefixes}</strong></p>}
+        {region&&!staff&&<div style={{display:"flex",gap:12,flexWrap:"wrap"}}>{cityPages.filter(c=>c.code===region.code).map(c=><a key={c.path} href={c.path+(fr?"?lang=fr":"")}>{c.city} →</a>)}</div>}
         {!staff&&<ShareArea key={language+selected} path={region?.path??"/coverage"} fr={fr}/>}
         </div>
         <form
@@ -132,7 +134,7 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
             </label>
             <label>
               {local("City", "Ville")}
-              <input required={!staff} maxLength={100} name="city" list={region?"community-options":undefined}/>{region&&<datalist id="community-options">{region.cities.map(c=><option value={c} key={c}/>)}</datalist>}
+              <input required={!staff} maxLength={100} name="city" key={selected} defaultValue={cityPage?.city??""} list={region?"community-options":undefined}/>{region&&<datalist id="community-options">{region.cities.map(c=><option value={c} key={c}/>)}</datalist>}
             </label>
             <label>
               {local(
