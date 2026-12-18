@@ -1,5 +1,9 @@
 # Engineering status
 
+## Management workday
+
+Business centre summary links filter the current report by device-local visits today, open tasks due through today in Toronto, and recent failed emails. Limits apply to the next 40 visits, 150 tasks and 100 notices per type. Managers can filter tasks by owner, email by delivery state and type, and confirmed visits by local day. Calendar downloads include a stable booking ID and UTC start without customer contact details. They do not sync, send invitations or change appointments.
+
 ## Responsive interface and service discovery
 
 The public header includes bilingual service search with accent-insensitive matching. Public information cards, management sign-in, portal login and dashboard controls share a Bootstrap Sass layer. Selected-service bookings show a single step indicator. Password visibility is local to each sign-in form.

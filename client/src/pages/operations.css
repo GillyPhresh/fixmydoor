@@ -258,3 +258,13 @@
     padding: 6px 2px;
   }
 }
+
+.ops .workday,.ops .work-filters{display:grid;gap:10px;margin:14px 0 8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ops .workday a,.ops section .work-download{display:flex;gap:12px;align-items:center;background:linear-gradient(125deg,#fff,#fff1dc);color:#572608;border:1px solid #e5c9a5;border-radius:14px;text-decoration:none;padding:14px;font-size:14px;font-weight:650}
+.ops .workday svg,.ops .work-download svg{color:#ab490d;flex-shrink:0}
+.ops .workday strong{display:block;font-size:24px;line-height:1.25}
+.ops .workday a:hover,.ops section .work-download:hover{border-color:#b13d04}
+.ops .work-filters{grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));align-items:end}
+.ops .work-filters :is(input,select,button){display:block;width:100%}
+.ops section .work-download{padding:10px;justify-content:center;min-height:44px;margin-top:8px}
+@media(max-width:600px){.ops .workday{gap:5px}.ops .workday a{flex-direction:column;gap:6px;text-align:center;padding:12px 3px;font-size:12px}.ops .workday strong{font-size:21px}.ops .workday svg{width:19px;height:19px}}

@@ -1,3 +1,10 @@
+import {
+  dayKey,
+  visitClock,
+  taskState,
+  noticeMatches,
+  visitCalendar,
+} from "@shared/workday";
 import { regionalPages } from "@shared/service-guide";
 import { jurisdictionNames } from "@shared/regions";
 import { useEffect, useState } from "react";
@@ -74,7 +81,11 @@ export default function Operations() {
     [busy, lock] = useState(false),
     [message, say] = useState(""),
     [filter, find] = useState(""),
-    [alerts, flag] = useState(false);
+    [state, flag] = useState("All");
+  const [source, setSource] = useState("All"),
+    [taskFilter, setTaskFilter] = useState("All"),
+    [owner, setOwner] = useState("All"),
+    [visitDay, setVisitDay] = useState("");
   const [province, chooseProvince] = useState("AB");
   const [section, show] = useState(
     sections.find(x => location.hash === "#" + x) ?? "Money"
@@ -130,8 +141,23 @@ export default function Operations() {
       .includes(filter.toLowerCase())
   );
   const notices =
-    data?.notices.filter(
-      n => !alerts || ["failed", "skipped", "queued"].includes(n.state)
+    data?.notices.filter(n => noticeMatches(n, state, source)) ?? [];
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const localToday = dayKey(new Date(), zone);
+  const agenda =
+    data?.agenda.filter(
+      b => !visitDay || dayKey(new Date(b.appointmentTime!), zone) === visitDay
+    ) ?? [];
+  const tasks =
+    data?.tasks.filter(
+      t =>
+        (owner === "All" || owner === t.owner) &&
+        (taskFilter === "All" ||
+          (taskFilter === "Open"
+            ? !t.done
+            : taskFilter === "Due now"
+              ? !t.done && t.due <= data.today
+              : taskState(t, data.today) === taskFilter))
     ) ?? [];
   return (
     <div className="ops">
@@ -150,6 +176,60 @@ export default function Operations() {
           <RefreshCw size={18} />
         </button>
       </div>
+      {data && (
+        <div className="workday">
+          <a href="#Schedule" onClick={() => setVisitDay(localToday)}>
+            <CalendarDays />
+            <span>
+              Visits today
+              <strong>
+                {
+                  data.agenda.filter(
+                    b =>
+                      dayKey(new Date(b.appointmentTime!), zone) === localToday
+                  ).length
+                }
+              </strong>
+            </span>
+          </a>
+          <a
+            href="#Tasks"
+            onClick={() => {
+              setOwner("All");
+              setTaskFilter("Due now");
+            }}
+          >
+            <ClipboardCheck />
+            <span>
+              Tasks due
+              <strong>
+                {data.tasks.filter(t => !t.done && t.due <= data.today).length}
+              </strong>
+            </span>
+          </a>
+          <a
+            href="#Messages"
+            onClick={() => {
+              flag("failed");
+              setSource("All");
+            }}
+          >
+            <Mail />
+            <span>
+              Failed emails
+              <strong>
+                {data.notices.filter(n => n.state === "failed").length}
+              </strong>
+            </span>
+          </a>
+        </div>
+      )}
+      {data && (
+        <small>
+          Current report · Next 40 visits in device time · Up to 150 tasks by
+          Toronto date · Latest 100 emails per category
+        </small>
+      )}
       <nav>
         {[
           Wallet,
@@ -455,15 +535,59 @@ export default function Operations() {
               the provider received the email. Skipped means no message was
               sent.
             </small>
-            <button aria-pressed={alerts} onClick={() => flag(!alerts)}>
-              {alerts ? "Show all" : "Needs attention"}
-            </button>
+            <div className="work-filters">
+              <label>
+                Delivery status
+                <select value={state} onChange={e => flag(e.target.value)}>
+                  {[
+                    "All",
+                    "Attention",
+                    "failed",
+                    "skipped",
+                    "queued",
+                    "accepted",
+                    ...new Set(
+                      data.notices
+                        .map(n => n.state)
+                        .filter(
+                          x =>
+                            ![
+                              "failed",
+                              "skipped",
+                              "queued",
+                              "accepted",
+                            ].includes(x)
+                        )
+                    ),
+                  ].map(x => (
+                    <option key={x} value={x}>
+                      {x === "Attention"
+                        ? "Needs attention"
+                        : x[0].toUpperCase() + x.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Email type
+                <select
+                  value={source}
+                  onChange={e => setSource(e.target.value)}
+                >
+                  {["All", "Booking", "Billing"].map(x => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <small role="status">{notices.length} matching emails</small>
             {!notices.length && <p>No matching messages.</p>}
             {notices.map(n => (
               <article key={n.id}>
                 <a href={n.href}>
                   <span>
-                    {n.label}
+                    {n.billing ? "Billing" : "Booking"} ·{" "}
+                    {n.label.replaceAll("_", " ")}
                     <small>
                       {date(n.createdAt)} · Attempts {n.attempts}
                     </small>
@@ -539,8 +663,25 @@ export default function Operations() {
               Next 40 appointments in your device time zone ·{" "}
               {Intl.DateTimeFormat().resolvedOptions().timeZone}
             </small>
-            {!data.agenda.length && <p>No upcoming confirmed visits.</p>}
-            {data.agenda.map(b => (
+            <div className="work-filters">
+              <label>
+                Visit date
+                <input
+                  type="date"
+                  value={visitDay}
+                  onChange={e => setVisitDay(e.target.value)}
+                />
+              </label>
+              <button onClick={() => setVisitDay("")}>All dates</button>
+            </div>
+            <small>
+              Calendar files are snapshots. Update your calendar manually if a
+              visit changes.
+            </small>
+            {!agenda.length && (
+              <p>No matching confirmed visits in this report.</p>
+            )}
+            {agenda.map(b => (
               <article key={b.id}>
                 <a href={"/admin?tab=jobs&booking=" + b.id}>
                   <span>
@@ -548,9 +689,29 @@ export default function Operations() {
                     <small>
                       {b.name} · {b.repairType}
                     </small>
+                    <small>
+                      Appointment time ·{" "}
+                      {visitClock(b.appointmentTime!, b.timeZone)}
+                    </small>
                   </span>
                   <ChevronRight />
                 </a>
+                {b.appointmentTime &&
+                  /^[A-Za-z0-9_-]{1,48}$/.test(b.id) &&
+                  Number.isFinite(Date.parse(b.appointmentTime)) && (
+                    <a
+                      className="work-download"
+                      download="FixMyDoor-visit.ics"
+                      href={
+                        "data:text/calendar;charset=utf-8," +
+                        encodeURIComponent(
+                          visitCalendar(b.id, b.appointmentTime)
+                        )
+                      }
+                    >
+                      <Download size={17} /> Save to calendar
+                    </a>
+                  )}
               </article>
             ))}
             <a href="/admin/commercial#delivery">
@@ -670,17 +831,45 @@ export default function Operations() {
           </section>
           <section>
             <h2>Shared tasks</h2>
-            {!data.tasks.length && <p>No tasks yet.</p>}
-            {data.tasks.map(t => (
+            <div className="work-filters">
+              <label>
+                Task status
+                <select
+                  value={taskFilter}
+                  onChange={e => setTaskFilter(e.target.value)}
+                >
+                  {[
+                    "All",
+                    "Open",
+                    "Due now",
+                    "Overdue",
+                    "Today",
+                    "Upcoming",
+                    "Completed",
+                  ].map(x => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Assigned to
+                <select value={owner} onChange={e => setOwner(e.target.value)}>
+                  {["All", "CEO", "CTO"].map(x => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <small role="status">
+              {tasks.length} matching tasks · Due now includes overdue tasks and
+              today’s work.
+            </small>
+            {!tasks.length && <p>No matching tasks.</p>}
+            {tasks.map(t => (
               <article key={t.id}>
                 <strong>{t.title}</strong>
                 <small>
-                  {t.owner} · {t.due}{" "}
-                  {t.done
-                    ? "· Completed"
-                    : t.due < data.today
-                      ? "· Overdue"
-                      : ""}
+                  {t.owner} · {t.due} · {taskState(t, data.today)}
                 </small>
                 <button
                   disabled={busy}
