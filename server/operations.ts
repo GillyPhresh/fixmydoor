@@ -23,6 +23,7 @@ const actions = z.discriminatedUnion("action", [
     id: z.string().max(120),
     done: z.boolean(),
   }),
+  z.object({ action: z.literal("retryBooking"), id: z.string().max(120) }),
   z.object({ action: z.literal("retry"), id: z.string().max(120) }),
   z.object({ action: z.literal("remind"), id: z.string().max(120) }),
 ]);
@@ -316,6 +317,13 @@ export function registerOperations(app: Express, auth: RequestHandler) {
               ).count
             )
               return false;
+          } else if (data.action === "retryBooking") {
+            // Keep the original notice ID and appointment for provider deduplication and worker checks.
+            const changed = await tx.bookingNotice.updateMany({
+              where: { id, state: "failed" },
+              data: { state: "queued", attempts: 0, nextAt: new Date() },
+            });
+            if (!changed.count) return false;
           } else if (data.action === "retry") {
             if (
               !(

@@ -159,3 +159,6 @@ The applicant form at /technician-application collects contact details, location
 ### Project Apex owner review · 2026-11-24
 
 The opt-in local entrance prototype is ready for visual review at `http://127.0.0.1:4186/entrance.html`. The local gallery at `/entrance-review/index.html` contains both Chromium recordings and a homepage comparison. See `docs/APEX-PREVIEW.md` for design directions, rebuild instructions and measured results. The owner’s visual decision gates the wider portal design and any staging rollout of Project Apex.
+
+### 2026-12-18 — Visits and dispatch
+Customer and technician visit progress, calendar export, accepted job directions, dispatch date and keyword filters and eligible technician workload. Restricted job photos by organization role and request ownership. Management can requeue failed booking emails through the existing worker. No changes to payment or payout settings.

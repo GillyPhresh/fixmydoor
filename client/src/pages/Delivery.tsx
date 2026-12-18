@@ -1,3 +1,4 @@
+import {DispatchBoard} from "./Visit";
 import {ComplianceDesk} from "./ComplianceDesk";
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
@@ -356,20 +357,12 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
         />
         {t("Unassigned jobs only", "Interventions à attribuer")}
       </label>
-      {jobs.rows
-        .filter(
+      <DispatchBoard t={t} select={selectJob} jobs={jobs.rows.filter(
           j =>
             !unassigned ||
             (!j.technicianId &&
               ["DRAFT", "READY", "ON_HOLD"].includes(j.status))
-        )
-        .map(j => (
-          <p key={j.id}>
-            <button onClick={() => selectJob(j.id)}>
-              {j.description} · {j.status} · {j.id}
-            </button>
-          </p>
-        ))}
+        )}/><div tabIndex={-1} id="dispatch-detail"/>
       {job && (
         <JobDetail
           key={job.id + job.version}
@@ -393,7 +386,7 @@ function JobDetail({
   save: (f: () => Promise<unknown>) => Promise<void>;
   t: T;
 }) {
-  const eligible = useList<{ id: string; name: string; distanceKm: number }>(
+  const eligible = useList<{ id: string; name: string; activeJobs:number; distanceKm: number }>(
       "/jobs/" + job.id + "/eligible",
       rev
     ),
@@ -540,7 +533,7 @@ function JobDetail({
                 </option>
                 {eligible.rows.map(p => (
                   <option key={p.id} value={p.id}>
-                    {p.name} · {t(`≈ ${p.distanceKm} km (postal-area estimate)`, `≈ ${p.distanceKm} km (estimation par secteur postal)`)}
+                    {p.name} · {p.activeJobs} {t("active","en cours")} · {t(`≈ ${p.distanceKm} km (postal-area estimate)`, `≈ ${p.distanceKm} km (estimation par secteur postal)`)}
                   </option>
                 ))}
               </select>

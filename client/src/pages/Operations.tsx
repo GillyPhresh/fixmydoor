@@ -290,14 +290,14 @@ export default function Operations() {
                   </span>
                   <em data-state={n.state}>{n.state}</em>
                 </a>
-                {n.billing && n.state === "failed" && (
+                {n.state === "failed" && (
                   <button
                     disabled={busy}
                     onClick={() =>
-                      void save({ action: "retry", id: n.id }, "Retry queued.")
+                      void save({ action: n.billing ? "retry" : "retryBooking", id: n.id }, "Retry queued.")
                     }
                   >
-                    Retry billing email
+                    {n.billing ? "Retry billing email" : "Retry booking email"}
                   </button>
                 )}
               </article>

@@ -228,11 +228,19 @@ test("customer, organization, technician, AI and membership portal workflows enf
 
   const billingEmail = await invite("ORGANIZATION", orgAResult.data.id, "billing.a@example.invalid", "BILLING");
   const billingCookie = await login(billingEmail);
+  const privateJob = await prisma.job.create({data:{reference:"FMD-ORG-PRIVATE",quoteId:businessQuote.id,agreement:"{}",category:"MAINTENANCE",province:"QC",city:"MONTREAL",location:"Synthetic",description:"Private site"}});
+  const privateImage = await prisma.jobPhoto.create({data:{jobId:privateJob.id,kind:"BEFORE",image:Buffer.from("fixture")}});
+  for (const cookie of [billingCookie,requesterCookie]) {
+    const result = await call("/api/portal/jobs/"+privateJob.id+"/photos/"+privateImage.id+"?organizationId="+orgAResult.data.id,{cookie});
+    assert.equal(result.status,404);
+  }
   const billingDashboard = await call(`/api/portal/dashboard?organizationId=${orgAResult.data.id}`, { cookie: billingCookie });
   assert.equal(billingDashboard.status, 200);
   assert.equal(billingDashboard.data.properties.length, 0);
   assert.equal(billingDashboard.data.bookings.length, 0);
   assert.equal(billingDashboard.data.jobs.length, 0);
+  assert.ok(billingDashboard.data.quotations.length);
+  assert.ok(billingDashboard.data.quotations.every(q => !("job" in q)));
   const businessInvoice = billingDashboard.data.invoices.find(invoice => invoice.id === "invoice-business-a");
   assert.deepEqual(businessInvoice.payments.map(({ reference, cents, actor }) => ({ reference, cents, actor })), [{ reference: "SYNTHETIC-CASH", cents: 200, actor: undefined }]);
   assert.ok(customerDashboard.data.invoices.every(invoice => invoice.id !== businessInvoice.id));
@@ -461,6 +469,11 @@ test("customer, organization, technician, AI and membership portal workflows enf
     const path="/api/admin/operations";
     const post=body=>call(path,{staff:true,method:"POST",body});
     assert.equal((await call(path)).status,401);
+    const failed = await prisma.bookingNotice.create({data:{bookingId:"synthetic-removed",status:"CONFIRMED",state:"failed",attempts:5}});
+    const retry={action:"retryBooking",id:failed.id};
+    assert.equal((await post(retry)).status,204);
+    assert.equal((await prisma.bookingNotice.findUniqueOrThrow({where:{id:failed.id}})).state,"queued");
+    assert.notEqual((await post(retry)).status,204);
     const automation=base+"/api/automation/operations";
     assert.equal((await fetch(automation)).status,404);
     process.env.FMD_N8N_REPORT_KEY="S".repeat(48);

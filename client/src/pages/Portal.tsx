@@ -1,3 +1,4 @@
+import {Visit} from "./Visit";
 import AccountTools from "../components/AccountTools";
 import { ChangeRequest,PaymentNotice,NoticeCentre,PolicyLink,ReportLink } from "./Policies";
 import CustomerWorkspace from "./CustomerWorkspace";
@@ -408,7 +409,7 @@ export default function Portal() {
           </div> : <p className="portal-empty">{t("No invoices to display.")}</p>}
         </Card>
         <Card id="portal-history" title={t("Service history")}>
-          {(dashboard.jobs || []).length ? <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-list-row" key={job.id}><div><strong>{job.reference || job.category}</strong><small>{job.category} · {job.startsAt ? new Date(job.startsAt).toLocaleString() : ""}</small>{job.customerSummary && <small>{job.customerSummary}</small>}{job.photos.map(photo => <a className="portal-photo" key={photo.id} href={`/api/portal/jobs/${job.id}/photos/${photo.id}${organizationId ? `?organizationId=${organizationId}` : ""}`} target="_blank" rel="noreferrer">{photo.kind} photo</a>)}</div><Badge>{job.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
+          {(dashboard.jobs || []).length ? <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-job" key={job.id}><div><strong>{job.reference || job.category}</strong><small>{job.category} · {job.startsAt ? new Date(job.startsAt).toLocaleString() : ""}</small><Visit job={job} fr={locale==="fr"}/>{job.customerSummary && <small>{job.customerSummary}</small>}{job.photos.map(photo => <a className="portal-photo" key={photo.id} href={`/api/portal/jobs/${job.id}/photos/${photo.id}${organizationId ? `?organizationId=${organizationId}` : ""}`} target="_blank" rel="noreferrer">{photo.kind} photo</a>)}</div><Badge>{job.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
         </Card>
         <Card id="portal-properties" title={t("Properties")}>
           {properties.map(property => <article className="portal-list-row" key={property.id}><div><strong>{property.label}</strong><small>{property.type} · {property.address}, {property.city}, {property.province} {property.postalCode}</small></div><Badge>{property.country}</Badge></article>)}
@@ -519,6 +520,7 @@ export default function Portal() {
           {(dashboard.jobs || []).length === 0 ? <p className="portal-empty">{t("No assigned work right now.")}</p> : <div className="portal-stack">{dashboard.jobs?.map(job => <article className="portal-job" key={job.id}>
             <div className="portal-card-head"><div><div className="portal-eyebrow">{job.reference || job.category}</div><h3>{job.description || job.category}</h3></div><Badge>{job.status}</Badge></div>
             <p>{job.property?.address || job.location}{job.property?.city ? ` · ${job.property.city}, ${job.property.province}` : ""}</p><p>{job.customer?.name} · {job.customer?.phone}</p>
+            <Visit job={job} fr={locale==="fr"} address={job.technicianResponse==="ACCEPTED"?(job.property?[job.property.address,job.property.city,job.property.province,"Canada"].join(", "):job.location):undefined}/>
             {job.technicianResponse === "PENDING" && job.technicianResponseDueAt && <p className="portal-help">{t("Respond by")}: {new Date(job.technicianResponseDueAt).toLocaleString(language === "FR" ? "fr-CA" : "en-CA")}</p>}
             {job.startsAt && <p>{t("Upcoming appointment")}: {new Date(job.startsAt).toLocaleString()}</p>}
             {job.status === "ASSIGNED" && job.technicianResponse !== "ACCEPTED" && <div className="portal-actions"><button className="portal-primary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/response`, { response: "ACCEPTED", version: job.version }, "Assignment accepted.")}>{t("Accept assignment")}</button><button className="portal-secondary" disabled={busy} onClick={() => void mutate(`/api/portal/technician/jobs/${job.id}/response`, { response: "DECLINED", version: job.version }, "Assignment declined and returned to dispatch.")}>{t("Decline assignment")}</button></div>}

@@ -425,12 +425,12 @@ export function deliveryRoutes() {
       const matches = await jobTechnicianMatches(prisma, job);
       const technicians = await prisma.technician.findMany({
         where: { id: { in: matches.map(match => match.technicianId) } },
-        select: { id: true, name: true },
+        select: { id: true, name: true, jobs: { where: { id: { not: job.id }, status: { in: ["ASSIGNED","SCHEDULED","EN_ROUTE","ON_SITE","IN_PROGRESS"] } }, select: { id: true } } },
       });
       const byId = new Map(technicians.map(technician => [technician.id, technician]));
       res.json(matches.flatMap(match => {
         const technician = byId.get(match.technicianId);
-        return technician ? [{ ...technician, distanceKm: match.distanceKm }] : [];
+        return technician ? [{ id: technician.id, name: technician.name, activeJobs: technician.jobs.length, distanceKm: match.distanceKm }] : [];
       }));
     })
   );
