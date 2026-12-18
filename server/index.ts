@@ -1,3 +1,4 @@
+import {registerOperations} from "./operations";
 import {alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
 import { photoRouter } from "./photo";
 import { inbox } from "./inbox";
@@ -1845,6 +1846,7 @@ async function startServer() {
   });
 
   registerAlerts(app,requireAuth);
+  registerOperations(app,requireAuth);
   // Visitor and legacy broadcast endpoints remain disabled.
   const pushUnavailable: express.RequestHandler = (_req, res) => {
     res.status(503).json({ enabled: false, error: "Web Push is paused. Use the staff dashboard." });

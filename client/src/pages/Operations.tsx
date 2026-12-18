@@ -1,0 +1,455 @@
+import { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  ArrowRight,
+  CalendarDays,
+  ClipboardCheck,
+  Download,
+  Mail,
+  RefreshCw,
+  Wallet,
+  ChevronRight,
+} from "lucide-react";
+import type { operationsReport } from "../../../server/operations";
+
+type Report = Awaited<ReturnType<typeof operationsReport>>;
+const money = (value: number) =>
+  new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(
+    value / 100
+  );
+const date = (value: Date | string) =>
+  new Date(value).toLocaleString("en-CA", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+const sections = ["Money", "Messages", "Schedule", "Tasks"];
+const endpoint = "/api/admin/operations";
+function exportCSV(data: Report) {
+  const rows = [
+    ["Date (Toronto)", "Invoice", "Method", "CAD"],
+    ...data.ledger.map(p => [
+      p.date,
+      p.invoice.number,
+      p.method,
+      (p.cents / 100).toFixed(2),
+    ]),
+  ];
+  const csv = rows
+    .map(row =>
+      row
+        .map(
+          (v, i) =>
+            '"' +
+            (i !== 3 && /^[\s=+@-]/.test(v) ? "'" : "") +
+            v.replaceAll('"', '""') +
+            '"'
+        )
+        .join(",")
+    )
+    .join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" })
+  );
+  link.download = "FixMyDoor-" + data.month + ".csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+export default function Operations() {
+  const [data, set] = useState<Report>(),
+    [month, choose] = useState(""),
+    [version, refresh] = useState(0),
+    [busy, lock] = useState(false),
+    [message, say] = useState(""),
+    [filter, find] = useState(""),
+    [alerts, flag] = useState(false);
+  const [section, show] = useState(
+    sections.find(x => location.hash === "#" + x) ?? "Money"
+  );
+  useEffect(() => {
+    const changed = () =>
+      show(sections.find(x => location.hash === "#" + x) ?? "Money");
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    axios
+      .get<Report>(endpoint, {
+        params: { month: month || undefined },
+        signal: controller.signal,
+        timeout: 20000,
+      })
+      .then(r => set(r.data))
+      .catch(() => {
+        if (!controller.signal.aborted)
+          say("Could not load records. Refresh to try again.");
+      });
+    return () => controller.abort();
+  }, [month, version]);
+  async function save(body: object, feedback: string) {
+    lock(true);
+    say("");
+    try {
+      await axios.post(endpoint, body, { timeout: 20000 });
+      say(feedback);
+      refresh(x => x + 1);
+      return true;
+    } catch (e) {
+      say(
+        axios.isAxiosError(e) && e.response?.status === 409
+          ? "Record changed or a reminder was already queued this week. Refresh to check."
+          : "Could not verify this change. Refresh before trying again."
+      );
+      return false;
+    } finally {
+      lock(false);
+    }
+  }
+  const ledger = data?.ledger ?? [],
+    invoices = data?.invoices ?? [];
+  const paid = ledger.reduce((n, p) => n + Math.max(p.cents, 0), 0),
+    refunded = ledger.reduce((n, p) => n - Math.min(p.cents, 0), 0);
+  const overdue = invoices.filter(i => i.dueOn < (data?.today ?? ""));
+  const visible = invoices.filter(i =>
+    (i.number + " " + i.customerName)
+      .toLowerCase()
+      .includes(filter.toLowerCase())
+  );
+  const notices =
+    data?.notices.filter(
+      n => !alerts || ["failed", "skipped", "queued"].includes(n.state)
+    ) ?? [];
+  return (
+    <div className="ops">
+      <div className="ops-head">
+        <div>
+          <small>FIXMYDOOR SERVICES · CANADA</small>
+          <h1>Business centre</h1>
+        </div>
+        <button
+          aria-label="Refresh"
+          onClick={() => {
+            say("");
+            refresh(x => x + 1);
+          }}
+        >
+          <RefreshCw size={18} />
+        </button>
+      </div>
+      <nav>
+        {[Wallet, Mail, CalendarDays, ClipboardCheck].map((Icon, i) => (
+          <a
+            href={"#" + sections[i]}
+            key={i}
+            aria-current={section === sections[i] ? "page" : undefined}
+          >
+            <Icon size={19} />
+            {sections[i]}
+          </a>
+        ))}
+      </nav>
+      {message && <p role="status">{message}</p>}
+      {!data && !message && <p>Loading records…</p>}
+      {data && section === "Money" && (
+        <>
+          <div className="ops-head">
+            <label>
+              Payment month
+              <input
+                type="month"
+                min="2000-01"
+                max="2099-12"
+                value={month || data.month}
+                onChange={e => choose(e.target.value)}
+              />
+            </label>
+            <button
+              disabled={!ledger.length || (!!month && month !== data.month)}
+              onClick={() => exportCSV(data)}
+            >
+              <Download size={16} /> CSV
+            </button>
+          </div>
+          <div className="ops-totals">
+            {[
+              ["Net collected", paid - refunded],
+              ["Refunded", refunded],
+              ["Open today", invoices.reduce((n, i) => n + i.balance, 0)],
+              ["Past due today", overdue.reduce((n, i) => n + i.balance, 0)],
+            ].map(([label, n]) => (
+              <div key={label}>
+                {label}
+                <strong>{money(Number(n))}</strong>
+              </div>
+            ))}
+          </div>
+          <small>
+            CAD · Monthly payments use Toronto time. Open balances cover all
+            dates. Stripe fees are excluded.
+          </small>
+          <div className="ops-cols">
+            <section>
+              <h2>Outstanding invoices</h2>
+              <input
+                type="search"
+                placeholder="Find a name or invoice"
+                aria-label="Search open invoices"
+                value={filter}
+                onChange={e => find(e.target.value)}
+              />
+              {!visible.length && <p>No matching open invoices.</p>}
+              {visible.map(i => (
+                <article key={i.id}>
+                  <a href={"/admin/commercial#invoice/" + i.id}>
+                    <span>
+                      {i.customerName}
+                      <small>
+                        {i.number} · Due {i.dueOn}
+                      </small>
+                    </span>
+                    <b>{money(i.balance)}</b>
+                  </a>
+                  {i.dueOn < data.today && (
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Queue an overdue email for " + i.number + "?"
+                          )
+                        )
+                          void save(
+                            { action: "remind", id: i.id },
+                            "Reminder queued. Check Messages for the result."
+                          );
+                      }}
+                    >
+                      Send reminder
+                    </button>
+                  )}
+                </article>
+              ))}
+              <a href="/admin/commercial#invoices">
+                All invoices <ArrowRight size={17} />
+              </a>
+            </section>
+            <section>
+              <h2>Payments · {data.month}</h2>
+              {!ledger.length && <p>No payments recorded this month.</p>}
+              {ledger.map((p, i) => (
+                <article key={i}>
+                  <a href={"/admin/commercial#invoice/" + p.invoice.id}>
+                    <span>
+                      {p.invoice.number}
+                      <small>
+                        {p.date} · {p.method.replaceAll("_", " ")}
+                      </small>
+                    </span>
+                    <b>{money(p.cents)}</b>
+                  </a>
+                </article>
+              ))}
+              <h2>Pending Stripe checkouts</h2>
+              {!data.attempts.length && <p>No checkouts pending.</p>}
+              {data.attempts.map(a => (
+                <a
+                  key={a.invoiceId}
+                  href={"/admin/commercial#invoice/" + a.invoiceId}
+                >
+                  {a.invoice.number} <b>{money(a.cents)}</b>
+                </a>
+              ))}
+            </section>
+          </div>
+        </>
+      )}
+      {data && section === "Messages" && (
+        <div className="ops-cols">
+          <section>
+            <h2>Email activity</h2>
+            <small>
+              Latest 100 booking updates and 100 billing notices. Accepted means
+              the provider received the email. Skipped means no message was
+              sent.
+            </small>
+            <button aria-pressed={alerts} onClick={() => flag(!alerts)}>
+              {alerts ? "Show all" : "Needs attention"}
+            </button>
+            {!notices.length && <p>No matching messages.</p>}
+            {notices.map(n => (
+              <article key={n.id}>
+                <a href={n.href}>
+                  <span>
+                    {n.label}
+                    <small>
+                      {date(n.createdAt)} · Attempts {n.attempts}
+                    </small>
+                  </span>
+                  <em data-state={n.state}>{n.state}</em>
+                </a>
+                {n.billing && n.state === "failed" && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void save({ action: "retry", id: n.id }, "Retry queued.")
+                    }
+                  >
+                    Retry billing email
+                  </button>
+                )}
+              </article>
+            ))}
+          </section>
+          <section>
+            <h2>Executive alerts</h2>
+            {data.devices.map(d => (
+              <article key={d.owner}>
+                {d.owner} · {d.count} registered devices
+              </article>
+            ))}
+            <a href="/admin?tab=alerts">
+              Manage this device <ChevronRight />
+            </a>
+            <h2>Configuration</h2>
+            <p>Resend · {data.email ? "Configured" : "Unavailable"}</p>
+            <p>Live Stripe · {data.stripe ? "Configured" : "Unavailable"}</p>
+            <a href="/admin?tab=overview">
+              Communication settings <ChevronRight />
+            </a>
+          </section>
+        </div>
+      )}
+      {data && section === "Schedule" && (
+        <div className="ops-cols">
+          <section>
+            <h2>Upcoming visits</h2>
+            <small>
+              Next 40 appointments in your device time zone ·{" "}
+              {Intl.DateTimeFormat().resolvedOptions().timeZone}
+            </small>
+            {!data.agenda.length && <p>No upcoming confirmed visits.</p>}
+            {data.agenda.map(b => (
+              <article key={b.id}>
+                <a href={"/admin?tab=jobs&booking=" + b.id}>
+                  <span>
+                    {date(b.appointmentTime!)}
+                    <small>
+                      {b.name} · {b.repairType}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </a>
+              </article>
+            ))}
+            <a href="/admin/commercial#delivery">
+              Dispatch <ChevronRight />
+            </a>
+          </section>
+          <section>
+            <h2>Requests by region</h2>
+            <small>All recorded requests</small>
+            {data.regions.map(r => (
+              <article key={r.serviceProvince ?? "unknown"}>
+                {r.serviceProvince || "Location missing"} · {r._count}
+                <meter
+                  min={0}
+                  max={Math.max(...data.regions.map(x => x._count))}
+                  value={r._count}
+                />
+              </article>
+            ))}
+            <a href="/admin/coverage">
+              Manage service areas <ChevronRight />
+            </a>
+          </section>
+        </div>
+      )}
+      {data && section === "Tasks" && (
+        <div className="ops-cols">
+          <section>
+            <h2>Assign a follow-up</h2>
+            <form
+              onSubmit={async e => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                if (
+                  await save(
+                    {
+                      action: "assign",
+                      ...Object.fromEntries(new FormData(form)),
+                    },
+                    "Task assigned."
+                  )
+                )
+                  form.reset();
+              }}
+            >
+              <label>
+                Task
+                <input
+                  required
+                  name="title"
+                  minLength={2}
+                  maxLength={150}
+                  placeholder="Review outstanding invoices"
+                />
+              </label>
+              <label>
+                Assigned to
+                <select name="owner">
+                  <option>CEO</option>
+                  <option>CTO</option>
+                </select>
+              </label>
+              <label>
+                Due date
+                <input
+                  required
+                  name="due"
+                  type="date"
+                  defaultValue={data.today}
+                />
+              </label>
+              <button disabled={busy}>Add task</button>
+            </form>
+            <h2>Recent activity</h2>
+            {data.audit.map((a, i) => (
+              <small key={i}>
+                {a.actor} · {a.action} · {date(a.createdAt)}
+              </small>
+            ))}
+          </section>
+          <section>
+            <h2>Shared tasks</h2>
+            {!data.tasks.length && <p>No tasks yet.</p>}
+            {data.tasks.map(t => (
+              <article key={t.id}>
+                <strong>{t.title}</strong>
+                <small>
+                  {t.owner} · {t.due}{" "}
+                  {t.done
+                    ? "· Completed"
+                    : t.due < data.today
+                      ? "· Overdue"
+                      : ""}
+                </small>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    void save(
+                      { action: "toggle", id: t.id, done: !t.done },
+                      "Task updated."
+                    )
+                  }
+                >
+                  {t.done ? "Reopen" : "Mark complete"}
+                </button>
+              </article>
+            ))}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,14 @@
 # Engineering status
 
+## Business centre — December 18, 2026
+
+Both managers can use /admin?tab=business to review monthly CAD payments, outstanding invoices, notice attempts, scheduled visits and shared tasks. The ledger excludes sandbox transactions. It does not represent bank deposits or profit.
+
+Only new invoice issues and recorded payments and refunds enqueue transactional billing email. The worker checks for an active linked billing account and respects booking opt-outs. Review skipped notices manually. Use the overdue button for one reminder per invoice per seven days. No historical billing messages are backfilled.
+
+The optional scripts/operations-digest.n8n.json workflow is inactive. On a trusted n8n host import it and bind HTTP Header Auth with X-FMD-Report matching a unique production FMD_N8N_REPORT_KEY of at least 32 random characters. Run manually and check counts before enabling the 08:00 Toronto schedule. It returns aggregate counts only and has no external recipients. Remove the key to disable access.
+
+
 ## Canada-wide technician marketplace · December 12
 
 National intake and regional dispatch are implemented on the isolated `codex/fixmydoor-expansion-v1` branch. Customers can send requests from all 10 provinces and 3 territories with city and postal-area details. If no verified local capacity exists, the request is stored as an enquiry and no on-site appointment is promised. Technicians can apply from all 13 jurisdictions with service area, postal prefix, travel radius and requested service categories; applications remain pending staff screening. Staff control active regional coverage and qualification grants.

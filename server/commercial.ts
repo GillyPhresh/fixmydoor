@@ -836,13 +836,14 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         });
         if (!saved.count)
           throw new Conflict("Invoice changed. Refresh the balance.");
-        await tx.invoicePayment.create({
+        const receipt=await tx.invoicePayment.create({
           data: {
             ...input,
             invoiceId: invoice.id,
             actor: String(req.session.adminId),
           },
         });
+        await tx.billingNotice.create({data:{id:"receipt-"+receipt.id,invoiceId:invoice.id,paymentId:receipt.id,kind:"Receipt"}});
       });
       res.sendStatus(204);
     })
@@ -850,12 +851,15 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
   r.post(
     "/invoices/:id/issue",
     route(async (req, res) => {
-      const result = await prisma.invoice.updateMany({
+      await prisma.$transaction(async tx=>{
+      const result = await tx.invoice.updateMany({
         where: { id: req.params.id, status: "DRAFT" },
         data: { status: "ISSUED", issuedAt: new Date() },
       });
       if (!result.count)
         throw new Conflict("Only draft invoices can be issued.");
+      await tx.billingNotice.create({data:{id:"issue-"+req.params.id,invoiceId:req.params.id,kind:"Invoice"}});
+      });
       res.sendStatus(204);
     })
   );

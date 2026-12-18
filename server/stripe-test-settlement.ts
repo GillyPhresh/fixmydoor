@@ -42,9 +42,10 @@ export async function settleVerifiedStripeCheckout(event: CheckoutEvent) {
         where: { id: invoice.id },
         data: { paidCents, status: paidCents === invoice.totalCents ? "PAID" : "PARTIALLY_PAID" },
       });
-      await tx.invoicePayment.create({
+      const receipt=await tx.invoicePayment.create({
         data: { invoiceId: invoice.id, cents: event.cents, method: attempt.provider, reference: event.paymentIntentId, actor: attempt.provider === "STRIPE" ? "stripe-webhook" : "stripe-test-webhook" },
       });
+      if(attempt.provider==="STRIPE") await tx.billingNotice.create({data:{id:"receipt-"+receipt.id,invoiceId:invoice.id,paymentId:receipt.id,kind:"Receipt"}});
     }
     await tx.paymentAttempt.update({
       where: { id: attempt.id },
@@ -88,9 +89,10 @@ export async function reconcileStripeTestRefund(event: Extract<VerifiedStripeEve
         where: { id: invoice.id },
         data: { paidCents, status: paidCents ? "PARTIALLY_PAID" : "ISSUED" },
       });
-      await tx.invoicePayment.create({
+      const refund=await tx.invoicePayment.create({
         data: { invoiceId: invoice.id, method: attempt.provider + "_REFUND", reference: event.eventId, cents: -delta, actor: attempt.provider === "STRIPE" ? "stripe-webhook" : "stripe-test-webhook" },
       });
+      if(live) await tx.billingNotice.create({data:{id:"refund-"+refund.id,invoiceId:invoice.id,paymentId:refund.id,kind:"Refund"}});
       await tx.paymentAttempt.update({ where: { id: attempt.id }, data: { refundedCents: event.cumulativeRefundCents } });
     }
     await tx.paymentEvent.create({

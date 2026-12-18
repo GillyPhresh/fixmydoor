@@ -37,6 +37,8 @@ import {
 } from "lucide-react";
 import { Wordmark } from "@/components/PublicChrome";
 import "./management.css";
+import "./operations.css";
+const Operations = lazy(() => import("./Operations"));
 const Commercial = lazy(() => import("./Commercial"));
 const Admin = lazy(() => import("./Admin"));
 const links = [
@@ -44,6 +46,7 @@ const links = [
   ["Requests", "/admin?tab=jobs", ClipboardList],
   ["Bookings", "/admin/commercial#bookings", CalendarDays],
   ["Dispatch", "/admin/commercial#delivery", HardHat],
+  ["Business centre", "/admin?tab=business", ChartColumn],
   ["Customers", "/admin/commercial#customers", Users],
   ["Properties", "/admin/commercial#properties", Building2],
   ["Quotations", "/admin/commercial#quotes", FileText],
@@ -139,6 +142,7 @@ function Dashboard({ manager }: { manager: Manager }) {
           </a>
         ))}
       </div>
+      <a className="ops-entry" href="/admin?tab=business"><ChartColumn size={22}/><span>Business centre<small>Money · Messages · Schedule · Tasks</small></span><ArrowRight size={18}/></a>
       <section className="mg-actions">
         <h2>Quick actions</h2>
         <div>
@@ -379,7 +383,7 @@ export default function Management({ children }: { children?: ReactNode }) {
       </header>
       <div className="mg-body">
         {path==="/admin"&&(!tab||tab==="overview")&&<PhoneAlerts/>}
-        {path==="/admin/notify"||tab==="alerts"?<PhoneAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<PhoneAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (

@@ -692,3 +692,26 @@ model BookingNotice {
   createdAt DateTime @default(now())
   @@index([state,nextAt])
 }
+
+model OperationsTask {
+  id String @id @default(cuid())
+  title String
+  owner String
+  due String
+  done Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([done,due])
+}
+
+model BillingNotice {
+  id String @id
+  invoiceId String
+  paymentId String?
+  kind String
+  state String @default("queued")
+  attempts Int @default(0)
+  nextAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@index([state,nextAt])
+}

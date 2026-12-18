@@ -1,0 +1,85 @@
+{
+  "name": "FixMyDoor daily operations digest",
+  "active": false,
+  "settings": {
+    "timezone": "America/Toronto",
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "name": "Every morning",
+      "id": "ops-0",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Read operations counts",
+      "id": "ops-1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "url": "https://www.fixmydoor.ca/api/automation/operations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "name": "Prepare management digest",
+      "id": "ops-2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const {pending,overdue,failedEmails,lateTasks,checkedAt}=$input.first().json;\nif(![pending,overdue,failedEmails,lateTasks].every(Number.isSafeInteger))throw Error(\"Invalid operations report\");\nreturn [{json:{checkedAt,attention:pending+overdue+failedEmails+lateTasks>0,summary:pending+\" pending requests, \"+overdue+\" overdue invoices, \"+failedEmails+\" failed emails, \"+lateTasks+\" overdue tasks.\",dashboard:\"https://www.fixmydoor.ca/admin?tab=business\"}}];"
+      },
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Read operations counts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read operations counts": {
+      "main": [
+        [
+          {
+            "node": "Prepare management digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

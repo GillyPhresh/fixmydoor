@@ -1,0 +1,394 @@
+import { timingSafeEqual } from "node:crypto";
+import type { Express, RequestHandler } from "express";
+import { z } from "zod";
+import { prisma } from "./prisma";
+import { emailService } from "./email";
+import { isStagingMode } from "./staging";
+import { managers } from "./auth";
+import { liveStripe } from "./stripe-test-config";
+
+const CANADA = "America/Toronto";
+const localDay = (d: Date) =>
+  d.toLocaleDateString("en-CA", { timeZone: CANADA });
+const open = ["ISSUED", "PARTIALLY_PAID"];
+const actions = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("assign"),
+    title: z.string().trim().min(2).max(150),
+    owner: z.enum(["CEO", "CTO"]),
+    due: z.iso.date(),
+  }),
+  z.object({
+    action: z.literal("toggle"),
+    id: z.string().max(120),
+    done: z.boolean(),
+  }),
+  z.object({ action: z.literal("retry"), id: z.string().max(120) }),
+  z.object({ action: z.literal("remind"), id: z.string().max(120) }),
+]);
+
+export async function processBilling(
+  id: string,
+  send = emailService.sendBillingNotice.bind(emailService)
+) {
+  if (isStagingMode) return;
+  const claim = await prisma.billingNotice.updateMany({
+    where: { id, state: "queued", nextAt: { lte: new Date() } },
+    data: { attempts: { increment: 1 }, nextAt: new Date(Date.now() + 180000) },
+  });
+  if (!claim.count) return;
+  const job = await prisma.billingNotice.findUniqueOrThrow({ where: { id } });
+  const invoice = await prisma.invoice.findUniqueOrThrow({
+    where: { id: job.invoiceId },
+    include: {
+      quote: {
+        include: {
+          booking: true,
+          customer: { include: { organization: true } },
+        },
+      },
+    },
+  });
+  const { customer, booking } = invoice.quote;
+  const org = customer.organization;
+  const payment = job.paymentId
+    ? await prisma.invoicePayment.findFirst({
+        where: { id: job.paymentId, invoiceId: invoice.id },
+      })
+    : null;
+  const address = (org?.email || customer.email).trim().toLowerCase();
+  const recipient = await prisma.portalAccount.findFirst({
+    where: {
+      status: "ACTIVE",
+      email: address,
+      ...(org
+        ? {
+            organizationMemberships: {
+              some: {
+                organizationId: org.id,
+                status: "ACTIVE",
+                role: { in: ["ORG_ADMIN", "BILLING"] },
+                revokedAt: null,
+              },
+            },
+          }
+        : { customerId: customer.id, kind: "CUSTOMER" }),
+    },
+    select: { id: true },
+  });
+  let state = "skipped";
+  if (
+    recipient &&
+    (!org || org.status === "ACTIVE") &&
+    !booking?.emailOptOut &&
+    z.email().safeParse(address).success &&
+    (job.paymentId
+      ? payment
+      : open.includes(invoice.status) &&
+        invoice.paidCents < invoice.totalCents &&
+        (job.kind !== "Overdue" || invoice.dueOn < localDay(new Date())))
+  ) {
+    const sent = await send(
+      address,
+      id,
+      job.kind,
+      invoice.number,
+      payment?.cents ?? invoice.totalCents - invoice.paidCents,
+      org?.id || ""
+    ).catch(() => false);
+    state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
+  }
+  await prisma.billingNotice.update({
+    where: { id },
+    data: { state, nextAt: new Date(Date.now() + 60000 * 2 ** job.attempts) },
+  });
+  return state;
+}
+
+export async function operationsReport(month: string) {
+  const today = localDay(new Date());
+  const [
+    invoices,
+    payments,
+    attempts,
+    billing,
+    mail,
+    tasks,
+    devices,
+    regions,
+    agenda,
+    audit,
+  ] = await Promise.all([
+    prisma.invoice.findMany({
+      where: { currency: "CAD", status: { in: open } },
+      select: {
+        id: true,
+        number: true,
+        customerName: true,
+        dueOn: true,
+        totalCents: true,
+        paidCents: true,
+      },
+      orderBy: { dueOn: "asc" },
+    }),
+    prisma.invoicePayment.findMany({
+      where: {
+        invoice: { currency: "CAD" },
+        method: {
+          in: ["CASH", "CHEQUE", "BANK_TRANSFER", "STRIPE", "STRIPE_REFUND"],
+        },
+        createdAt: {
+          gte: new Date(month + "-01T00:00:00Z"),
+          lt: new Date(Date.parse(month + "-01T00:00:00Z") + 32 * 86400000),
+        },
+      },
+      select: {
+        createdAt: true,
+        method: true,
+        cents: true,
+        invoice: { select: { id: true, number: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.paymentAttempt.findMany({
+      where: { provider: "STRIPE", status: "PENDING" },
+      select: {
+        invoiceId: true,
+        cents: true,
+        invoice: { select: { number: true } },
+      },
+    }),
+    prisma.billingNotice.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    prisma.bookingNotice.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        bookingId: true,
+        status: true,
+        state: true,
+        attempts: true,
+        createdAt: true,
+      },
+    }),
+    prisma.operationsTask.findMany({
+      orderBy: [{ done: "asc" }, { due: "asc" }],
+      take: 150,
+    }),
+    prisma.managementDevice.groupBy({ by: ["adminId"], _count: true }),
+    prisma.booking.groupBy({ by: ["serviceProvince"], _count: true }),
+    prisma.booking.findMany({
+      where: {
+        status: "CONFIRMED",
+        appointmentTime: { gte: new Date().toISOString() },
+      },
+      orderBy: { appointmentTime: "asc" },
+      take: 40,
+      select: {
+        id: true,
+        name: true,
+        appointmentTime: true,
+        timeZone: true,
+        repairType: true,
+      },
+    }),
+    prisma.auditEvent.findMany({
+      where: { entityType: "Operations" },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { actorId: true, action: true, createdAt: true },
+    }),
+  ]);
+  const admins = await prisma.admin.findMany({
+    select: { id: true, username: true },
+  });
+  const role = (id: string) =>
+    managers.get(admins.find(a => a.id === id)?.username || "")?.title;
+  const ledger = payments
+    .map(p => ({ ...p, date: localDay(p.createdAt) }))
+    .filter(p => p.date.startsWith(month));
+  return {
+    today,
+    month,
+    ledger,
+    attempts,
+    invoices: invoices.map(i => ({
+      ...i,
+      balance: i.totalCents - i.paidCents,
+    })),
+    tasks,
+    regions,
+    agenda,
+    audit: audit.map(a => ({
+      actor: role(a.actorId),
+      action: a.action,
+      createdAt: a.createdAt,
+    })),
+    devices: ["CEO", "CTO"].map(owner => ({
+      owner,
+      count: devices
+        .filter(d => role(d.adminId) === owner)
+        .reduce((sum, d) => sum + d._count, 0),
+    })),
+    stripe: !!liveStripe(),
+    email: !isStagingMode && !!process.env.RESEND_API_KEY,
+    notices: [
+      ...billing.map(b => ({
+        id: b.id,
+        label: b.kind,
+        href: "/admin/commercial#invoice/" + b.invoiceId,
+        state: b.state,
+        attempts: b.attempts,
+        createdAt: b.createdAt,
+        billing: true,
+      })),
+      ...mail.map(m => ({
+        id: m.id,
+        label: m.status,
+        href: "/admin?tab=jobs&booking=" + m.bookingId,
+        state: m.state,
+        attempts: m.attempts,
+        createdAt: m.createdAt,
+        billing: false,
+      })),
+    ].sort((a, b) => +b.createdAt - +a.createdAt),
+  };
+}
+export function registerOperations(app: Express, auth: RequestHandler) {
+  const route = "/api/admin/operations";
+  app.get("/api/automation/operations",async(req,res,next)=>{
+    const key=process.env.FMD_N8N_REPORT_KEY;
+    const supplied=Buffer.from(req.get("X-FMD-Report")||"");
+    if(!key||key.length<32||isStagingMode||supplied.length!==Buffer.byteLength(key)||!timingSafeEqual(supplied,Buffer.from(key))){
+      res.sendStatus(404);return;
+    }
+    try{
+      const [pending,overdue,billing,bookings,lateTasks]=await Promise.all([
+        prisma.booking.count({where:{status:"PENDING"}}),
+        prisma.invoice.count({where:{currency:"CAD",status:{in:open},dueOn:{lt:localDay(new Date())}}}),
+        prisma.billingNotice.count({where:{state:"failed"}}),
+        prisma.bookingNotice.count({where:{state:"failed"}}),
+        prisma.operationsTask.count({where:{done:false,due:{lt:localDay(new Date())}}})
+      ]);
+      res.set("Cache-Control","no-store").json({pending,overdue,failedEmails:billing+bookings,lateTasks,checkedAt:new Date()});
+    }catch(e){next(e)}
+  });
+  app.get(route, auth, async (req, res, next) => {
+    const month = req.query.month ?? localDay(new Date()).slice(0, 7);
+    if (typeof month !== "string" || !/^20\d\d-(0[1-9]|1[012])$/.test(month)) {
+      res.sendStatus(400);
+      return;
+    }
+    try {
+      res
+        .set("Cache-Control", "private,no-store")
+        .json(await operationsReport(month));
+    } catch (e) {
+      next(e);
+    }
+  });
+  app.post(route, auth, async (req, res, next) => {
+    const parsed = actions.safeParse(req.body);
+    if (!parsed.success || !req.is("application/json")) {
+      res.sendStatus(400);
+      return;
+    }
+    const data = parsed.data;
+    try {
+      const ok = await prisma.$transaction(async tx => {
+        let id = "";
+        if (data.action === "assign") {
+          const { action, ...task } = data;
+          id = (await tx.operationsTask.create({ data: task })).id;
+        } else {
+          id = data.id;
+          if (data.action === "toggle") {
+            if (
+              !(
+                await tx.operationsTask.updateMany({
+                  where: { id, done: !data.done },
+                  data: { done: data.done },
+                })
+              ).count
+            )
+              return false;
+          } else if (data.action === "retry") {
+            if (
+              !(
+                await tx.billingNotice.updateMany({
+                  where: { id, state: "failed" },
+                  data: { state: "queued", attempts: 0, nextAt: new Date() },
+                })
+              ).count
+            )
+              return false;
+          } else {
+            const today = localDay(new Date());
+            const invoice = await tx.invoice.findFirst({
+              where: {
+                id,
+                status: { in: open },
+                dueOn: { lt: today },
+                currency: "CAD",
+              },
+            });
+            if (
+              !invoice ||
+              invoice.totalCents <= invoice.paidCents ||
+              (await tx.billingNotice.count({
+                where: {
+                  invoiceId: id,
+                  kind: "Overdue",
+                  createdAt: { gte: new Date(Date.now() - 7 * 86400000) },
+                },
+              }))
+            )
+              return false;
+            await tx.billingNotice.create({
+              data: {
+                id: "due-" + id + "-" + today,
+                invoiceId: id,
+                kind: "Overdue",
+              },
+            });
+          }
+        }
+        await tx.auditEvent.create({
+          data: {
+            actorType: "ADMIN",
+            actorId: req.session.adminId!,
+            action:
+              data.action === "toggle"
+                ? data.done
+                  ? "completed"
+                  : "reopened"
+                : data.action,
+            entityType: "Operations",
+            entityId: id,
+          },
+        });
+        return true;
+      });
+      res.sendStatus(ok ? 204 : 409);
+    } catch (e) {
+      next(e);
+    }
+  });
+  if (!isStagingMode && process.env.NODE_ENV === "production") {
+    setInterval(async () => {
+      try {
+        const jobs = await prisma.billingNotice.findMany({
+          where: { state: "queued", nextAt: { lte: new Date() } },
+          orderBy: { nextAt: "asc" },
+          take: 8,
+        });
+        for (const job of jobs) await processBilling(job.id);
+      } catch {
+        console.warn("Billing queue delayed");
+      }
+    }, 30000).unref();
+  }
+}

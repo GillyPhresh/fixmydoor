@@ -98,6 +98,8 @@ registerCompliance(app,staffAuth);
 const { inbox } = await import("../server/inbox.ts");
 app.use("/api/admin/inbox",staffAuth,inbox(true));
 registerCommercial(app, staffAuth);
+const {registerOperations,processBilling}=await import("../server/operations.ts");
+registerOperations(app,staffAuth);
 const { registerRecruitment } = await import("../server/recruitment.ts");
 registerRecruitment(app, staffAuth);
 const recoveryLinks = new Map();
@@ -453,6 +455,37 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal(approvedDashboard.data.documents[0].status, "VERIFIED");
   });
 
+  await t.test("business centre protects cash totals, tasks and billing retries", async()=>{
+    const path="/api/admin/operations";
+    const post=body=>call(path,{staff:true,method:"POST",body});
+    assert.equal((await call(path)).status,401);
+    assert.equal((await post({action:"assign",owner:"OTHER",title:"Review",due:"2027-01-01"})).status,400);
+    assert.equal((await post({action:"assign",owner:"CTO",title:"Review",due:"2027-01-01"})).status,204);
+    const report=await call(path,{staff:true});
+    assert.equal(report.status,200);
+    assert.ok(report.data.ledger.some(p=>p.cents===200));
+    assert.ok(report.data.ledger.every(p=>p.method!=="SYNTHETIC"));
+    const task=report.data.tasks[0];
+    assert.equal(task.owner,"CTO");
+    const toggle={action:"toggle",id:task.id,done:true};
+    assert.equal((await post(toggle)).status,204);
+    assert.equal((await post(toggle)).status,409);
+    assert.equal((await post({action:"remind",id:"invoice-business-a"})).status,409);
+    const old=await prisma.organization.findUniqueOrThrow({where:{customerId:businessA.id}});
+    const membership=await prisma.organizationMembership.findFirstOrThrow({where:{organizationId:old.id,status:"ACTIVE",role:{in:["ORG_ADMIN","BILLING"]}},include:{account:true}});
+    await prisma.organization.update({where:{id:old.id},data:{email:membership.account.email}});
+    const job=await prisma.billingNotice.create({data:{id:"demo",invoiceId:"invoice-business-a",kind:"Invoice"}});
+    let sent=0;
+    const send=async(to,id,kind,num,cents)=>{assert.equal(cents,850);assert.equal(to,membership.account.email);sent++;return true};
+    assert.equal(await processBilling(job.id,send),"accepted");
+    await processBilling(job.id,send);
+    assert.equal(sent,1);
+    await prisma.organization.update({where:{id:old.id},data:{email:"unlinked@example.invalid"}});
+    await prisma.billingNotice.create({data:{id:"skip",invoiceId:"invoice-business-a",kind:"Invoice"}});
+    assert.equal(await processBilling("skip",send),"skipped");
+    assert.equal(sent,1);
+    await prisma.organization.update({where:{id:old.id},data:{email:old.email}});
+  });
   await t.test("verified Stripe payment settles once and leaves incorrect attempts untouched", async () => {
     const { reconcileStripeTestRefund, settleVerifiedStripeCheckout } = await import("../server/stripe-test-settlement.ts");
     const attempt = await prisma.paymentAttempt.create({ data: {
