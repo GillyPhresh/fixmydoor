@@ -161,6 +161,7 @@ function Router() {
         <Route path="/service-report" component={ReportPage}/>
         <Route path="/technician-application" component={TechnicianApplicationPage} />
         <Route path="/coverage"><Coverage/></Route>
+        <Route path="/coverage/:code">{params=><Coverage key={params.code} code={params.code}/>}</Route>
         <Route path="/admin/coverage"><Admin><Coverage staff/></Admin></Route>
         <Route path="/admin/opportunities"><Admin><Opportunities/></Admin></Route>
         <Route path="/admin/recruitment"><Admin><RecruitmentReviewPage/></Admin></Route>

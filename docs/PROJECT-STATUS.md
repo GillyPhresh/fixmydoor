@@ -165,3 +165,6 @@ Customer and technician visit progress, calendar export, accepted job directions
 
 ### 2026-12-18 — Customer follow-up and account controls
 Individual customers can request date changes or cancellation through the private inbox. Staff must confirm changes. Completed jobs accept one signed private rating per job. Executive summaries omit signatures. Technician statements show approved individual shares and flag changes for review. Operations adds renewal and payment method summaries and sign-out of other sessions for the current executive. Dispatch supports a day, rolling week or calendar month. Email and push remain configured as before. SMS, WhatsApp, n8n and automatic payouts remain inactive.
+
+### National discovery and support
+The coverage directory links to thirteen bilingual regional pages with postal guidance, example communities and real availability checks. Public sharing excludes entered details. Business Centre → Schedule includes regional booking status counts and links. The guide on Services, FAQ and Coverage matches local English/French keywords and links to support or booking, with no remote AI calls or marketing sends. No changes to Railway billing or outbound channels.

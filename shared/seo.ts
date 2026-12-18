@@ -1,3 +1,4 @@
+import {regionalPages} from "./service-guide";
 import { areas } from "./service-divisions";
 export interface SeoPage {
   path: string;
@@ -279,6 +280,7 @@ export const seoRouteAliases: Record<string, string> = {
 };
 
 const directoryPages: SeoPage[] = [
+  ...regionalPages,
   {
     path: "/request-a-repair",
     title: "Request a Repair Across Canada | FixMyDoor",

@@ -1,3 +1,4 @@
+import {ServiceGuide} from "./ServiceGuide";
 import ServiceCard from "@/components/ServiceCard";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowRight, Check, LayoutGrid, DoorOpen, Sofa, Hammer, House, Building2, Video, Plus } from "lucide-react";
@@ -153,6 +154,7 @@ export default function ServiceDivisions({ slug }: { slug?: string }) {
             </div>
           </section>}
         </div>
+        {!area&&<ServiceGuide/>}
       </main>
       <PublicFooter />
     </div>

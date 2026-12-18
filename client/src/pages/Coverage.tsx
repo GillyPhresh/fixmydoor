@@ -1,7 +1,9 @@
+import {regionalPages} from "@shared/service-guide";
+import {ServiceGuide,ShareArea} from "./ServiceGuide";
 import { useEffect, useState, type FormEvent } from "react";
 import { PublicHeader, PublicFooter } from "@/components/PublicChrome";
 import { useDesignLanguage } from "@/components/language";
-import { jurisdictionNames, onsiteCategories, provinces } from "../../../shared/regions";
+import { validFsa, jurisdictionNames, onsiteCategories, provinces } from "../../../shared/regions";
 import "./commercial.css";
 import "./coverage.css";
 
@@ -17,8 +19,12 @@ type Rule = {
   category: string;
   active: boolean;
 };
-export default function Coverage({ staff = false }: { staff?: boolean }) {
+export default function Coverage({ staff = false,code }: { staff?: boolean;code?:string }) {
   const { local, language } = useDesignLanguage();
+  const [service,setService]=useState<(typeof onsiteCategories)[number]>("MAINTENANCE")
+  const [selected,select]=useState(code)
+  const region=regionalPages.find(r=>r.path==="/coverage/"+selected)
+  const fr=language==="fr"
   const [demand, setDemand] = useState<
     {
       province: string;
@@ -60,6 +66,7 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
         String(fields.get(k) || "").trim(),
       ])
     );
+    if(!staff&&!validFsa(scope.province,scope.fsa.toUpperCase())){setState("invalid");return}
     setState("loading");
     try {
       const response = staff
@@ -89,11 +96,12 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
   return (
     <>
       {!staff && <PublicHeader />}
-      <main className="cm-shell fd-coverage">
+      <main className={"cm-shell fd-coverage"+(staff?" staff-coverage":"")}>
+        <div className={staff?"":"area-header"}>
         <h1>
           {staff
             ? local("Regional service controls", "Gestion des secteurs")
-            : local(
+            : region ? jurisdictionNames[region.code][fr?1:0]+local(" service availability"," · Disponibilité des services") : local(
                 "Check on-site service coverage",
                 "Vérifier le service sur place"
               )}
@@ -104,6 +112,9 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
             "Nous acceptons les demandes partout au Canada. Les rendez-vous sur place sont confirmés uniquement là où un technicien approuvé et disponible couvre le secteur postal."
           )}
         </p>
+        {region&&<p><strong>{local("Postal prefixes","Préfixes postaux")} · {region.prefixes}</strong></p>}
+        {!staff&&<ShareArea key={language+selected} path={region?.path??"/coverage"} fr={fr}/>}
+        </div>
         <form
           className="cm-panel"
           onSubmit={submit}
@@ -112,7 +123,7 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
           <fieldset disabled={state === "loading"}>
             <label>
               Province / {local("Territory", "Territoire")}
-              <select name="province" required defaultValue="">
+              <select name="province" required defaultValue={region?.code??""} onChange={e=>{if(!staff)select(e.target.value.toLowerCase())}}>
                 <option value="">{local("Select a province or territory", "Sélectionner une province ou un territoire")}</option>
                 {provinces.map(p => (
                   <option key={p} value={p}>{jurisdictionNames[p][language === "en" ? 0 : 1]} ({p})</option>
@@ -121,7 +132,7 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
             </label>
             <label>
               {local("City", "Ville")}
-              <input required={!staff} maxLength={100} name="city" />
+              <input required={!staff} maxLength={100} name="city" list={region?"community-options":undefined}/>{region&&<datalist id="community-options">{region.cities.map(c=><option value={c} key={c}/>)}</datalist>}
             </label>
             <label>
               {local(
@@ -132,13 +143,14 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
             </label>
             <label>
               {local("Service category", "Catégorie de service")}
-              <select name="category" defaultValue="MAINTENANCE">
+              <select name="category" value={service} onChange={e=>setService(e.target.value as typeof service)}>
                 {onsiteCategories.map(category => (
                   <option key={category} value={category}>
-                    {local(...categoryLabels[category])}
+                    {staff ? local(...categoryLabels[category]) : category==="ASSEMBLY"?local("Furniture assembly","Montage de meubles"):local("Repairs & upkeep","Réparations et entretien")}
                   </option>
                 ))}
               </select>
+              {!staff&&<small>{local(...categoryLabels[service])}</small>}
             </label>
             {staff && (
               <>
@@ -183,6 +195,7 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
           </fieldset>
         </form>
         <div role="status">
+          {state==="invalid"&&local("Check that the postal prefix matches your province or territory.","Vérifiez que le préfixe postal correspond à votre province ou territoire.")}
           {state === "saved" &&
             local("Decision saved.", "Décision enregistrée.")}
           {state === "error" &&
@@ -255,6 +268,8 @@ export default function Coverage({ staff = false }: { staff?: boolean }) {
             ))}
           </ul>
         )}
+        {!staff&&<><section className="area-links"><h2>{local("Service areas across Canada","Secteurs desservis au Canada")}</h2>
+        <p>{local("Choose a province or territory to check your community.","Choisissez une province ou un territoire pour vérifier votre localité.")}</p><div>{regionalPages.map(r=><a key={r.code} aria-current={r===region?"page":undefined} href={r.path+(fr?"?lang=fr":"")}>{jurisdictionNames[r.code][fr?1:0]} <span>→</span></a>)}</div></section><ServiceGuide/></>}
       </main>
       {!staff && <PublicFooter/>}
     </>

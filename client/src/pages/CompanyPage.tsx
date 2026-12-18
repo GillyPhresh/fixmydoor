@@ -1,3 +1,4 @@
+import {ServiceGuide} from "./ServiceGuide";
 import {
   PublicHeader,
   PublicFooter,
@@ -88,7 +89,7 @@ export default function CompanyPage({
             </div>
           </div>
         </section>
-        <section className="fd-info fd-bound">
+        {page==="faq"&&<ServiceGuide/>}<section className="fd-info fd-bound">
           {page === "faq" ? (
             questions.map(q => (
               <details key={q[0]}>

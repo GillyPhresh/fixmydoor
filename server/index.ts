@@ -1,3 +1,4 @@
+import { regionalPages } from "../shared/service-guide";
 import {registerEarnings} from "./earnings";
 import {registerOperations} from "./operations";
 import {alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
@@ -646,6 +647,11 @@ function renderPageStructuredData(pagePath: string) {
   const canonicalBaseUrl = page.path === "/" ? `${publicBaseUrl}/` : `${publicBaseUrl}${page.path}`;
   const canonicalUrl = isFrench ? appendFrenchQuery(canonicalBaseUrl) : canonicalBaseUrl;
   const servicePage = serviceSeoPages[page.path];
+  const region=regionalPages.find(r=>r.path===page.path);
+  if(region) {
+    const data={"@context":"https://schema.org","@type":"WebPage",url:canonicalUrl,name:localizedPage.title,description:localizedPage.description,inLanguage:isFrench?"fr-CA":"en-CA",about:{"@type":"AdministrativeArea",name:(isFrench?region.frenchTitle:region.title).split(" | ")[0]}};
+    return '<script type="application/ld+json">'+JSON.stringify(data).replace(/</g,"\\u003c")+'</script>';
+  }
 
   if (page.path === ghanaBranchSeoPage.path) {
     const structuredData = {
@@ -943,6 +949,13 @@ function renderAlternateLinks(canonicalBaseUrl: string, pagePath = "/") {
 
 function renderServiceFallbackMain(pagePath: string) {
   const page = resolveSeoPage(pagePath);
+  const region=regionalPages.find(r=>r.path===page.path);
+  if(region||page.path==="/coverage"){
+    const fr=isFrenchSeoRequest(pagePath);
+    const copy=getLocalizedSeoPageValues(page,fr);
+    const links=regionalPages.map(r=>'<a href="'+r.path+(fr?'?lang=fr':'')+'">'+escapeHtml((fr?r.frenchTitle:r.title).split(" | ")[0])+'</a>').join(" · ");
+    return '<main data-seo-fallback="true"><h1>'+escapeHtml(copy.title)+'</h1><p>'+escapeHtml(copy.description)+'</p><p>'+links+'</p><a href="/contact">'+(fr?"Nous contacter":"Contact us")+'</a></main>';
+  }
   const servicePage = serviceSeoPages[page.path];
 
   if (!servicePage) {

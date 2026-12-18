@@ -1,3 +1,5 @@
+import {regionalPages} from "@shared/service-guide";
+import {jurisdictionNames} from "@shared/regions";
 import { useEffect, useState } from "react";
 import Earnings from "../components/Earnings";
 import axios from "axios";
@@ -64,6 +66,7 @@ export default function Operations() {
     [message, say] = useState(""),
     [filter, find] = useState(""),
     [alerts, flag] = useState(false);
+  const [province,chooseProvince]=useState("AB")
   const [section, show] = useState(
     sections.find(x => location.hash === "#" + x) ?? "Money"
   );
@@ -357,6 +360,13 @@ export default function Operations() {
             </a>
           </section>
           <section>
+            <h2>Regional outreach</h2>
+            <label>Province or territory<select value={province} onChange={e=>chooseProvince(e.target.value)}>{regionalPages.map(r=><option key={r.code} value={r.code}>{jurisdictionNames[r.code][0]}</option>)}</select></label>
+            <small>All recorded bookings in {province} by current status</small>
+            {!data.outcomes.some(row=>row.serviceProvince===province)&&<p>No requests recorded.</p>}
+            {data.outcomes.filter(row=>row.serviceProvince===province).map(row=><article key={row.status}>{row.status} · {row._count}</article>)}
+            <p>Public service links for sharing</p>
+            {["en","fr"].map(lang=><article key={lang}><a href={"/coverage/"+province.toLowerCase()+"?lang="+lang} target="_blank" rel="noreferrer">{lang==="fr"?"Français":"English"} · {province} ↗</a></article>)}
             <h2>Requests by region</h2>
             <small>All recorded requests</small>
             {data.regions.map(r => (

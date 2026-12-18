@@ -1,0 +1,129 @@
+.service-guide,
+.area-links {
+  max-width: 58rem;
+  margin: 1.5rem auto;
+  background: var(--fmd-paper, #fffaf2);
+  border: 1px solid var(--fmd-line, #ead8bf);
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 32px);
+  color: #392416;
+  box-sizing: border-box;
+}
+.service-guide h2,
+.area-links h2 {
+  font-size: clamp(21px, 3vw, 28px);
+  line-height: 1.2;
+  margin: 0 0 10px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+.service-guide h2 svg {
+  display: inline;
+  margin-right: 10px;
+  color: #a44907;
+}
+.service-guide form {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0 6px;
+}
+.service-guide input,
+.area-share input {
+  min-width: 0;
+  flex: 1 1 17rem;
+  font-size: 16px;
+  padding: 12px;
+  background: white;
+  border: 1px solid #ad8b71;
+  border-radius: 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.service-guide button,
+.area-share button,
+.area-links a,
+.service-guide a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 46px;
+  font-weight: 650;
+  color: #793108;
+}
+.service-guide button,
+.area-share button {
+  background: #ad3105;
+  color: white;
+  border-radius: 10px;
+  padding: 10px 18px;
+  justify-content: center;
+}
+.service-guide article {
+  background: white;
+  border-left: 4px solid #c07419;
+  padding: 14px;
+  margin-top: 14px;
+}
+.area-links > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.area-links a {
+  justify-content: space-between;
+  border: 1px solid #e8d3bc;
+  background: white;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.area-links a:hover,
+.area-links a[aria-current] {
+  background: #62361d;
+  color: white;
+}
+.area-share {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.fd-coverage:not(.staff-coverage) {
+  display: block;
+}
+.fd-coverage:not(.staff-coverage) h1 {
+  font-size: clamp(28px, 4vw, 42px);
+  line-height: 1.09;
+  margin: 14px 0;
+}
+.fd-coverage .area-header {
+  background:
+    linear-gradient(95deg, #fff3de 55%, #fff3de77),
+    url("/brand-scenes/canada.svg") right center/auto 98% no-repeat;
+  padding: clamp(16px, 3vw, 32px);
+  border-radius: 18px;
+  margin-bottom: 16px;
+}
+.fd-coverage .area-header p {
+  max-width: 36rem;
+}
+@media (max-width: 560px) {
+  .service-guide {
+    margin: 16px 10px;
+  }
+  .service-guide button {
+    width: 100%;
+  }
+  .fd-coverage:not(.staff-coverage) fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fd-coverage:not(.staff-coverage) :is(fieldset, select, input) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+  .area-links a {
+    min-height: 44px;
+  }
+}

@@ -205,6 +205,7 @@ export async function operationsReport(month: string) {
       select: { actorId: true, action: true, createdAt: true },
     }),
   ]);
+  const outcomes=await prisma.booking.groupBy({by:["serviceProvince","status"],_count:true});
   const [renewals,receipts]=await Promise.all([
     prisma.maintenanceAgreement.findMany({where:{status:"ACTIVE",endOn:{lte:localDay(new Date(Date.now()+30*86400000))}},orderBy:{endOn:"asc"},select:{id:true,endOn:true,property:{select:{label:true}}}}),
     prisma.auditEvent.findMany({where:{entityType:"JobReceipt"},orderBy:{createdAt:"desc"},take:40,select:{id:true,metadata:true,createdAt:true}})
@@ -218,6 +219,7 @@ export async function operationsReport(month: string) {
     .map(p => ({ ...p, date: localDay(p.createdAt) }))
     .filter(p => p.date.startsWith(month));
   return {
+    outcomes,
     renewals,
     feedback: receipts.map(({id,createdAt,metadata})=>{
       const {reference,rating,comment}=JSON.parse(metadata) as {reference:string;rating:number;comment:string};

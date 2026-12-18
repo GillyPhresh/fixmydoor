@@ -77,7 +77,7 @@ export const cityKey = (city: string) =>
     .replace(/\p{M}/gu, "")
     .toUpperCase()
     .replace(/\s+/g, " ");
-const postalLetters: Record<string, string> = {
+export const postalLetters: Record<string, string> = {
   NL: "A",
   NS: "B",
   PE: "C",
