@@ -1,3 +1,4 @@
+import {ServiceFinder} from "./Interface";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Menu, MapPin, Phone, Mail, X, House, LayoutGrid, CalendarDays, UserRound, type LucideIcon } from "lucide-react";
@@ -214,6 +215,7 @@ export function PublicHeader() {
             <UserRound aria-hidden="true" size={18} /> {local("Client account", "Espace client")}
           </a>
         </nav>
+        <ServiceFinder/>
         <button
           className="fd-lang"
           type="button"

@@ -2110,7 +2110,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 <span>{n+1}</span>{label}
               </li>)}</ol>}
             <h3 className="text-2xl font-semibold text-secondary" tabIndex={-1} id="request-step-heading">
-              {bookingOnly && <span className="fd-phone-step">{local("Step", "Étape")} {step + 1} / {steps.length}</span>}
+              {bookingOnly && !selectedArea && <span className="fd-phone-step">{local("Step", "Étape")} {step + 1} / {steps.length}</span>}
               {bookingOnly ? steps[step] : "Request a service"}</h3>
             <p className="mt-2 text-sm leading-relaxed text-foreground/68">{local("Describe the work and choose an on-site visit or remote consultation. We will review your request and contact you to confirm availability.","Décrivez les travaux et choisissez une visite sur place ou une consultation à distance. Nous vous contacterons pour confirmer les disponibilités.")}</p>
             {!bookingOnly && <ol className="fd-request-process" aria-label="What happens after you submit">

@@ -1,5 +1,9 @@
 # Engineering status
 
+## Responsive interface and service discovery
+
+The public header includes bilingual service search with accent-insensitive matching. Public information cards, management sign-in, portal login and dashboard controls share a Bootstrap Sass layer. Selected-service bookings show a single step indicator. Password visibility is local to each sign-in form.
+
 ## Reminders and technician earnings
 
 New confirmed booking updates schedule consented email reminders 24 and 2 hours before the appointment when at least 30 minutes remain before the reminder. Status and schedule changes cancel old reminders. Use the customer portal invoice print dialog to save a PDF.

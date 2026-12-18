@@ -1,3 +1,4 @@
+import {PasswordInput} from "@/components/Interface";
 import {PhoneAlerts,RequestActions} from "../components/RequestActions";
 import AccountTools from "../components/AccountTools";
 import { lazy, useEffect, useState, useRef, type ReactNode } from "react";
@@ -261,7 +262,7 @@ export default function Management({ children }: { children?: ReactNode }) {
             }
           }}
         >
-          <Wordmark />
+          <div className="ux-login-photo"><a href="/" aria-label="FixMyDoor Services"><Wordmark /></a></div>
           <h1>Management sign-in</h1>
           <p>Access your FixMyDoor operations.</p>
           <label>
@@ -275,12 +276,7 @@ export default function Management({ children }: { children?: ReactNode }) {
           </label>
           <label>
             Password
-            <input
-              required
-              name="password"
-              type="password"
-              autoComplete="current-password"
-            />
+            <PasswordInput/>
           </label>
           {error && <p role="alert">{error}</p>}
           <button disabled={busy}>

@@ -6,7 +6,7 @@ import {
   scene,
 } from "@/components/PublicChrome";
 import { useDesignLanguage } from "@/components/language";
-import { ArrowRight } from "lucide-react";
+import {Phone,Mail,ClipboardList,Wrench,MapPin,Images, Plus, ArrowRight } from "lucide-react";
 
 const questions = [
   [
@@ -89,25 +89,25 @@ export default function CompanyPage({
             </div>
           </div>
         </section>
-        {page==="faq"&&<ServiceGuide/>}<section className="fd-info fd-bound">
+        {page==="faq"&&<ServiceGuide/>}<section className={"fd-info fd-bound ux-info ux-"+page}>
           {page === "faq" ? (
             questions.map(q => (
               <details key={q[0]}>
-                <summary>{local(q[0], q[1])}</summary>
+                <summary>{local(q[0], q[1])}<Plus size={20} aria-hidden/></summary>
                 <p>{local(q[2], q[3])}</p>
               </details>
             ))
           ) : page === "contact" ? (
             <>
-              <article>
+              <article><span className="ux-symbol"><Phone size={23} aria-hidden/></span>
                 <h2>{local("Call us", "Appelez-nous")}</h2>
                 <a href="tel:+14383471823">+1 (438) 347-1823</a>
               </article>
-              <article>
+              <article><span className="ux-symbol"><Mail size={23} aria-hidden/></span>
                 <h2>{local("Email", "Courriel")}</h2>
                 <a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a>
               </article>
-              <article>
+              <article><span className="ux-symbol"><ClipboardList size={23} aria-hidden/></span>
                 <h2>{local("Existing request", "Demande existante")}</h2>
                 <a href="/portal/login">
                   {local("Sign in to your portal", "Accéder au portail")}
@@ -116,7 +116,7 @@ export default function CompanyPage({
             </>
           ) : (
             <>
-              <article>
+              <article><span className="ux-symbol"><Wrench size={23} aria-hidden/></span>
                 <h2>{local("Our work", "Notre travail")}</h2>
                 <p>
                   {local(
@@ -128,7 +128,7 @@ export default function CompanyPage({
                   {local("Browse services", "Explorer les services")}
                 </a>
               </article>
-              <article>
+              <article><span className="ux-symbol"><MapPin size={23} aria-hidden/></span>
                 <h2>{local("Our service area", "Nos secteurs")}</h2>
                 <p>
                   {local(
@@ -140,7 +140,7 @@ export default function CompanyPage({
                   {local("Explore coverage", "Voir les secteurs")}
                 </a>
               </article>
-              <article>
+              <article><span className="ux-symbol"><Images size={23} aria-hidden/></span>
                 <h2>{local("Our projects", "Nos projets")}</h2>
                 <a href="/#before-after">
                   {local("View project gallery", "Voir les réalisations")}

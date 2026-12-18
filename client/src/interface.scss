@@ -1,0 +1,465 @@
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/mixins/breakpoints";
+@import "bootstrap/scss/mixins/grid";
+
+$ink: #391e10;
+$line: #ead8c3;
+$amber: #914609;
+$shadow:
+  0 4px 14px #5127060b,
+  0 1px 3px #5127060a;
+@mixin panel {
+  background: linear-gradient(135deg, #fff, #fffbf5);
+  border: 1px solid $line;
+  border-radius: 16px;
+  box-shadow: $shadow;
+}
+body:has(.ux-finder[open]) {
+  overflow: hidden;
+}
+#root {
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 3px solid #a7490d;
+    outline-offset: 3px;
+  }
+  :where(button, a, summary) {
+    touch-action: manipulation;
+  }
+  .fd-public-header .ux-find,
+  .ux-search-top button,
+  .ux-symbol,
+  .ux-matches span {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    color: $amber;
+    background: #fff2de;
+    border-radius: 12px;
+  }
+  .fd-public-header .ux-find,
+  .ux-search-top button {
+    cursor: pointer;
+    border: 1px solid $line;
+    &:hover {
+      background: #ffe2b7;
+    }
+  }
+  .ux-finder {
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    background: white;
+    color: $ink;
+    width: min(94vw, 570px);
+    max-height: 90dvh;
+    box-shadow: 0 20px 80px #280f0455;
+    &::backdrop {
+      background: #24110599;
+      backdrop-filter: blur(4px);
+    }
+    > div {
+      padding: clamp(14px, 3vw, 24px);
+    }
+    .ux-search-top,
+    label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+    }
+    h2 {
+      margin: 0;
+      font-size: clamp(20px, 4vw, 26px);
+      font-weight: 750;
+      color: $ink;
+    }
+    label {
+      margin: 16px 0 8px;
+      padding: 0 12px;
+      color: $amber;
+      border: 1px solid #bf9976;
+      border-radius: 12px;
+      &:focus-within {
+        box-shadow: 0 0 0 3px #f9deb9;
+        border-color: $amber;
+      }
+      input {
+        font-size: 16px;
+        background: transparent;
+        outline: none;
+        width: 100%;
+        height: 48px;
+        min-width: 0;
+        color: $ink;
+      }
+    }
+    > div > a {
+      display: block;
+      padding-top: 16px;
+      font-weight: 650;
+      color: $amber;
+      font-size: 14px;
+    }
+  }
+  .ux-matches {
+    max-height: 48dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    a {
+      display: grid;
+      grid-template-columns: 44px 1fr 18px;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 6px;
+      color: $ink;
+      border-bottom: 1px solid #f3e5d6;
+      text-decoration: none;
+      font-size: 15px;
+      &:hover,
+      &:focus-visible {
+        background: #fff6e9;
+        outline-offset: -3px;
+      }
+    }
+    p {
+      padding: 16px 0;
+    }
+  }
+  .ux-password {
+    position: relative;
+    display: block;
+    min-width: 0;
+    input {
+      padding-right: 48px;
+      width: 100%;
+    }
+    button {
+      display: grid;
+      place-items: center;
+      position: absolute;
+      top: 50%;
+      right: 2px;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      color: $amber;
+      background: transparent;
+      box-shadow: none;
+      border: 0;
+      cursor: pointer;
+    }
+  }
+  .mg-login {
+    grid-template-columns: minmax(0, 1fr);
+    form {
+      --space: clamp(20px, 5vw, 40px);
+      padding: 0 var(--space) var(--space);
+      grid-template-columns: minmax(0, 1fr);
+      overflow: hidden;
+      width: min(100%, 430px);
+    }
+    .ux-login-photo {
+      display: flex;
+      align-items: flex-end;
+      margin: 0 calc(-1 * var(--space));
+      padding: 20px;
+      min-height: 150px;
+      background:
+        linear-gradient(0deg, #32150170, transparent),
+        url("/brand-scenes/booking-door.webp") center / cover;
+      a {
+        background: #fffcf5;
+        padding: 10px 14px;
+        border-radius: 12px;
+        text-decoration: none;
+        color: $ink;
+      }
+    }
+    h1 {
+      font-size: clamp(23px, 3vw, 29px);
+      margin: 6px 0 0;
+      letter-spacing: -0.035em;
+    }
+    @include media-breakpoint-up(md) {
+      form {
+        position: relative;
+        width: min(100%, 850px);
+        padding: 48px 5% 48px 46%;
+        padding-inline: calc(min(100vw - 36px, 850px) * 0.46) 42px;
+        min-height: 460px;
+        align-content: center;
+      }
+      .ux-login-photo {
+        position: absolute;
+        inset: 0 59% 0 0;
+        margin: 0;
+        padding: 30px;
+        background-position: 46% center;
+      }
+    }
+  }
+  .fd-bound.ux-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-block: clamp(24px, 4vw, 50px);
+    > article,
+    > details {
+      @include panel;
+      min-width: 0;
+      @include make-col(12);
+      padding: clamp(18px, 2vw, 28px);
+      overflow-wrap: anywhere;
+    }
+    article {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      :is(h2, p) {
+        margin: 0;
+      }
+      h2 {
+        font-size: 21px;
+        color: $ink;
+        letter-spacing: -0.03em;
+      }
+      a {
+        margin-top: auto;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: #a12d05;
+        font-weight: 700;
+        gap: 8px;
+      }
+    }
+    summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      cursor: pointer;
+      list-style: none;
+      color: $ink;
+      font-weight: 700;
+      svg {
+        flex: none;
+        color: $amber;
+      }
+      &::-webkit-details-marker {
+        display: none;
+      }
+    }
+    details[open] {
+      border-color: #d6a778;
+      summary svg {
+        transform: rotate(45deg);
+      }
+      p {
+        margin-top: 12px;
+      }
+    }
+    @include media-breakpoint-up(lg) {
+      article {
+        width: calc((100% - 32px) / 3);
+      }
+    }
+  }
+  .fd-public :is(.fd-hot, .fd-outline),
+  .portal-page .portal-primary,
+  .cw-button {
+    min-height: 44px;
+    border-radius: 11px;
+  }
+  .fd-public .fd-hot,
+  .mg-login form > button,
+  .portal-page .portal-primary {
+    background: linear-gradient(170deg, #dc4309, #b62c03);
+    box-shadow: 0 3px 8px #8b310e20;
+    color: white;
+  }
+  .fd-public :is(.service-card, .fd-promos > a),
+  .cw-panel,
+  .portal-card,
+  .cm-panel,
+  .mg :is(.mg-counts a, .mg-lists > section) {
+    box-shadow: $shadow;
+    border-radius: 15px;
+    border-color: $line;
+  }
+  .fd-public .fd-hero-inner h1,
+  .mg .mg-intro h1,
+  .portal-page h1,
+  .cm-shell h1 {
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .fd-public .fd-hero-inner p {
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .fd-public .fd-process {
+    padding-block: 24px;
+  }
+  .fd-public-footer :is(a, button):focus-visible,
+  .mg :is(.mg-rail, .mg-bottom) a:focus-visible {
+    outline-color: #ffcf8a;
+  }
+  .mg .mg-bar {
+    box-shadow: 0 2px 12px #51270609;
+  }
+  .mg .mg-actions {
+    background: linear-gradient(125deg, #643117, #391b0d);
+    border-radius: 16px;
+  }
+  .mg .mg-counts a {
+    background: linear-gradient(135deg, white, #fff5e7);
+  }
+  .mg .mg-line,
+  .portal-page .portal-list-row {
+    min-height: 60px;
+  }
+  .mg .mg-toolhead h1,
+  .portal-page .portal-card-head h2 {
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  :is(
+      .portal-page,
+      .policy-form,
+      .mg,
+      .mg-login,
+      .cm-shell,
+      .fd-inline-request,
+      .fd-recruit,
+      .fd-field
+    )
+    :is(
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="hidden"],
+        [type="file"]
+      ),
+      select,
+      textarea
+    ):not([disabled]) {
+    border-radius: 10px;
+    min-height: 46px;
+    max-width: 100%;
+    scroll-margin-block: 100px;
+    &:focus {
+      border-color: $amber;
+      box-shadow: 0 0 0 3px #f5d39e77;
+      outline: 2px solid $amber;
+      outline-offset: 1px;
+    }
+  }
+  @media (hover: hover) {
+    :is(
+      .service-card,
+      .fd-promos > a,
+      .mg-counts a,
+      .cw-quick a,
+      .fd-hot,
+      .fd-outline
+    ):hover {
+      box-shadow: 0 7px 18px #51270620;
+      border-color: #cf955b;
+    }
+    :is(.mg-line, .portal-list-row):hover {
+      background: #fff5e6;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.service-card, .fd-promos > a, .mg-counts a, .fd-hot, .fd-outline) {
+      transition:
+        box-shadow 0.18s,
+        border-color 0.18s;
+    }
+  }
+  @media (max-width: 760px) {
+    .fd-public-header .fd-header-inner {
+      gap: 6px;
+      .ux-find {
+        margin-left: auto;
+      }
+      .fd-lang,
+      .fd-menu-toggle {
+        margin-left: 0;
+      }
+    }
+    .fd-public-header #fd-public-nav[data-open="true"] a {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      padding: 8px 10px;
+    }
+    .fd-public-footer {
+      padding-bottom: calc(82px + env(safe-area-inset-bottom));
+    }
+    :is(
+        .portal-page,
+        .mg,
+        .cm-shell,
+        .fd-public,
+        .policy-page,
+        .fd-recruit,
+        .fd-field
+      )
+      :is(input, textarea, select) {
+      font-size: 16px;
+    }
+    .fd-public .fd-ctas {
+      gap: 10px;
+    }
+    .fd-bound.ux-info article {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 12px;
+      :is(p, a) {
+        grid-column: 1/-1;
+      }
+    }
+    .mg .mg-actions :is(button, a),
+    .cw-quick :is(button, a) {
+      min-height: 56px;
+    }
+    .mg .mg-bottom,
+    .fd-mobile-dock {
+      box-shadow: 0 -4px 15px #381a0b18;
+    }
+  }
+  @media (max-width: 360px) {
+    .fd-public-header .fd-header-inner {
+      gap: 3px;
+      .ux-find,
+      .fd-lang,
+      .fd-menu-toggle {
+        width: 40px;
+        min-width: 40px;
+        padding: 0;
+      }
+    }
+  }
+}
+
+#root .fd-public progress {
+  accent-color: #b64608;
+  border-radius: 8px;
+  overflow: hidden;
+  &::-webkit-progress-bar {
+    background: #eedec9;
+  }
+  &::-webkit-progress-value {
+    background: linear-gradient(90deg, #a24b08, #da510e);
+  }
+}

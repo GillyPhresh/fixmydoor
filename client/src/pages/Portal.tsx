@@ -1,3 +1,4 @@
+import {PasswordInput} from "@/components/Interface";
 import {Visit} from "./Visit";
 import AccountTools from "../components/AccountTools";
 import { ChangeRequest,PaymentNotice,NoticeCentre,PolicyLink,ReportLink } from "./Policies";
@@ -328,7 +329,7 @@ export default function Portal() {
         </form>}
         {!registering && !inviteMode && !recoveryMode || invitationAccepted ? <form className="portal-form" onSubmit={onLogin}>
           <Field label={t("Email address")}><input name="email" type="email" required autoComplete="username" defaultValue={inviteEmail} /></Field>
-          <Field label={t("Password")}><input name="password" type="password" required maxLength={100} autoComplete="current-password" /></Field>
+          <Field label={t("Password")}><PasswordInput maxLength={100} fr={locale==="fr"}/></Field>
           <button className="portal-primary" disabled={busy}>{busy ? "Working…" : t("Sign in")}</button>
           <a href="/portal/recover">{t("Forgot password?")}</a>
         </form> : null}
