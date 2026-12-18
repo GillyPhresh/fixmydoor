@@ -7,7 +7,6 @@
   "display": "standalone",
   "background_color": "#FAF6F0",
   "theme_color": "#2F241C",
-  "orientation": "portrait-primary",
   "scope": "/admin",
   "lang": "en",
   "icons": [
@@ -37,6 +36,20 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Requests",
+      "url": "/admin?tab=jobs"
+    },
+    {
+      "name": "Business insights",
+      "url": "/admin?tab=business#Insights"
+    },
+    {
+      "name": "Security",
+      "url": "/admin?tab=business#Security"
     }
   ]
 }

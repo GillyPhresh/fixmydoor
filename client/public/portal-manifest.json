@@ -1,0 +1,51 @@
+{
+  "id": "/portal",
+  "name": "FixMyDoor Service Portal",
+  "short_name": "My FixMyDoor",
+  "description": "Private customer, business and technician services across Canada.",
+  "start_url": "/portal",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#6B4423",
+  "scope": "/portal",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/icons/fixmydoor-app-72.png",
+      "sizes": "72x72",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/fixmydoor-app-96.png",
+      "sizes": "96x96",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/fixmydoor-app-128.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/fixmydoor-app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/fixmydoor-app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My portal",
+      "url": "/portal"
+    },
+    {
+      "name": "Sign in",
+      "url": "/portal/login"
+    }
+  ]
+}

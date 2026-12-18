@@ -1,3 +1,4 @@
+import {ownSessions,summarize} from "./insights";
 import { timingSafeEqual } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { z } from "zod";
@@ -23,6 +24,7 @@ const actions = z.discriminatedUnion("action", [
     id: z.string().max(120),
     done: z.boolean(),
   }),
+  z.object({action:z.literal("revokeSession"),key:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),
   z.object({ action: z.literal("signOutOthers") }).strict(),
   z.object({ action: z.literal("retryBooking"), id: z.string().max(120) }),
   z.object({ action: z.literal("retry"), id: z.string().max(120) }),
@@ -107,7 +109,7 @@ export async function processBilling(
   return state;
 }
 
-export async function operationsReport(month: string) {
+export async function operationsReport(month: string,owner:string,current:string) {
   const today = localDay(new Date());
   const [
     invoices,
@@ -148,7 +150,7 @@ export async function operationsReport(month: string) {
         createdAt: true,
         method: true,
         cents: true,
-        invoice: { select: { id: true, number: true } },
+        invoice: { select: { id: true, number: true, quote:{select:{booking:{select:{serviceProvince:true}}}} } },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -215,6 +217,8 @@ export async function operationsReport(month: string) {
   });
   const role = (id: string) =>
     managers.get(admins.find(a => a.id === id)?.username || "")?.title;
+  const sessions=(await ownSessions(prisma,owner,current)).map(s=>s.public);
+  const requests=await prisma.booking.findMany({where:{createdAt:{gte:new Date(month+"-01T00:00:00Z"),lt:new Date(Date.parse(month+"-01T00:00:00Z")+32*86400000)}},select:{createdAt:true,serviceProvince:true,status:true,customerId:true,repairType:true}});
   const ledger = payments
     .map(p => ({ ...p, date: localDay(p.createdAt) }))
     .filter(p => p.date.startsWith(month));
@@ -225,7 +229,7 @@ export async function operationsReport(month: string) {
       const {reference,rating,comment}=JSON.parse(metadata) as {reference:string;rating:number;comment:string};
       return {id,createdAt,reference,rating,comment};
     }),
-    today,month,
+    today,month,sessions,insights:summarize(month,requests,ledger),
     ledger,
     attempts,
     invoices: invoices.map(i => ({
@@ -298,7 +302,7 @@ export function registerOperations(app: Express, auth: RequestHandler) {
     try {
       res
         .set("Cache-Control", "private,no-store")
-        .json(await operationsReport(month));
+        .json(await operationsReport(month,req.session.adminId!,req.sessionID));
     } catch (e) {
       next(e);
     }
@@ -313,7 +317,12 @@ export function registerOperations(app: Express, auth: RequestHandler) {
     try {
       const ok = await prisma.$transaction(async tx => {
         let id = "";
-        if (data.action === "signOutOthers") {
+        if(data.action==="revokeSession"){
+          const target=(await ownSessions(tx,req.session.adminId!,req.sessionID)).find(s=>s.public.key===data.key&&!s.public.current)
+          if(!target)return false
+          id=data.key
+          if(!(await tx.session.deleteMany({where:{sid:target.sid}})).count)return false
+        } else if (data.action === "signOutOthers") {
           id=req.session.adminId!;
           if(!id || !req.sessionID) return false;
           await tx.$executeRaw`DELETE FROM "Session" WHERE sid <> ${req.sessionID} AND json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END, '$.adminId') = ${id}`;

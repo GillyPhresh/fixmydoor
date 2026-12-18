@@ -1,9 +1,11 @@
-import {regionalPages} from "@shared/service-guide";
-import {jurisdictionNames} from "@shared/regions";
+import { regionalPages } from "@shared/service-guide";
+import { jurisdictionNames } from "@shared/regions";
 import { useEffect, useState } from "react";
 import Earnings from "../components/Earnings";
 import axios from "axios";
 import {
+  ChartColumn,
+  ShieldCheck,
   ArrowRight,
   CalendarDays,
   ClipboardCheck,
@@ -25,7 +27,14 @@ const date = (value: Date | string) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
-const sections = ["Money", "Messages", "Schedule", "Tasks"];
+const sections = [
+  "Money",
+  "Messages",
+  "Schedule",
+  "Tasks",
+  "Insights",
+  "Security",
+];
 const endpoint = "/api/admin/operations";
 function exportCSV(data: Report) {
   const rows = [
@@ -66,7 +75,7 @@ export default function Operations() {
     [message, say] = useState(""),
     [filter, find] = useState(""),
     [alerts, flag] = useState(false);
-  const [province,chooseProvince]=useState("AB")
+  const [province, chooseProvince] = useState("AB");
   const [section, show] = useState(
     sections.find(x => location.hash === "#" + x) ?? "Money"
   );
@@ -142,7 +151,14 @@ export default function Operations() {
         </button>
       </div>
       <nav>
-        {[Wallet, Mail, CalendarDays, ClipboardCheck].map((Icon, i) => (
+        {[
+          Wallet,
+          Mail,
+          CalendarDays,
+          ClipboardCheck,
+          ChartColumn,
+          ShieldCheck,
+        ].map((Icon, i) => (
           <a
             href={"#" + sections[i]}
             key={i}
@@ -155,6 +171,146 @@ export default function Operations() {
       </nav>
       {message && <p role="status">{message}</p>}
       {!data && !message && <p>Loading records…</p>}
+      {data && section === "Security" && (
+        <section>
+          <h2>Your management sessions</h2>
+          <small>
+            Times are shown on this device. Sessions expire automatically.
+            Signing out a session leaves your other devices connected.
+          </small>
+          {!data.sessions.length && (
+            <p>No active sessions found. Refresh to check.</p>
+          )}
+          {data.sessions.map((s, i) => (
+            <article key={s.key} className="ops-session">
+              <div>
+                <strong>
+                  {s.current ? "This session" : "Session " + (i + 1)}
+                </strong>
+                <small>Signed in · {date(s.createdAt)}</small>
+                <small>Last active · {date(s.updatedAt)}</small>
+                <small>Expires · {date(s.expiresAt)}</small>
+              </div>
+              {!s.current && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Sign out the session started " +
+                          date(s.createdAt) +
+                          "?"
+                      )
+                    )
+                      void save(
+                        { action: "revokeSession", key: s.key },
+                        "Session signed out."
+                      );
+                  }}
+                >
+                  Sign out
+                </button>
+              )}
+            </article>
+          ))}
+          <button
+            disabled={busy || !data.sessions.some(s => !s.current)}
+            onClick={() => {
+              if (
+                window.confirm("Sign out all your other management sessions?")
+              )
+                void save(
+                  { action: "signOutOthers" },
+                  "Other sessions signed out."
+                );
+            }}
+          >
+            Sign out my other sessions
+          </button>
+          <a href="/admin?tab=alerts">
+            Manage phone alerts <ChevronRight />
+          </a>
+        </section>
+      )}
+      {data && section === "Insights" && (
+        <>
+          <div className="ops-head">
+            <label>
+              Report month · Toronto time
+              <input
+                type="month"
+                min="2000-01"
+                max="2099-12"
+                value={month || data.month}
+                onChange={e => choose(e.target.value)}
+              />
+            </label>
+            <button
+              disabled={!ledger.length || (!!month && month !== data.month)}
+              onClick={() => exportCSV(data)}
+            >
+              Payment CSV <Download size={16} />
+            </button>
+          </div>
+          <div className="ops-totals">
+            <div>
+              New requests<strong>{data.insights.requests}</strong>
+            </div>
+            <div>
+              Now completed<strong>{data.insights.completed}</strong>
+            </div>
+            <div>
+              Now cancelled<strong>{data.insights.cancelled}</strong>
+            </div>
+            <div>
+              Net collected<strong>{money(paid - refunded)}</strong>
+            </div>
+          </div>
+          <div className="ops-cols">
+            <section>
+              <h2>Most requested services</h2>
+              <small>
+                Requests created in {data.month}, including cancellations.
+              </small>
+              {!data.insights.services.length && <p>No requests this month.</p>}
+              {data.insights.services.map(s => (
+                <article key={s.name} className="ops-rank">
+                  <span>{s.name.replaceAll("-", " ")}</span>
+                  <strong>{s.count}</strong>
+                  <progress
+                    aria-label={s.name}
+                    value={s.count}
+                    max={data.insights.requests}
+                  />
+                </article>
+              ))}
+              <h2>Repeat requests</h2>
+              <p>
+                {data.insights.repeat} of {data.insights.clients} linked
+                customers made multiple requests this month.
+              </p>
+            </section>
+            <section>
+              <h2>Regional performance</h2>
+              <small>
+                CAD payments less refunds recorded this month, including
+                payments for earlier work. Unattributed records have no linked
+                region.
+              </small>
+              {!data.insights.regions.length && <p>No regional activity.</p>}
+              {data.insights.regions.map(r => (
+                <article className="ops-session" key={r.region}>
+                  <div>
+                    <strong>{r.region}</strong>
+                    <small>{r.requests} requests</small>
+                  </div>
+                  <strong>{money(r.net)}</strong>
+                </article>
+              ))}
+            </section>
+          </div>
+        </>
+      )}
       {data && section === "Money" && (
         <>
           <div className="ops-head">
@@ -192,7 +348,28 @@ export default function Operations() {
             CAD · Monthly payments use Toronto time. Open balances cover all
             dates. Stripe fees are excluded.
           </small>
-          <details><summary>Monthly net collections by payment method</summary><div className="ops-totals">{["STRIPE","CASH","BANK_TRANSFER","CHEQUE"].map(m=><div key={m}>{m.replace("_"," ")}<strong>{money(ledger.filter(p=>p.method===m||(m==="STRIPE"&&p.method==="STRIPE_REFUND")).reduce((n,p)=>n+p.cents,0))}</strong></div>)}</div></details><Earnings key={version}/>
+          <details>
+            <summary>Monthly net collections by payment method</summary>
+            <div className="ops-totals">
+              {["STRIPE", "CASH", "BANK_TRANSFER", "CHEQUE"].map(m => (
+                <div key={m}>
+                  {m.replace("_", " ")}
+                  <strong>
+                    {money(
+                      ledger
+                        .filter(
+                          p =>
+                            p.method === m ||
+                            (m === "STRIPE" && p.method === "STRIPE_REFUND")
+                        )
+                        .reduce((n, p) => n + p.cents, 0)
+                    )}
+                  </strong>
+                </div>
+              ))}
+            </div>
+          </details>
+          <Earnings key={version} />
           <div className="ops-cols">
             <section>
               <h2>Outstanding invoices</h2>
@@ -297,7 +474,13 @@ export default function Operations() {
                   <button
                     disabled={busy}
                     onClick={() =>
-                      void save({ action: n.billing ? "retry" : "retryBooking", id: n.id }, "Retry queued.")
+                      void save(
+                        {
+                          action: n.billing ? "retry" : "retryBooking",
+                          id: n.id,
+                        },
+                        "Retry queued."
+                      )
                     }
                   >
                     {n.billing ? "Retry billing email" : "Retry booking email"}
@@ -317,10 +500,21 @@ export default function Operations() {
               Manage this device <ChevronRight />
             </a>
             <h2>Verified job reviews</h2>
-            {!data.feedback.length&&<p>No signed reviews yet.</p>}
-            {data.feedback.map(f=><article key={f.id}><div><strong>{f.reference} · {f.rating}/5</strong><small>{date(f.createdAt)}</small><p>{f.comment}</p></div></article>)}
-            <h2>Account security</h2>
-            <button disabled={busy} onClick={()=>{if(window.confirm("Sign out your other management sessions? This device stays signed in.")) void save({action:"signOutOthers"},"Your other management sessions have been signed out.")}}>Sign out my other sessions</button>
+            {!data.feedback.length && <p>No signed reviews yet.</p>}
+            {data.feedback.map(f => (
+              <article key={f.id}>
+                <div>
+                  <strong>
+                    {f.reference} · {f.rating}/5
+                  </strong>
+                  <small>{date(f.createdAt)}</small>
+                  <p>{f.comment}</p>
+                </div>
+              </article>
+            ))}
+            <a href="#Security">
+              Account security <ChevronRight />
+            </a>
             <h2>Configuration</h2>
             <p>Resend · {data.email ? "Configured" : "Unavailable"}</p>
             <p>Live Stripe · {data.stripe ? "Configured" : "Unavailable"}</p>
@@ -334,8 +528,12 @@ export default function Operations() {
         <div className="ops-cols">
           <section>
             <h2>Agreement renewals · next 30 days and overdue</h2>
-            {!data.renewals.length&&<p>No renewals due.</p>}
-            {data.renewals.map(r=><article key={r.id}><strong>{r.property.label}</strong> · {r.endOn}</article>)}
+            {!data.renewals.length && <p>No renewals due.</p>}
+            {data.renewals.map(r => (
+              <article key={r.id}>
+                <strong>{r.property.label}</strong> · {r.endOn}
+              </article>
+            ))}
             <h2>Upcoming visits</h2>
             <small>
               Next 40 appointments in your device time zone ·{" "}
@@ -361,12 +559,42 @@ export default function Operations() {
           </section>
           <section>
             <h2>Regional outreach</h2>
-            <label>Province or territory<select value={province} onChange={e=>chooseProvince(e.target.value)}>{regionalPages.map(r=><option key={r.code} value={r.code}>{jurisdictionNames[r.code][0]}</option>)}</select></label>
+            <label>
+              Province or territory
+              <select
+                value={province}
+                onChange={e => chooseProvince(e.target.value)}
+              >
+                {regionalPages.map(r => (
+                  <option key={r.code} value={r.code}>
+                    {jurisdictionNames[r.code][0]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <small>All recorded bookings in {province} by current status</small>
-            {!data.outcomes.some(row=>row.serviceProvince===province)&&<p>No requests recorded.</p>}
-            {data.outcomes.filter(row=>row.serviceProvince===province).map(row=><article key={row.status}>{row.status} · {row._count}</article>)}
+            {!data.outcomes.some(row => row.serviceProvince === province) && (
+              <p>No requests recorded.</p>
+            )}
+            {data.outcomes
+              .filter(row => row.serviceProvince === province)
+              .map(row => (
+                <article key={row.status}>
+                  {row.status} · {row._count}
+                </article>
+              ))}
             <p>Public service links for sharing</p>
-            {["en","fr"].map(lang=><article key={lang}><a href={"/coverage/"+province.toLowerCase()+"?lang="+lang} target="_blank" rel="noreferrer">{lang==="fr"?"Français":"English"} · {province} ↗</a></article>)}
+            {["en", "fr"].map(lang => (
+              <article key={lang}>
+                <a
+                  href={"/coverage/" + province.toLowerCase() + "?lang=" + lang}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {lang === "fr" ? "Français" : "English"} · {province} ↗
+                </a>
+              </article>
+            ))}
             <h2>Requests by region</h2>
             <small>All recorded requests</small>
             {data.regions.map(r => (

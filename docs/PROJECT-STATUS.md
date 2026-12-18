@@ -168,3 +168,6 @@ Individual customers can request date changes or cancellation through the privat
 
 ### National discovery and support
 The coverage directory links to thirteen bilingual regional pages with postal guidance, example communities and real availability checks. Public sharing excludes entered details. Business Centre → Schedule includes regional booking status counts and links. The guide on Services, FAQ and Coverage matches local English/French keywords and links to support or booking, with no remote AI calls or marketing sends. No changes to Railway billing or outbound channels.
+
+### Executive sessions, app shortcuts and monthly insights
+Business Centre → Security lists the signed-in executive’s own unexpired sessions and allows individual revocation. Business Centre → Insights shows request cohorts, current outcomes, repeat requests from linked customers and net collections by region in CAD for the selected Toronto month. The portal uses a dedicated web app manifest. Private pages bypass service worker storage and public offline navigation displays a reconnect message. No mobile store distribution, 2FA enrollment, backup schedule or external messaging changes.

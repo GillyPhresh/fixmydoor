@@ -1,15 +1,8 @@
-const CACHE_NAME = "fixmydoor-v14";
+const CACHE_NAME = "fixmydoor-v15";
 const URLS_TO_CACHE = [
-  "/",
-  "/door-repair",
-  "/entry-door-installation",
-  "/furniture-repair",
-  "/door-hardware",
-  "/privacy-policy",
-  "/terms-and-conditions",
-  "/app-shell.js",
   "/manifest.json",
   "/admin-manifest.json",
+  "/portal-manifest.json",
   "/fixmydoor-official-logo.png?v=20261211",
   "/icons/fixmydoor-app-32.png",
   "/icons/fixmydoor-app-48.png",
@@ -32,7 +25,7 @@ self.addEventListener("activate", (event) => {
     Promise.all([
       self.clients.claim(),
       caches.keys().then((keys) => Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.filter((key) => key.startsWith("fixmydoor-") && key !== CACHE_NAME).map((key) => caches.delete(key))
       ))
     ])
   );
@@ -50,53 +43,31 @@ self.addEventListener("fetch", (event) => {
 
   const isPrivate = /^\/(?:track\/|admin(?:\/|$))/.test(requestUrl.pathname);
   if (isPrivate) return;
+  if (/^\/portal(?:\/|$)/i.test(requestUrl.pathname) || event.request.headers.has("Authorization")) return;
   const isNavigation = event.request.mode === "navigate";
   const isStaticAsset = /\.(?:js|css|png|jpe?g|webp|gif|svg|ico|woff2?|json|xml|mp4|webm|ogg)$/i.test(requestUrl.pathname);
 
+  // A navigation can contain booking details. Never persist the requested URL.
   if (isNavigation) {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === "basic") {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-              if (requestUrl.pathname === "/") {
-                cache.put("/", networkResponse.clone());
-              }
-            });
-          }
-          return networkResponse;
-        })
-        .catch(async () => (
-          (await caches.match(event.request)) ||
-          (await caches.match("/")) ||
-          new Response("FixMyDoor Services is offline. Please reconnect and try again.", {
-            status: 503,
-            headers: { "Content-Type": "text/plain; charset=utf-8" }
-          })
-        ))
-    );
+    event.respondWith(fetch(event.request).catch(() => new Response(
+      '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FixMyDoor</title><main><h1>FixMyDoor Services</h1><p>You are offline. Reconnect and reload to check your request.</p><p lang="fr">Vous êtes hors ligne. Reconnectez-vous et rechargez la page pour vérifier votre demande.</p><a href="tel:+14383471823">+1 (438) 347-1823</a></main></html>',
+      {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}}
+    )));
     return;
   }
-
-  if (isStaticAsset) {
-    event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
-        const networkFetch = fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === "basic") {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          }
-          return networkResponse;
-        });
-
-        return cachedResponse || networkFetch;
-      })
-    );
-  }
+  if (!isStaticAsset || requestUrl.search || !/^\/(?:assets\/|icons\/|brand-scenes\/|service-photography\/|(?:admin-|portal-)?manifest\.json$)/.test(requestUrl.pathname)) return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    const cached=await cache.match(event.request);
+    if(cached && requestUrl.pathname.startsWith("/assets/")) return cached;
+    try {
+      const response=await fetch(event.request);
+      if(response.ok && response.type==="basic" && !response.redirected && !/private|no-store/i.test(response.headers.get("cache-control")||"")){
+        await cache.put(event.request,response.clone()).catch(()=>{});
+      }
+      return response;
+    }catch(error){if(cached)return cached;throw error}
+  })());
 });
 
 self.addEventListener("message", (event) => {

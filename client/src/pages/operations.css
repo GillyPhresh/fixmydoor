@@ -210,3 +210,51 @@
     font-size: 14px;
   }
 }
+
+.ops nav {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.ops-session,
+.ops-rank {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.ops-rank span {
+  text-transform: capitalize;
+}
+.ops-rank progress {
+  flex-basis: 100%;
+  min-width: 0;
+  height: 10px;
+  accent-color: #ad490d;
+}
+.ops .ops-head {
+  flex-wrap: wrap;
+}
+.ops .ops-head label,
+.ops .ops-head input,
+.ops .ops-head button,
+.ops .ops-session button {
+  max-width: 100%;
+  min-height: 44px;
+}
+.ops .ops-totals strong {
+  overflow-wrap: anywhere;
+}
+.ops nav a:focus-visible {
+  outline: 3px solid #ffd395;
+  outline-offset: -3px;
+}
+@media (max-width: 820px) {
+  .ops nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ops nav a {
+    min-height: 46px;
+    padding: 6px 2px;
+  }
+}

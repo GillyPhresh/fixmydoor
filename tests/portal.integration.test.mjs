@@ -470,6 +470,14 @@ test("customer, organization, technician, AI and membership portal workflows enf
     const post=body=>call(path,{staff:true,method:"POST",body});
     assert.equal((await call(path)).status,401);
     for(const adminId of ["synthetic-staff","other-manager"]) await prisma.session.create({data:{sid:adminId,data:JSON.stringify({adminId}),expiresAt:new Date(Date.now()+90000)}});
+    await prisma.session.create({data:{sid:"private-test-session",data:JSON.stringify({adminId:"synthetic-staff"}),expiresAt:new Date(Date.now()+90000)}});
+    const {sessions,insights}=(await call(path,{staff:true})).data;
+    assert.equal(sessions.length,2);
+    assert.ok(!JSON.stringify(sessions).includes("private-test-session"));
+    assert.ok(insights.requests>=1);
+    const revoke={action:"revokeSession",key:sessions[0].key};
+    assert.equal((await post(revoke)).status,204);
+    assert.equal((await post(revoke)).status,409);
     assert.equal((await post({action:"signOutOthers"})).status,204);
     assert.equal(await prisma.session.count({where:{sid:"synthetic-staff"}}),0);
     assert.equal(await prisma.session.count({where:{sid:"other-manager"}}),1);

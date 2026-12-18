@@ -2,12 +2,11 @@
   "id": "/",
   "name": "FixMyDoor Services",
   "short_name": "FixMyDoor",
-  "description": "Door repairs, furniture repairs, installations and hardware sourcing in Montreal, Canada.",
+  "description": "Door repairs, furniture assembly and property maintenance across Canada.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FAF6F0",
   "theme_color": "#6B4423",
-  "orientation": "portrait-primary",
   "scope": "/",
   "lang": "en",
   "icons": [
@@ -37,6 +36,20 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Request a repair",
+      "url": "/request-a-repair"
+    },
+    {
+      "name": "Check local coverage",
+      "url": "/coverage"
+    },
+    {
+      "name": "My account",
+      "url": "/portal"
     }
   ]
 }

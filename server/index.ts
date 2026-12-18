@@ -1014,6 +1014,9 @@ function renderIndexHtmlForPath(template: string, pagePath = "/") {
     .replace(/<title>.*?<\/title>/s, `<title>${escapeHtml(localizedPage.title)}</title>`)
     .replace(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
 
+  if (/^\/portal(?:\/|$)/.test(normalizeSeoPath(pagePath))) {
+    html=html.replace('href="/manifest.json"','href="/portal-manifest.json"');
+  }
   if (isAdminPath) {
     html = html
       .replace(/<link id="fixmydoor-manifest" rel="manifest" href="[^"]*" \/>/, '<link id="fixmydoor-manifest" rel="manifest" href="/admin-manifest.json" />')
