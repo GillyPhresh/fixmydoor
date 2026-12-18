@@ -176,6 +176,14 @@ export function RequestActions({ id }: { id: string }) {
     [success, notify] = useState("");
   const [zone, setZone] = useState("America/Toronto");
   const url = "/api/admin/requests/" + encodeURIComponent(id);
+  useEffect(()=>{
+    const refresh=(event:MessageEvent)=>{
+      if(event.data?.type==="FMD_REFRESH_BOOKING"&&event.data.booking===id)
+        notify("This request was opened from an alert. Refresh before acting if your booking details have changed.");
+    };
+    navigator.serviceWorker?.addEventListener("message",refresh);
+    return ()=>navigator.serviceWorker?.removeEventListener("message",refresh);
+  },[id]);
   function apply(data: any) {
     save(data);
     setStatus(data.status);

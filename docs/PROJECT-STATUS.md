@@ -1,5 +1,14 @@
 # Engineering status
 
+## Batch C · Canadian discovery and mobile preparation
+
+Regional pages link to local services and render city or province metadata and breadcrumbs. Verify production with node --import tsx scripts/check-canada-seo.mjs. Executives can import a Search Console Pages.csv locally, prepare regional campaign messages and apply a valid offer to new draft line prices. Review all unit prices, re-enter tax and verify eligibility before saving. Referrals are attributed by code without cash rewards.
+
+Technicians can opt into a single password-protected schedule snapshot on a personal device. Save online first, then bookmark /portal-offline.html or use the portal app shortcut. The read-only copy contains references, categories, times and saved status. No address, contact details or private API responses are cached. It locks when hidden and expires after 24 hours when reopened. A new copy replaces the old one. Remove it before sharing a device.
+
+Android and iOS use installable web apps. For phone acceptance, install from Chrome on Android or Safari Share on iOS. Check rear camera and gallery selection, swipe days, save a test shift and reopen offline, then verify a consented test alert on a locked phone. Native store submission requires a separately signed build and developer accounts.
+
+
 ## Batch B management, growth and reliability
 
 Business centre → Insights includes the regional tile map, customer directory, recent activity, login failures, daily snapshots after 07:00 Toronto and offer review. Quote prompts use creation age (72 hours) and current SENT status. Feedback uses the existing signed completion form. Portal prompts are in-app. Existing billing and appointment channels remain separate. Campaign links are for manual review and sharing. Referral and offer codes are untrusted booking annotations. Verify each request before setting a quoted price. No referral payments or automatic discounts.

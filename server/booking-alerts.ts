@@ -75,7 +75,8 @@ async function deliver(
         { endpoint: device.endpoint, keys: JSON.parse(device.keys) },
         JSON.stringify({ booking: booking || null }),
         {
-          TTL: 3600,
+          ...(booking?{topic:createHash("sha256").update("booking:"+booking).digest("base64url").slice(0,32)}:{}),
+          TTL: booking?3600:120,
           urgency: "high",
           timeout: 9000,
           vapidDetails: { subject: "mailto:booking@fixmydoor.ca", ...vapid },

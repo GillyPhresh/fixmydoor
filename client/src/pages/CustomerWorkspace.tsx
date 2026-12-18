@@ -1,3 +1,4 @@
+import InstallApp from "../components/InstallApp";
 import {Visit} from "./Visit";
 import {VisitActions} from "./VisitActions";
 import {PaymentNotice} from "./Policies";
@@ -294,7 +295,7 @@ export default function CustomerWorkspace({
             {o.name}
           </button>
         ))}
-        {data.referral&&<details><summary>{l("Refer a friend","Recommander à un proche")}</summary><label>{l("Share this booking link","Partagez ce lien")}<input style={{width:"100%",color:"#44210c",background:"white",padding:10}} readOnly onFocus={e=>e.target.select()} value={location.origin+"/request-a-repair?ref="+data.referral+(locale==="fr"?"&lang=fr":"")}/></label></details>}
+        <InstallApp fr={locale==="fr"}/>{data.referral&&<details><summary>{l("Refer a friend","Recommander à un proche")}</summary><label>{l("Share this booking link","Partagez ce lien")}<input style={{width:"100%",color:"#44210c",background:"white",padding:10}} readOnly onFocus={e=>e.target.select()} value={location.origin+"/request-a-repair?ref="+data.referral+(locale==="fr"?"&lang=fr":"")}/></label></details>}
         <button onClick={logout}>
           <LogOut />
           {translate("Sign out")}

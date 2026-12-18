@@ -1857,8 +1857,8 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
         return false;
       }
 
-      if (file.size > 1_800_000) {
-        toast.error(`${file.name} is too large. Please use images under 1.8MB.`);
+      if (file.size > 20_000_000) {
+        toast.error(`${file.name} is too large. Please use images under 20 MB.`);
         return false;
       }
 
@@ -1882,10 +1882,12 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     setPhotoUploadError(false);
     try {
       await axios.post("/api/media/session");
-      const images = await Promise.all(validFiles.map(async (file) => {
-        const dataUrl = await compressBookingPhoto(file).catch(() => readFile(file));
-        return dataUrl;
-      }));
+      const images:string[]=[];
+      for(const file of validFiles){
+        const dataUrl=await compressBookingPhoto(file).catch(error=>{if(file.size>1_800_000)throw error;return readFile(file)});
+        if(dataUrl.length>2_400_000)throw new Error("Image too large");
+        images.push(dataUrl);
+      }
       const response = await axios.post<{ refs: string[] }>("/api/media", { images, replace: photoPreviews });
       setPhotoPreviews(response.data.refs);
       setPhotoDisplayUrls(images);
@@ -2393,9 +2395,10 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                       <Upload className="mt-1 h-5 w-5 text-primary" />
                       <div>
                         <p className="font-bold text-secondary">{local("Upload photos","Ajouter des photos")}</p>
-                        <p className="text-xs leading-relaxed text-foreground/65">Optional, but very helpful. Upload the faulty door/furniture/lock/hinge, or upload the item/style you want to buy. Add up to 3 images under 1.8MB each.</p>
+                        <p className="text-xs leading-relaxed text-foreground/65">Optional, but very helpful. Upload the faulty door/furniture/lock/hinge, or upload the item/style you want to buy. Add up to 3 images under 20 MB each. Large images are resized on your device.</p>
                       </div>
                     </div>
+                    <label className="block py-2">{local("Take a repair photo","Photographier la réparation")}<Input type="file" capture="environment" accept="image/*" disabled={photoUploading || form.formState.isSubmitting} onChange={handlePhotoChange}/></label>
                     <Input type="file" accept="image/*" multiple disabled={photoUploading || form.formState.isSubmitting} onChange={handlePhotoChange} className="max-w-xs bg-background" />
                   </div>
                   {photoUploading && <p role="status" className="mt-2 text-sm">Uploading photos…</p>}

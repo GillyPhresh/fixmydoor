@@ -582,6 +582,10 @@ test("customer, organization, technician, AI and membership portal workflows enf
     const offer=()=>call(endpoint+"/offers",{method:"POST",staff:true,body:{code:"DEMO10",percent:10,expires:"2099-12-01"}});
     assert.equal((await offer()).status,201);
     assert.equal((await offer()).status,409);
+    const promo=endpoint+"/offers/DEMO10";
+    assert.notEqual((await call(promo)).status,200);
+    assert.equal((await call(promo,{staff:true})).data.percent,10);
+    assert.equal((await call(endpoint+"/offers/MISSING",{staff:true})).status,404);
     const password="Synthetic-Test-only-491";
     const {hashPassword}=await import("../server/auth.ts");
     const id="synthetic-staff";

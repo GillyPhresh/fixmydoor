@@ -1,4 +1,12 @@
 (function () {
+  window.addEventListener("beforeinstallprompt",function(event){
+    window.fixMyDoorInstall=event;
+  });
+  window.addEventListener("appinstalled",function(){window.fixMyDoorInstall=null;});
+  try{
+    var shift=JSON.parse(localStorage.getItem("fmd-shift-v1")||"null");
+    if(shift&&shift.expires<Date.now())localStorage.removeItem("fmd-shift-v1");
+  }catch{}
   var isAdminApp = window.location.pathname.indexOf("/admin") === 0;
   var isPortal = /^\/portal(?:\/|$)/.test(window.location.pathname);
   var manifest = document.getElementById("fixmydoor-manifest");

@@ -1,3 +1,4 @@
+import {campaignCopy,consolePages} from "@shared/growth";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { regionalPages } from "@shared/service-guide";
@@ -77,7 +78,7 @@ export function Executive({
     "?utm_source=fixmydoor&utm_medium=outreach&utm_campaign=" +
     tag +
     "-" +
-    area.toLowerCase() +
+    area.toLowerCase() + "&region=" + area +
     (fr ? "&lang=fr" : "");
   const chosen = data?.offers.find(o => o.code === offer);
   return (
@@ -224,6 +225,7 @@ export function Executive({
             ).map(([label, path, tag]) => (
               <label key={tag}>
                 {label}
+                <textarea readOnly rows={5} style={{width:"100%",fontSize:16,padding:10}} onFocus={e=>e.target.select()} value={campaignCopy((fr?region.frenchTitle:region.title).split(" |")[0],fr,tag)+" "+campaign(path,tag)}/>
                 <input
                   readOnly
                   value={campaign(path, tag)}
@@ -231,6 +233,8 @@ export function Executive({
                 />
               </label>
             ))}
+            <a href="https://search.google.com/search-console/performance/search-analytics?resource_id=sc-domain%3Afixmydoor.ca" target="_blank" rel="noreferrer">Open verified Search Console property ↗</a>
+            <a href="https://search.google.com/search-console/sitemaps?resource_id=sc-domain%3Afixmydoor.ca" target="_blank" rel="noreferrer">Sitemap status ↗</a>
             <a
               href="https://business.google.com/"
               target="_blank"
@@ -268,6 +272,16 @@ export function Executive({
             >
               Google Search Console · 28 days
             </button>
+            <label>Import Search Console Pages.csv · stays on this device
+              <input type="file" accept=".csv,text/csv" onChange={async event=>{
+                const file=event.target.files?.[0];if(!file)return;
+                try{
+                  if(file.size>2000000)throw Error();
+                  const pages=consolePages(await file.text());if(!pages.length)throw Error();
+                  show(pages.map(r=>r.url+" · "+r.clicks+" clicks · "+r.impressions+" impressions"));
+                }catch{show(["Select a FixMyDoor Pages.csv export under 2 MB."])}
+              }}/>
+            </label>
             {results.map(r => (
               <p key={r}>{r}</p>
             ))}

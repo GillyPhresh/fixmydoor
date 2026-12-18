@@ -51,5 +51,14 @@
       "name": "Security",
       "url": "/admin?tab=business#Security"
     }
-  ]
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "dir": "ltr"
 }

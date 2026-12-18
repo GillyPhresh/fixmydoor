@@ -1,3 +1,4 @@
+import {discountedUnit} from "@shared/growth";
 import "./canadian.css";
 import { MobileDock, Wordmark } from "@/components/PublicChrome";
 import { House, ClipboardList, CalendarDays, HardHat, FileText, Receipt, Video, BadgeCheck, Wallet, Wrench, Building2 } from "lucide-react";
@@ -245,6 +246,8 @@ function QuoteForm({
         price: (l.unitCents / 100).toFixed(2),
       })) ?? [{ kind: "Labour", description: "", quantity: "1", price: "0.00" }]
   );
+  const [promo,setPromo]=useState(""),[discount,setDiscount]=useState(""),[checking,setChecking]=useState(false);
+  const [original,restore]=useState<typeof items|null>(null);
   const [tax, setTax] = useState(((estimate?.taxCents ?? 0) / 100).toFixed(2));
   const [site, setSite] = useState(estimate?.propertyId ?? propertyId);
   const [job, setJob] = useState(estimate?.bookingId ?? bookingId);
@@ -259,6 +262,7 @@ function QuoteForm({
       const body = {
         ...values,
         customerId: profile.id,
+        notes:[String(values.notes||""),original?discount:""].filter(Boolean).join("\n"),
         propertyId: site || null,
         bookingId: job || null,
         taxCents: cents(tax),
@@ -387,6 +391,22 @@ function QuoteForm({
         {t("Add item", "Ajouter un poste")}
       </button>
       <div className="cm-grid">
+        {!estimate&&<div style={{gridColumn:"1/-1",padding:12,background:"#fff4df",borderRadius:12}}>
+        <Field label={t("Promotion code (optional)","Code promotionnel (facultatif)")}><Input value={promo} disabled={!!original||checking} maxLength={24} onChange={e=>setPromo(e.target.value.toUpperCase())}/></Field>
+        <button type="button" disabled={checking||!promo.trim()} onClick={async()=>{
+          if(original){if(confirm(t("Restore original lines and clear tax?","Rétablir les lignes et effacer les taxes ?"))){setItems(original);restore(null);setTax("");setDiscount("")}return}
+          setChecking(true);
+          try{
+            const {data}=await axios.get("/api/admin/command/offers/"+encodeURIComponent(promo.trim()));
+            const next=items.map(i=>({...i,price:(discountedUnit(cents(i.price),data.percent)/100).toFixed(2)}));
+            const label=data.code+" · "+data.percent+"%";
+            if(subtotal>0&&confirm(label+" · "+t("Reduce all current unit prices and re-enter tax?","Réduire tous les prix unitaires actuels et saisir les taxes à nouveau ?"))){
+              restore(items);setItems(next);setTax("");setDiscount(label+" · "+t("Applied to draft lines. Check tax.","Appliqué aux lignes du devis. Vérifiez les taxes."));
+            }
+          }catch{setDiscount(t("Check the code, expiry and prices.","Vérifiez le code, la date et les prix."))}
+          finally{setChecking(false)}
+        }}>{original?t("Undo discount","Annuler la réduction"):t("Review discount","Vérifier la réduction")}</button>
+        <p role="status">{discount}</p></div>}
         <Field label={t("Tax label", "Nom de la taxe")}>
           <Input
             name="taxLabel"

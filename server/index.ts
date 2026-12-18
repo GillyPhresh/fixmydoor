@@ -651,7 +651,15 @@ function renderPageStructuredData(pagePath: string) {
   const servicePage = serviceSeoPages[page.path];
   const region=[...regionalPages,...cityPages].find(r=>r.path===page.path);
   if(region) {
-    const data={"@context":"https://schema.org","@type":"WebPage",url:canonicalUrl,name:localizedPage.title,description:localizedPage.description,inLanguage:isFrench?"fr-CA":"en-CA",about:{"@type":"AdministrativeArea",name:(isFrench?region.frenchTitle:region.title).split(" | ")[0]}};
+    const city=cityPages.find(c=>c.path===page.path);
+    const province=regionalPages.find(r=>r.code===region.code)!;
+    const label=(isFrench?province.frenchTitle:province.title).split(" | ")[0];
+    const area={"@type":"AdministrativeArea",name:label,containedInPlace:{"@type":"Country",name:"Canada"}};
+    const place=city?{"@type":"City",name:city.city,containedInPlace:area}:area;
+    const crumbs=[["FixMyDoor", "/"],[isFrench?"Secteurs":"Service areas","/coverage"],[label,province.path],...(city?[[city.city,city.path]]:[])];
+    const data={"@context":"https://schema.org","@type":"WebPage",url:canonicalUrl,name:localizedPage.title,description:localizedPage.description,inLanguage:isFrench?"fr-CA":"en-CA",about:place,
+      breadcrumb:{"@type":"BreadcrumbList",itemListElement:crumbs.map(([name,path],i)=>({"@type":"ListItem",position:i+1,name,item:publicBaseUrl+path+(isFrench?"?lang=fr":"")}))},
+      mainEntity:{"@type":"Service",serviceType:isFrench?"Réparation de portes, montage de meubles et entretien":"Door repair, furniture assembly and property maintenance",areaServed:place,provider:{"@type":"Organization",name:"FixMyDoor Services",url:publicBaseUrl}}};
     return '<script type="application/ld+json">'+JSON.stringify(data).replace(/</g,"\\u003c")+'</script>';
   }
 
@@ -955,7 +963,7 @@ function renderServiceFallbackMain(pagePath: string) {
   if(region||page.path==="/coverage"){
     const fr=isFrenchSeoRequest(pagePath);
     const copy=getLocalizedSeoPageValues(page,fr);
-    const links=regionalPages.map(r=>'<a href="'+r.path+(fr?'?lang=fr':'')+'">'+escapeHtml((fr?r.frenchTitle:r.title).split(" | ")[0])+'</a>').join(" · ");
+    const links=[...regionalPages,...cityPages.filter(c=>c.code===region?.code)].map(r=>'<a href="'+r.path+(fr?'?lang=fr':'')+'">'+escapeHtml((fr?r.frenchTitle:r.title).split(" | ")[0])+'</a>').join(" · ");
     return '<main data-seo-fallback="true"><h1>'+escapeHtml(copy.title)+'</h1><p>'+escapeHtml(copy.description)+'</p><p>'+links+'</p><a href="/contact">'+(fr?"Nous contacter":"Contact us")+'</a></main>';
   }
   const servicePage = serviceSeoPages[page.path];

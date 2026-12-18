@@ -1,3 +1,5 @@
+import InstallApp from "../components/InstallApp";
+import {Shift} from "./FieldKit";
 import { useState } from "react";
 import type { Dashboard } from "./Portal";
 import { provinces } from "../../../shared/regions";
@@ -174,7 +176,7 @@ export function TechnicianDay({
   );
   return (
     <section className="visit-tools">
-      <h3>{fr ? "Mon calendrier" : "My schedule"}</h3>
+      <h3>{fr ? "Mon calendrier" : "My schedule"}</h3><InstallApp fr={fr}/><Shift jobs={jobs} fr={fr} day={day} choose={choose}/>
       {data.rating && (
         <strong>
           ★ {data.rating.average.toFixed(1)} / 5 · {data.rating.count}{" "}

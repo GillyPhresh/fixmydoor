@@ -266,6 +266,15 @@ export function registerCommand(app: Express, auth: RequestHandler) {
       res.sendStatus(503);
     }
   });
+  app.get(path+"/offers/:code",auth,async(req,res,next)=>{
+    try{
+      const code=String(req.params.code).toUpperCase();
+      const row=await prisma.auditEvent.findFirst({where:{entityType:"Offer",id:"offer-"+code}});
+      const offer=offerSchema.safeParse(row&&JSON.parse(row.metadata));
+      if(!offer.success||offer.data.expires<today()){res.sendStatus(404);return}
+      res.set("Cache-Control","no-store").json(offer.data);
+    }catch(err){next(err)}
+  });
   app.post(path + "/offers", auth, async (req, res, next) => {
     const parsed = offerSchema.safeParse(req.body);
     if (

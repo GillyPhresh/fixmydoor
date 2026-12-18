@@ -44,8 +44,22 @@
       "url": "/portal"
     },
     {
+      "name": "Offline schedule",
+      "url": "/portal-offline.html",
+      "description": "Unlock your saved visits on this device"
+    },
+    {
       "name": "Sign in",
       "url": "/portal/login"
     }
-  ]
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "dir": "ltr"
 }

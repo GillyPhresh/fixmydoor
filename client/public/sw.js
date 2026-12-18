@@ -1,5 +1,6 @@
-const CACHE_NAME = "fixmydoor-v15";
+const CACHE_NAME = "fixmydoor-v16";
 const URLS_TO_CACHE = [
+  "/portal-offline.html", "/shift-v1.js",
   "/manifest.json",
   "/admin-manifest.json",
   "/portal-manifest.json",
@@ -41,6 +42,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  if (!requestUrl.search && ["/portal-offline.html","/shift-v1.js"].includes(requestUrl.pathname) && !event.request.headers.has("Authorization")){
+    event.respondWith((async()=>{
+      const cache=await caches.open(CACHE_NAME);
+      const copy=await cache.match(requestUrl.pathname);
+      if(copy)return copy;
+      return fetch(event.request);
+    })());return;
+  }
   const isPrivate = /^\/(?:track\/|admin(?:\/|$))/.test(requestUrl.pathname);
   if (isPrivate) return;
   if (/^\/portal(?:\/|$)/i.test(requestUrl.pathname) || event.request.headers.has("Authorization")) return;
@@ -50,7 +59,7 @@ self.addEventListener("fetch", (event) => {
   // A navigation can contain booking details. Never persist the requested URL.
   if (isNavigation) {
     event.respondWith(fetch(event.request).catch(() => new Response(
-      '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FixMyDoor</title><main><h1>FixMyDoor Services</h1><p>You are offline. Reconnect and reload to check your request.</p><p lang="fr">Vous êtes hors ligne. Reconnectez-vous et rechargez la page pour vérifier votre demande.</p><a href="tel:+14383471823">+1 (438) 347-1823</a></main></html>',
+      '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FixMyDoor</title><main><h1>FixMyDoor Services</h1><p>You are offline. Reconnect and reload to check your request.</p><p lang="fr">Vous êtes hors ligne. Reconnectez-vous et rechargez la page pour vérifier votre demande.</p><p><a href="/portal-offline.html">Offline schedule / Horaire hors ligne</a></p><a href="tel:+14383471823">+1 (438) 347-1823</a></main></html>',
       {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}}
     )));
     return;
@@ -85,6 +94,7 @@ self.addEventListener("push",event=>{
  const booking=requestUrl(id)!=="/admin";
  event.waitUntil(self.registration.showNotification("FixMyDoor Services",{
   body:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
+  badge:"/icons/fixmydoor-app-96.png",renotify:booking,requireInteraction:booking,
   icon:"/icons/fixmydoor-app-192.png",tag:booking?"request-"+id:"test",data:{id}
  }));
 });
@@ -94,7 +104,9 @@ self.addEventListener("notificationclick",event=>{
  event.waitUntil((async()=>{
  const tabs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
  const same=tabs.find(t=>t.url===url.href);
- if(same)return same.focus();
+ if(same){
+   try{const current=await same.focus();current?.postMessage?.({type:"FMD_REFRESH_BOOKING",booking:event.notification.data?.id});return current}catch{}
+ }
  return self.clients.openWindow(url.href);
  })());
 });

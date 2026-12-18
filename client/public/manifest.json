@@ -51,5 +51,14 @@
       "name": "My account",
       "url": "/portal"
     }
-  ]
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "dir": "ltr"
 }

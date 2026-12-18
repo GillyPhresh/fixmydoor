@@ -1,3 +1,4 @@
+import InstallApp from "./InstallApp";
 import {ServiceFinder} from "./Interface";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
 import { useEffect, useRef, useState } from "react";
@@ -242,7 +243,7 @@ export function PublicFooter() {
         <section className="fd-footer-brand">
           <a href="/"><Wordmark /></a>
           <p>{local("We repair and install doors, assemble and restore furniture, and maintain homes and commercial properties across Canada.", "Partout au Canada, nous réparons et installons les portes, montons et restaurons les meubles et entretenons les propriétés résidentielles et commerciales.")}</p>
-          <div className="fd-footer-social">
+          <InstallApp fr={local("en","fr")==="fr"}/><div className="fd-footer-social">
             {SOCIAL_LINKS.map(({ href, label, Icon }) => href ? (
               <a key={label} href={href} aria-label={label} title={label}><Icon aria-hidden="true" /></a>
             ) : (

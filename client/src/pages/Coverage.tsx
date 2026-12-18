@@ -115,6 +115,11 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
         </p>
         {region&&<p><strong>{local("Postal prefixes","Préfixes postaux")} · {region.prefixes}</strong></p>}
         {region&&!staff&&<div style={{display:"flex",gap:12,flexWrap:"wrap"}}>{cityPages.filter(c=>c.code===region.code).map(c=><a key={c.path} href={c.path+(fr?"?lang=fr":"")}>{c.city} →</a>)}</div>}
+        {region&&!staff&&<section style={{paddingBlock:12}}>
+          <h2>{local("Request a quote in ","Demander un devis · ")}{cityPage?.city??jurisdictionNames[region.code][fr?1:0]}</h2>
+          <p>{local("For a door repair, include a photo of the hinge or latch and tell us where the door sticks. For furniture assembly, include the model and number of items.","Pour une réparation de porte, ajoutez une photo de la charnière ou du loquet et indiquez où la porte coince. Pour le montage de meubles, précisez le modèle et la quantité.")}</p>
+          <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>{[["/request-a-repair",local("Request a repair","Demander une réparation")],["/services/commercial",local("Property management","Gestion immobilière")],["/technician-application",local("Apply as a technician","Devenir technicien")]].map(([path,label])=><a key={path} style={{paddingBlock:10}} href={path+"?region="+region.code+(fr?"&lang=fr":"")}>{label} →</a>)}</div>
+        </section>}
         {!staff&&<ShareArea key={language+selected} path={region?.path??"/coverage"} fr={fr}/>}
         </div>
         <form
