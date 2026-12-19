@@ -205,3 +205,6 @@ The coverage directory links to thirteen bilingual regional pages with postal gu
 
 ### Executive sessions, app shortcuts and monthly insights
 Business Centre → Security lists the signed-in executive’s own unexpired sessions and allows individual revocation. Business Centre → Insights shows request cohorts, current outcomes, repeat requests from linked customers and net collections by region in CAD for the selected Toronto month. The portal uses a dedicated web app manifest. Private pages bypass service worker storage and public offline navigation displays a reconnect message. No mobile store distribution, 2FA enrollment, backup schedule or external messaging changes.
+
+## Payments and subscriptions
+See [billing release and recovery](PAYMENTS-RELEASE.md). CAD membership preview, deposit presets and itemized earnings. New sales and Connect require separate restricted configuration. Verify provider access and tax setup before opening sales.

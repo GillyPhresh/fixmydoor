@@ -1,3 +1,4 @@
+import { prisma } from "./prisma";
 import express from "express";
 import { verifyStripeTestEvent } from "./stripe-test-events";
 import { reconcileStripeTestRefund, settleVerifiedStripeCheckout } from "./stripe-test-settlement";
@@ -28,7 +29,18 @@ export function registerStripeTestWebhook(app: express.Express) {
     }
     if (event) {
       try {
-        if (event.kind === "REFUND") await reconcileStripeTestRefund(event,live);
+        if (event.kind === "REFUND") {
+          const plan = live && event.customer
+            ? await prisma.planMembership.findFirst({where: {stripeCustomer: event.customer}})
+            : null;
+          if (plan) {
+            const id = "plan-refund-" + event.eventId;
+            await prisma.auditEvent.upsert({where:{id}, update:{}, create:{
+              id, entityType:"PlanMembership", entityId:plan.id, action:"charge.refunded",
+              actorType:"SYSTEM", actorId:"stripe", metadata:JSON.stringify(event)
+            }});
+          } else await reconcileStripeTestRefund(event,live);
+        }
         else await settleVerifiedStripeCheckout(event);
       } catch {
         // Keep provider delivery retryable. A failure never changes the ledger partially.

@@ -1,3 +1,4 @@
+import {DepositPreset,MemberQuote} from "@/components/Plans";
 import {discountedUnit} from "@shared/growth";
 import "./canadian.css";
 import { MobileDock, Wordmark } from "@/components/PublicChrome";
@@ -285,6 +286,7 @@ function QuoteForm({
       <h2>
         {t("Quotation draft", "Brouillon de devis")} · {profile.name}
       </h2>
+      <MemberQuote customer={profile.id} labour={items.reduce((sum,r)=>sum+(r.kind==="Labour"?Number(r.quantity)*cents(r.price):0),0)}/>
       <Field label={t("Service description", "Description du service")}>
         <Input
           name="description"
@@ -1683,6 +1685,7 @@ export default function Commercial() {
                         });
                       });
                     }}>
+                      <DepositPreset total={est.totalCents}/>
                       <Field label={t("Deposit type", "Type d’acompte")}>
                         <select name="depositType">
                           <option value="FIXED">{t("Fixed amount (CAD)", "Montant fixe (CAD)")}</option>

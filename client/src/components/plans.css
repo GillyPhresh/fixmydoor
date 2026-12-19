@@ -1,0 +1,110 @@
+.fm-plan {
+  margin: 1rem 0;
+  padding: clamp(0.75rem, 2vw, 1.2rem);
+  background: #fffaf4;
+  border: 1px solid #e7d6c5;
+  border-radius: 16px;
+  min-width: 0;
+  color: #432614;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.46;
+}
+.fm-plan summary,
+.fm-plan h3,
+.fm-cycle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 700;
+  min-height: 44px;
+}
+.fm-plan summary {
+  cursor: pointer;
+}
+.fm-plan summary span {
+  margin-left: auto;
+  color: #854314;
+  font-size: 13px;
+}
+.fm-plan summary:after {
+  content: "+";
+  font-size: 20px;
+}
+.fm-plan[open] > summary:after,
+.fm-plan details[open] > summary:after {
+  content: "−";
+}
+.fm-plan p {
+  margin: 0.65rem 0;
+}
+.fm-plan .fm-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 182px), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.fm-plan article {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  background: white;
+  padding: 14px;
+  border: 1px solid #eadccc;
+  border-radius: 12px;
+  min-width: 0;
+}
+.fm-plan article strong {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.fm-plan small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #674a38;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.fm-plan label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.fm-plan input,
+.fm-plan select,
+.fm-plan button {
+  border: 1px solid #d7baa0;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 16px;
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  background: #fff;
+  color: #502d17;
+}
+.fm-plan button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: normal;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+.fm-plan button[aria-pressed="true"],
+.fm-plan .fm-go {
+  background: #64371b;
+  color: white;
+}
+.fm-plan button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.fm-plan a {
+  text-decoration: underline;
+}

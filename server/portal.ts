@@ -1,3 +1,5 @@
+import {connectKey,onboard} from "./connect";
+import {billingConfig,catalogue,selection,preflight,reserve,manage,launch,returnUrl,stripe} from "./memberships";
 import {technicianStatement} from "./earnings";
 import {alertManagers} from "./booking-alerts";
 import { photoRouter } from "./photo";
@@ -455,6 +457,7 @@ export function registerPortal(
         kind: "TECHNICIAN",
         daysOff: await daysOff(prisma,[account.technicianId!]),
         rating,
+        connectReady: !!connectKey() && account.technician?.status==="APPROVED",
         statement: account.technician?.status==="APPROVED" ? await technicianStatement(account.technicianId!) : [],
         profile: account.technician && {
           id: account.technician.id,
@@ -518,6 +521,50 @@ export function registerPortal(
     res.json({ referral:account.kind==="CUSTOMER"?"FMD-"+tokenHash("referral:"+scope.customerId).slice(0,12).toUpperCase():undefined, receipts:receipts.map(r=>r.entityId),kind: account.kind, scope, customer, properties, bookings, quotations: quotations.map(({ invoice, ...quote }) => ({ ...quote, testCheckoutAvailable: Boolean(isStagingMode && stripeTestWebhookSecret() && /^(?:sk|rk)_test_[a-zA-Z0-9]+$/.test(process.env.FMD_STRIPE_TEST_SECRET_KEY ?? "") && ["CUSTOMER", "ORG_ADMIN", "BILLING"].includes(scope.role) && quote.status === "ACCEPTED" && quote.currency === "CAD" && quote.depositRequest && quote.depositRequest.amountCents >= 50 && quote.depositRequest.dueOn >= new Date().toISOString().slice(0, 10) && invoice?.status === "ISSUED" && invoice.paidCents === 0) })), invoices: invoices.map(({quote,attempts,...i}) => ({ ...i, ...(liveStripe() && payable(i,scope.role)?{pendingCents:attempts[0]?.cents,depositCents:!i.paidCents && quote.status==="ACCEPTED" && quote.depositRequest && quote.depositRequest.dueOn>=new Date().toISOString().slice(0,10) ? quote.depositRequest.amountCents:undefined}:{}), payments: i.issuedAt && ["ISSUED", "PARTIALLY_PAID", "PAID"].includes(i.status) ? i.payments : [], balanceCents: Math.max(0, i.totalCents - i.paidCents), onlinePaymentAvailable: Boolean(liveStripe() && !isStagingMode && payable(i,scope.role)) })), jobs, agreements, communicationPreferences: currentConsent, memberships: account.organizationMemberships.map(m => ({ id: m.organization.id, name: m.organization.name, role: m.role })) });
   }));
 
+  portal.post("/connect/onboard",authLimit,safeRoute(async(req,res)=>{
+    const a=await accountFor(req),key=connectKey();
+    deny(key&&a?.kind==="TECHNICIAN"&&a.technician?.status==="APPROVED"&&a.technicianId&&req.is("application/json")&&req.body?.confirmed===true,"Onboarding unavailable");
+    res.json({url:await onboard(key,a.technicianId)});
+  }));
+  const planLimit=rateLimit({windowMs:60000,max:12,standardHeaders:true,legacyHeaders:false});
+  const planScope=async(req:Request,org?:string)=>{
+    const a=await accountFor(req);
+    deny(a&&a.kind!=="TECHNICIAN","Sign in with a billing account.");
+    const scope=await activeScope(a,org);
+    deny(["CUSTOMER","ORG_ADMIN","BILLING"].includes(scope.role),"Billing access required.");
+    return {owner:scope.customerId,actor:a.id,back:returnUrl(scope.organizationId)};
+  };
+  portal.get("/membership",safeRoute(async(req,res)=>{
+    const {owner}=await planScope(req,z.string().max(100).optional().parse(req.query.org));
+    const row=await prisma.planMembership.findUnique({where:{slot:owner}});
+    const history=await prisma.planMembership.findMany({where:{owner},select:{id:true}});
+    const invoices=await prisma.planInvoice.findMany({where:{membership:{in:history.map(h=>h.id)}},orderBy:{issued:"desc"},take:12,select:{issued:true,paid:true,state:true}});
+    const c=billingConfig();
+    res.json({...await catalogue(),enabled:!!c?.enabled,configured:!!c,invoices,member:row&&{tier:row.tier,cycle:row.cycle,cents:row.cents,revision:row.revision,state:row.state,renews:row.renews,ends:row.ends}});
+  }));
+  portal.post("/membership",planLimit,safeRoute(async(req,res)=>{
+    const {org,action,order}=z.object({org:z.string().max(100).optional(),action:z.enum(["join","manage","expire"]),order:selection.optional()}).strict().parse(req.body);
+    const {owner,actor,back}=await planScope(req,org);
+    const c=billingConfig();
+    if(!c||!req.is("application/json"))return res.sendStatus(503);
+    if(action==="join"){
+      deny(c.enabled&&order,"Checkout unavailable");
+      const verifiedPrice=await preflight(c,owner,order);
+      const record=await reserve(owner,actor,order);
+      deny(record,"Reload before continuing.");
+      return res.json({url:await launch(c,record,back,verifiedPrice)});
+    }
+    const row=await prisma.planMembership.findUniqueOrThrow({where:{slot:owner}});
+    if(action==="expire"){
+      deny(row.session&&row.state==="pending","Refresh your plan.");
+      const result=await stripe(c.key,"checkout/sessions/"+row.session+"/expire",{},"stop-"+row.id);
+      deny(result.status==="expired"&&result.id===row.session,"Retry later.");
+      await prisma.planMembership.updateMany({where:{id:row.id,state:"pending"},data:{slot:null,state:"expired"}});
+      return res.sendStatus(204)
+    }
+    deny(row.stripeCustomer&&row.subscription,"Refresh your plan.");
+    return res.json({url:await manage(c,row,back)});
+  }));
   portal.post("/invoices/:id/checkout",authLimit,safeRoute(async(req,res)=>{
     const config=liveStripe();
     if(!config || isStagingMode){res.sendStatus(404);return;}

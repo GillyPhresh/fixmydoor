@@ -19,7 +19,7 @@ const session = (live:boolean) => z.object({
   payment_intent: z.string().regex(/^pi_[a-zA-Z0-9]+$/).nullable(),
 });
 
-export function verifyStripeTestEvent(
+export function signedEnvelope(
   body: Buffer,
   signature: string,
   secret: string,
@@ -39,7 +39,10 @@ export function verifyStripeTestEvent(
     timingSafeEqual(expected, Buffer.from(field.slice(3), "hex")));
   if (!authenticated) throw new Error("Invalid Stripe signature.");
 
-  const event = eventEnvelope(live).parse(JSON.parse(body.toString("utf8")));
+  return eventEnvelope(live).parse(JSON.parse(body.toString("utf8")));
+}
+export function verifyStripeTestEvent(body:Buffer,signature:string,secret:string,nowSeconds=Math.floor(Date.now()/1000),live=false){
+  const event=signedEnvelope(body,signature,secret,nowSeconds,live);
   if (event.type === "charge.refunded") {
     const charge = z.object({
       object: z.literal("charge"),
@@ -47,11 +50,12 @@ export function verifyStripeTestEvent(
       currency: z.literal("cad"),
       paid: z.literal(true),
       amount: z.number().int().positive(),
+      customer: z.string().nullish(),
       amount_refunded: z.number().int().positive(),
       payment_intent: z.string().regex(/^pi_[a-zA-Z0-9]+$/),
     }).parse(event.data.object);
     if (charge.amount_refunded > charge.amount) throw new Error("Invalid refund amount.");
-    return { kind: "REFUND" as const, eventId: event.id, paymentIntentId: charge.payment_intent, cents: charge.amount, cumulativeRefundCents: charge.amount_refunded };
+    return { kind: "REFUND" as const, ...(live && charge.customer ? { customer: charge.customer } : {}), eventId: event.id, paymentIntentId: charge.payment_intent, cents: charge.amount, cumulativeRefundCents: charge.amount_refunded };
   }
   if (!["checkout.session.completed", "checkout.session.expired", "checkout.session.async_payment_failed", "checkout.session.async_payment_succeeded"].includes(event.type)) {
     return null;

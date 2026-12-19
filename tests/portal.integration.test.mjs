@@ -538,7 +538,7 @@ test("customer, organization, technician, AI and membership portal workflows enf
     const report=(await call("/api/admin/operations",{staff:true})).data;
     assert.equal(report.feedback[0].rating,5);
     assert.equal(report.feedback[0].signature,undefined);
-    const i=await prisma.invoice.create({data:{number:"INV-EARN",quoteId:q.id,customerName:"Demo",description:"test",lines:"[]",subtotalCents:9000,taxLabel:"Test",taxCents:1000,totalCents:10000,dueOn:"2026-12-10",status:"PAID",issuedAt:new Date(),paidCents:10000,createdBy:"staff"}});
+    const i=await prisma.invoice.create({data:{number:"INV-EARN",quoteId:q.id,customerName:"Demo",description:"test",lines:JSON.stringify([{kind:"Labour",quantity:1,unitCents:9000}]),subtotalCents:9000,taxLabel:"Test",taxCents:1000,totalCents:10000,dueOn:"2026-12-10",status:"PAID",issuedAt:new Date(),paidCents:10000,createdBy:"staff"}});
     const read=async()=> (await call(path,{staff:true})).data.find(r=>r.id===j.id);
     assert.equal(await read(),undefined);
     await prisma.invoicePayment.create({data:{invoiceId:i.id,method:"STRIPE",reference:"pi_fake01",actor:"staff",cents:10000}});

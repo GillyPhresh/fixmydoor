@@ -65,7 +65,7 @@ export function MonthlyMargin({ rows }: { rows: EarningsRow[] }) {
 }
 
 function Allocation({ row, reload }: { row: EarningsRow; reload: () => void }) {
-  const [amount, setAmount] = useState(""),
+  const [amount, setAmount] = useState(row.cap?(row.cap/100).toFixed(2):""),
     [percent, setPercent] = useState("20"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
@@ -86,12 +86,14 @@ function Allocation({ row, reload }: { row: EarningsRow; reload: () => void }) {
             {row.job} · {row.invoice}
           </small>
         </span>
-        <b>{cad(row.cap)} before tax</b>
+        <b>{cad(row.cap)} eligible labour</b>
       </a>
       {row.approved &&
         row.approved.technician > 0 &&
         (row.payoutApproved ? (
-          <p>Approved for payout · No transfer initiated</p>
+          row.reconciled?<p>Stripe transfer verified</p>:<><p>Approved for payout · No transfer initiated</p>{row.connect&&<form onSubmit={async e=>{
+ e.preventDefault();setBusy(true);try{await axios.post(url+"/reconcile",{id:row.id,transfer:new FormData(e.currentTarget).get("transfer")});reload()}catch{setError(true)}finally{setBusy(false)}
+ }}><label>Existing Stripe transfer ID<input name="transfer" required placeholder="tr_…" /></label><button disabled={busy}>Verify transfer</button></form>}</>
         ) : (
           <form
             onSubmit={async e => {

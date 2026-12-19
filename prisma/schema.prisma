@@ -715,3 +715,32 @@ model BillingNotice {
   createdAt DateTime @default(now())
   @@index([state,nextAt])
 }
+
+model PlanMembership {
+  id String @id @default(cuid())
+  owner String
+  slot String? @unique
+  tier String
+  cycle String
+  cents Int
+  revision String
+  session String? @unique
+  stripeCustomer String?
+  subscription String? @unique
+  state String @default("pending")
+  ends Boolean @default(false)
+  renews Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([owner])
+}
+
+model PlanInvoice {
+  id String @id
+  membership String
+  paid Int
+  tax Int
+  state String
+  issued Int
+  @@index([membership])
+}

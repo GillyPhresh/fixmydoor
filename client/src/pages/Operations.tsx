@@ -1,3 +1,4 @@
+import {BillingDesk} from "@/components/Plans";
 import {Executive,Authenticator} from "./Executive";
 import {
   dayKey,
@@ -453,6 +454,7 @@ export default function Operations() {
               ))}
             </div>
           </details>
+          <BillingDesk key={"billing-"+version}/>
           <Earnings key={version} />
           <div className="ops-cols">
             <section>

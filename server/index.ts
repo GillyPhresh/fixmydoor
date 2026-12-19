@@ -1,3 +1,4 @@
+import {billingAdmin,billingWebhook} from "./memberships";
 import {registerCommand} from "./command";
 import {registerFactor,secondFactor} from "./executive-security";
 import { regionalPages,cityPages } from "../shared/service-guide";
@@ -1589,6 +1590,7 @@ async function startServer() {
   app.use("/api/admin/media", uploadLimiter);
   registerSandboxWebhook(app);
   registerStripeTestWebhook(app);
+  billingWebhook(app);
   app.use(express.json({ limit: "30mb" }));
   registerCommercial(app, requireAuth);
   app.get("/api/coverage", async (req,res) => {
@@ -1879,6 +1881,7 @@ async function startServer() {
   registerCommand(app,requireAuth);
   registerOperations(app,requireAuth);
   registerEarnings(app,requireAuth);
+  billingAdmin(app,requireAuth);
   // Visitor and legacy broadcast endpoints remain disabled.
   const pushUnavailable: express.RequestHandler = (_req, res) => {
     res.status(503).json({ enabled: false, error: "Web Push is paused. Use the staff dashboard." });

@@ -1,3 +1,17 @@
+import {connectKey,transferMatches} from "./connect";
+import {stripe} from "./memberships";
+export function eligibleLabour(lines:string,subtotal:number){
+ try{
+ const rows=JSON.parse(lines);
+ if(!Array.isArray(rows)||!rows.length)return 0;
+ let net=0,total=0;
+ for(const l of rows){
+ if(!["Labour","Material"].includes(l.kind)||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCents)||l.unitCents<0)return 0;
+ const sum=l.quantity*l.unitCents;total+=sum;if(l.kind==="Labour")net+=sum;
+ }
+ return total===subtotal?net:0
+ }catch{return 0}
+}
 import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import type { Express, RequestHandler } from "express";
@@ -42,6 +56,7 @@ async function records(
               id: true,
               number: true,
               subtotalCents: true,
+              lines:true,
               paidCents: true,
               totalCents: true,
               status: true,
@@ -74,8 +89,10 @@ async function records(
       })
     ).map(r => r.id)
   );
+  const reconciled = new Set((await tx.auditEvent.findMany({where:{entityType:"ConnectReconciliation",entityId:{in:jobs.map(j=>j.id)}},select:{entityId:true}})).map(r=>r.entityId));
   return jobs.flatMap(job => {
-    const i = job.quote.invoice!;
+    const {lines,...i} = job.quote.invoice!;
+    const cap=eligibleLabour(lines,i.subtotalCents);
     const prior = approvals.find(a => a.entityId === job.id);
     const eligible =
       i.status === "PAID" &&
@@ -102,7 +119,7 @@ async function records(
         name: job.technician?.name,
         invoice: i.number,
         invoiceId: i.id,
-        cap: i.subtotalCents,
+        cap, reconciled:reconciled.has(job.id),connect:!!connectKey(),
         token,
         eligible,
         approved,
@@ -118,11 +135,11 @@ export async function technicianStatement(id: string) {
   if (!id) return [];
   return (await records(prisma, undefined, id))
     .filter(r => r.approved || r.review)
-    .map(({ job, approved, review, payoutApproved }) => ({
+    .map(({ job, approved, review, payoutApproved,reconciled }) => ({
       job,
       approved,
       review,
-      payoutApproved,
+      payoutApproved,reconciled,
     }));
 }
 
@@ -134,6 +151,22 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
     } catch (e) {
       next(e);
     }
+  });
+  app.post(path+"/reconcile",auth,async(req,res)=>{
+    const key=connectKey(),input=z.object({id:z.string().max(120),transfer:z.string().regex(/^tr_[A-Za-z0-9]{5,100}$/)}).strict().safeParse(req.body);
+    if(!key||!input.success||!req.is("application/json")){res.sendStatus(400);return}
+    try{
+     const {transfer,id}=input.data;
+     const result=await stripe(key,"transfers/"+transfer);
+     await prisma.$transaction(async db=>{
+       const [row]=await records(db,id);
+       const job=await db.job.findUniqueOrThrow({where:{id}});
+       const link=await db.auditEvent.findUniqueOrThrow({where:{id:"connect-"+job.technicianId}});
+       if(!row?.approved||!row.payoutApproved||row.reconciled||result.id!==transfer||!transferMatches(result,JSON.parse(link.metadata).account,row.job,row.approved.technician))throw Error();
+       await db.auditEvent.create({data:{id:"verified-"+transfer,actorType:"ADMIN",actorId:req.session.adminId!,entityId:id,entityType:"ConnectReconciliation",action:"TRANSFER_VERIFIED",metadata:JSON.stringify({transfer,token:row.token})}});
+     });
+     res.sendStatus(204);
+    }catch{res.sendStatus(409)}
   });
   app.post(path + "/approval", auth, async (req, res, next) => {
     const input = z
@@ -154,7 +187,7 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
         const [row] = await records(tx, id);
         if (
           !row?.approved ||
-          row.payoutApproved ||
+          row.payoutApproved || row.reconciled ||
           row.token !== token ||
           !row.eligible ||
           row.approved.technician <= 0
