@@ -1,0 +1,100 @@
+.mg .visits {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  color: #412412;
+  overflow-wrap: anywhere;
+}
+.mg .visits :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.mg .visits h1 {
+  font-size: clamp(23px, 4vw, 34px);
+  margin-right: auto;
+}
+.mg .visits h2 {
+  font-size: 21px;
+}
+.mg .visits h3 {
+  font-size: 16px;
+  margin-top: 9px;
+}
+.mg .visits :is(.v-head, .v-date) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mg .visits :is(button, input:not([type="checkbox"])) {
+  background: white;
+  color: #532c16;
+  border: 1px solid #d7bda7;
+  border-radius: 12px;
+  min-height: 46px;
+  padding: 9px;
+  min-width: 0;
+  font-size: 16px;
+}
+.mg .visits button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  font-weight: 650;
+}
+.mg .visits .v-date input {
+  flex: 1;
+  text-align: center;
+}
+.mg .visits :is(.v-list, .v-tabs) {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  align-items: start;
+}
+.mg .visits .v-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 850px) {
+  .mg .visits .v-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.mg .visits button[aria-pressed="true"] {
+  background: #672f0c;
+  color: white;
+}
+.mg .visits article {
+  background: white;
+  border: 1px solid #edd4bf;
+  border-radius: 18px;
+  padding: 16px;
+  display: grid;
+  gap: 5px;
+}
+.mg .visits strong {
+  color: #99400b;
+}
+.mg .visits :is(label, a) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 46px;
+  border-top: 1px solid #f3e5da;
+  cursor: pointer;
+}
+.mg .visits a {
+  color: #953307;
+  font-weight: 650;
+}
+.mg .visits input[type="checkbox"] {
+  accent-color: #8d3607;
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.mg .visits [role="alert"] {
+  background: #ffebd7;
+  padding: 12px;
+}
+.mg .visits [role="status"]:empty {
+  display: none;
+}

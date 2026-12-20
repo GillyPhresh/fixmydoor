@@ -1,5 +1,9 @@
 # Engineering status
 
+## Batch F · Visit planner
+
+At /admin?tab=visits executives can browse confirmed and in-progress appointments by service-local date (initial date uses Toronto), search active visits, and track access, materials and staff preparation. Completed bookings have a separate closeout review for work, customer follow-up and billing with linked invoice shortcuts. Review completion is internal only. Uncheck any final step to reopen a review. Checklist revisions are recorded in AuditEvent, require a current booking and checklist version, and reset for a changed appointment. No outbound communications, payment updates, dispatch changes or new providers.
+
 ## Appointment confirmation
 
 Management can select Richard per eligible Saint-Constant or Dollard-des-Ormeaux visit. Automatic assignment remains limited to Montréal. The server checks postal coverage, service restrictions, suspensions and a two-hour window before saving and queuing email together. The request screen displays conflicts inline and reads back uncertain saves without resending.

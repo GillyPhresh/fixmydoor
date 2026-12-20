@@ -41,12 +41,14 @@ import { Wordmark } from "@/components/PublicChrome";
 import "./management.css";
 import "./operations.css";
 const Operations = lazy(() => import("./Operations"));
+const Visits = lazy(()=>import("./Visits"));
 const WorkQueue = lazy(()=>import("./WorkQueue"));
 const Commercial = lazy(() => import("./Commercial"));
 const Admin = lazy(() => import("./Admin"));
 const links = [
   ["Home", "/admin", House],
   ["Requests", "/admin?tab=jobs", ClipboardList],
+  ["Visit planner","/admin?tab=visits",Clock],
   ["Bookings", "/admin/commercial#bookings", CalendarDays],
   ["Dispatch", "/admin/commercial#delivery", HardHat],
   ["Executive insights", "/admin?tab=business#Insights", ChartColumn],
@@ -173,6 +175,7 @@ function Dashboard({ manager }: { manager: Manager }) {
               ["Quotations", "/admin/commercial#quotes", FileText],
               ["Add customer", "/admin/commercial#newCustomer", UserPlus],
               ["Invoices", "/admin/commercial#invoices", Receipt],
+              ["Visit planner","/admin?tab=visits",Clock],
               ["Work queue", "/admin?tab=queue", ClipboardList],
             ] as const
           ).map(([title, path, Icon]) => (
@@ -397,7 +400,7 @@ export default function Management({ children }: { children?: ReactNode }) {
         </button>
       </header>
       <div className="mg-body">
-        {path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (

@@ -583,6 +583,36 @@ test("customer, organization, technician, AI and membership portal workflows enf
       await prisma.bookingNotice.deleteMany({where:{status:"EXEC_EMAIL",bookingId:bookingA.id}});
     }
   });
+  await t.test("visit planner protects handoffs, rescheduling and closeout",async()=>{
+    const url="/api/admin/visits";
+    assert.equal((await call(url)).status,401);
+    const {id}=await prisma.booking.create({data:{name:"Synthetic Visit",phone:"5145550111",address:"Hidden location",email:"test@example.invalid",adminNotes:"Private",city:"Vancouver",serviceProvince:"BC",repairType:"door-repair",status:"CONFIRMED",appointmentTime:"2030-07-02T03:30:00.000Z"}});
+    const read=async()=>{const response=await call(url,{staff:true});assert.equal(response.status,200);return response.data.find(r=>r.id===id)};
+    const write=(row,step,checked=true)=>call(url,{staff:true,method:"POST",body:{id,version:row.version,step,checked}});
+    const row=await read();
+    assert.equal(row.zone,"America/Vancouver");
+    assert.equal(row.wall,"2030-07-01T20:30");
+    for(const field of ["email","phone","adminNotes","address","customerToken"])assert.ok(!(field in row));
+    assert.equal((await write(row,"billing")).status,409);
+    assert.equal((await write(row,"invalid")).status,400);
+    assert.equal((await write(row,"access")).status,200);
+    assert.equal((await write(row,"materials")).status,409);
+    const saved=await read();
+    assert.equal(saved.checks.access,true);
+    await prisma.booking.update({where:{id},data:{appointmentTime:"2030-07-03T03:30:00.000Z"}});
+    assert.deepEqual((await read()).checks,{});
+    assert.equal((await write(saved,"access")).status,409);
+    await prisma.booking.update({where:{id},data:{status:"COMPLETED"}});
+    assert.equal((await write(await read(),"briefed")).status,409);
+    for(const key of ["work","customer","billing"])assert.equal((await write(await read(),key)).status,200);
+    assert.deepEqual((await read()).checks,{work:true,customer:true,billing:true});
+    assert.equal((await write(await read(),"billing",false)).status,200);
+    assert.equal((await read()).checks.billing,false);
+    assert.equal(await prisma.bookingNotice.count({where:{bookingId:id}}),0);
+    assert.equal(await prisma.auditEvent.count({where:{entityType:"VisitChecklist",entityId:id}}),5);
+    await prisma.booking.delete({where:{id}});
+  });
+
   await t.test("work queue restricts access and prevents stale follow-up edits across all three areas",async()=>{
     const url="/api/admin/work-queue";
     assert.equal((await call(url)).status,401);
