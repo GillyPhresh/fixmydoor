@@ -49,6 +49,7 @@ export async function processBilling(
       quote: {
         include: {
           booking: true,
+          depositRequest:true,
           customer: { include: { organization: true } },
         },
       },
@@ -82,7 +83,7 @@ export async function processBilling(
     select: { id: true },
   });
   const approval =
-    job.id==="issue-"+invoice.id && job.kind==="Invoice" && !job.paymentId &&
+    (job.id==="issue-"+invoice.id || job.id.startsWith("auto-") || invoice.createdBy==="fixed-service") &&
     await prisma.auditEvent.findFirst({where:{id:"guest-pay-"+invoice.id,entityId:invoice.id,action:"GUEST_PAYMENT_EMAIL_APPROVED"}});
   const approvedAddress=!!approval && !!process.env.SESSION_SECRET && approval.metadata===JSON.stringify({
     addressHash:createHmac("sha256",process.env.SESSION_SECRET).update(address).digest("hex")
@@ -90,6 +91,7 @@ export async function processBilling(
   const guest=approvedAddress && !recipient && !org && customer.category==="Individual" && !!liveStripe();
   let state = "skipped";
   if (
+    (!job.id.startsWith("auto-") || (booking?.customerConsent && booking.status!=="CANCELLED" && job.id==="auto-"+invoice.id+"-"+invoice.paidCents && !await prisma.invoicePayment.count({where:{invoiceId:invoice.id,cents:{lt:0}}}))) &&
     (!approval || approvedAddress) && (recipient || guest) &&
     (!org || org.status === "ACTIVE") &&
     !booking?.emailOptOut &&
@@ -105,9 +107,9 @@ export async function processBilling(
       id,
       job.kind,
       invoice.number,
-      payment?.cents ?? invoice.totalCents - invoice.paidCents,
+      payment?.cents ?? (job.kind==="Deposit"&&invoice.quote.depositRequest?invoice.quote.depositRequest.amountCents:invoice.totalCents - invoice.paidCents),
       org?.id || "",
-      !payment && liveStripe()?payPath(invoice.id):undefined,guest
+      (!payment || guest) && liveStripe()?payPath(invoice.id):undefined,guest
     ).catch(() => false);
     state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
   }

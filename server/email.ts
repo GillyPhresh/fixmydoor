@@ -814,11 +814,11 @@ class EmailService {
     if(!this.canSendEmail())return false;
     const url=getPublicBaseUrl()+"/portal"+(org?"?org="+encodeURIComponent(org):"")+"#portal-invoices";
     const amount="CAD "+(Math.abs(cents)/100).toFixed(2);
-    const title=kind==="Receipt"?"Payment received / Paiement reçu":kind==="Refund"?"Refund recorded / Remboursement enregistré":kind==="Overdue"?"Invoice reminder / Rappel de facture":"Invoice issued / Facture émise";
+    const title=kind==="Retry"?"Resume payment / Reprendre le paiement":kind==="Deposit"?"Deposit reminder / Rappel d’acompte":kind==="Receipt"?"Payment received / Paiement reçu":kind==="Refund"?"Refund recorded / Remboursement enregistré":kind==="Overdue"?"Invoice reminder / Rappel de facture":"Invoice issued / Facture émise";
     const pay=paymentPath?getPublicBaseUrl()+paymentPath:"";
     if(guest && pay){
       const message=title+" · "+number+" · "+amount;
-      const label="Pay securely without an account / Payer sans compte (7 days / 7 jours)";
+      const label=kind==="Receipt"||kind==="Refund"?"View statement / Voir le relevé (7 days / 7 jours)":"Pay securely without an account / Payer sans compte (7 days / 7 jours)";
       return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title,
         text:[message,label,pay].join("\n"),
         html:'<h2>FixMyDoor Services</h2><p>'+escapeHtml(message)+'</p><a href="'+escapeHtml(pay)+'">'+label+'</a>'},"Guest invoice");

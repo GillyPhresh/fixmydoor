@@ -1,0 +1,727 @@
+import type { Express, RequestHandler } from "express";
+import type { Prisma, Booking } from "@prisma/client";
+import { z } from "zod";
+import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
+import rateLimit from "express-rate-limit";
+import { prisma } from "./prisma";
+import { billingConfig } from "./memberships";
+import { liveStripe } from "./stripe-test-config";
+import { payPath, ready } from "./service-pay";
+import { jobTechnicians, regionalTechnicians, daysOff } from "./regions";
+import { bookingCategory } from "../shared/regions";
+import { instant, zoneFor, local } from "../shared/appointment";
+import { settleVerifiedStripeCheckout } from "./stripe-test-settlement";
+type Tx = Prisma.TransactionClient;
+const day = 86400000;
+const services = ["remote", "door-alignment", "furniture-assembly"] as const;
+const item = z.object({
+  code: z.enum(services),
+  cents: z.number().int().min(500).max(500000),
+  scope: z.string().trim().min(8).max(180),
+  enabled: z.boolean(),
+});
+export async function catalogue(tx: Tx) {
+  return Promise.all(
+    services.map(async code => {
+      const last = await tx.auditEvent.findFirst({
+        where: { entityType: "ServiceRate", entityId: code },
+        orderBy: { createdAt: "desc" },
+      });
+      return last
+        ? item.parse(JSON.parse(last.metadata))
+        : {
+            code,
+            cents: code === "remote" ? 4900 : 9900,
+            enabled: code === "remote",
+            scope:
+              code === "remote"
+                ? "20-minute remote assessment / Évaluation à distance de 20 minutes"
+                : "",
+          };
+    })
+  );
+}
+export function canMove(start: Date, now = Date.now()) {
+  return start.getTime() >= now + day;
+}
+const range = (date: string, zone: string) =>
+  ["09", "11", "13", "15"]
+    .map(h => instant(date + "T" + h + ":00", zone))
+    .filter(
+      d =>
+        d.getTime() > Date.now() + 3600000 &&
+        d.getTime() < Date.now() + day * 60
+    );
+const active = ["SCHEDULED", "EN_ROUTE", "ON_SITE", "IN_PROGRESS"];
+async function covered(tx: Tx, b: Booking, until: Date) {
+  return regionalTechnicians(
+    tx,
+    {
+      province: b.serviceProvince || "",
+      fsa: b.serviceFsa || "",
+      city: b.city || "",
+      category: bookingCategory(b.repairType),
+    },
+    until
+  );
+}
+async function fixed(tx: Tx, b: Booking) {
+  if (
+    b.status !== "PENDING" ||
+    b.customerId ||
+    b.createdAt.getTime() < Date.now() - day ||
+    !billingConfig()?.smallSupplier ||
+    (await tx.quotation.count({ where: { bookingId: b.id } }))
+  )
+    return;
+  const code = b.visitMode === "REMOTE" ? "remote" : b.repairType;
+  if (code === "remote" && b.visitMode !== "REMOTE") return;
+  if (
+    code !== "remote" &&
+    (!["CA", "CANADA"].includes(b.country?.toUpperCase() || "") ||
+      !(await covered(tx, b, new Date())).length)
+  )
+    return;
+  return (await catalogue(tx)).find(x => x.code === code && x.enabled);
+}
+export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof item>) {
+  const current = await fixed(tx, b);
+  if (
+    !current ||
+    !rate.enabled ||
+    current.cents !== rate.cents ||
+    current.scope !== rate.scope ||
+    current.code !== rate.code
+  )
+    throw Error();
+  const customer = await tx.customer.create({
+    data: {
+      name: b.name,
+      email: b.email,
+      phone: b.phone,
+      preferredContactMethod: b.preferredContactMethod || "Email",
+      category: "Individual",
+      notes: "",
+    },
+  });
+  const customerId = customer.id;
+  if (
+    !(
+      await tx.booking.updateMany({
+        where: { id: b.id, customerId: null, status: "PENDING" },
+        data: { customerId },
+      })
+    ).count
+  )
+    throw Error();
+  const line = {
+    kind: "Labour",
+    description: current.scope,
+    quantity: 1,
+    unitCents: current.cents,
+  };
+  const totals = {
+    description: line.description,
+    taxLabel: "",
+    taxCents: 0,
+    subtotalCents: current.cents,
+    totalCents: current.cents,
+  };
+  const dueOn = new Date(Date.now() + day).toISOString().slice(0, 10);
+  const quote = await tx.quotation.create({
+    data: {
+      ...totals,
+      customerId,
+      bookingId: b.id,
+      notes: "Fixed service accepted online",
+      status: "ACCEPTED",
+      expiresOn: dueOn,
+      lines: { create: { ...line, position: 0 } },
+    },
+  });
+  const i = await tx.invoice.create({
+    data: {
+      ...totals,
+      quoteId: quote.id,
+      customerName: b.name,
+      lines: JSON.stringify([line]),
+      number: "INV-" + randomUUID().toUpperCase(),
+      status: "ISSUED",
+      issuedAt: new Date(),
+      dueOn,
+      createdBy: "fixed-service",
+    },
+  });
+  const audit = {
+    actorType: "CUSTOMER",
+    actorId: customerId,
+    entityType: "Invoice",
+    entityId: i.id,
+  };
+  await tx.auditEvent.create({
+    data: { ...audit, id: "prepay-" + quote.id, action: "PREPAYMENT_REQUIRED" },
+  });
+  if (b.customerConsent && !b.emailOptOut)
+    await tx.auditEvent.create({
+      data: {
+        ...audit,
+        id: "guest-pay-" + i.id,
+        action: "GUEST_PAYMENT_EMAIL_APPROVED",
+        metadata: JSON.stringify({
+          addressHash: createHmac("sha256", process.env.SESSION_SECRET!)
+            .update(b.email.trim().toLowerCase())
+            .digest("hex"),
+        }),
+      },
+    });
+  return payPath(i.id);
+}
+const input = z
+  .object({
+    token: z.string().min(16).max(80),
+    action: z.enum(["view", "buy", "move", "cancel", "refund", "message"]),
+    date: z.iso.date().optional(),
+    start: z.iso.datetime().optional(),
+    previous: z.iso.datetime().optional(),
+    rate: item.optional(),
+    message: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export async function visit(tx: Tx, data: z.infer<typeof input>) {
+  const b = await tx.booking.findUniqueOrThrow({
+    where: { customerToken: data.token },
+  });
+  if (data.action === "buy" && !data.rate) throw Error();
+  if (data.action === "buy" && data.rate)
+    return { pay: await purchase(tx, b, data.rate) };
+  const where = { entityType: "VisitThread", entityId: b.id };
+  if (["cancel", "refund", "message"].includes(data.action)) {
+    if (
+      !data.message ||
+      (await tx.auditEvent.count({
+        where: {
+          ...where,
+          actorType: "CUSTOMER",
+          createdAt: { gte: new Date(Date.now() - 3600000) },
+        },
+      })) >= 6
+    )
+      throw Error();
+    const event = await tx.auditEvent.create({
+      data: {
+        ...where,
+        actorId: "guest",
+        actorType: "CUSTOMER",
+        action: data.action,
+        metadata: JSON.stringify({ text: data.message }),
+      },
+    });
+    await tx.operationsTask.create({
+      data: {
+        id: event.id,
+        title: "Guest " + data.action + " · " + b.id,
+        owner: "Management",
+        due: new Date().toISOString().slice(0, 10),
+      },
+    });
+    return { saved: true };
+  }
+  const messages = (
+    await tx.auditEvent.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    })
+  )
+    .reverse()
+    .map(e => ({
+      staff: e.actorType === "ADMIN",
+      text: JSON.parse(e.metadata).text,
+      action: e.action,
+    }));
+  const zone = zoneFor(b.serviceProvince || "", b.timeZone || undefined);
+  const jobs = await tx.job.findMany({
+    where: { quote: { bookingId: b.id }, status: { in: active } },
+    take: 2,
+  });
+  const job = jobs.length === 1 ? jobs[0] : undefined;
+  const slots: string[] = [];
+  const movable =
+    job?.status === "SCHEDULED" &&
+    job.startsAt &&
+    job.endsAt &&
+    job.technicianId &&
+    job.technicianResponse === "ACCEPTED" &&
+    canMove(job.startsAt) &&
+    !["CANCELLED", "COMPLETED"].includes(b.status);
+  if (data.date && movable && job?.startsAt && job.endsAt && job.technicianId) {
+    const duration = job.endsAt.getTime() - job.startsAt.getTime();
+    if (duration > 0 && duration <= 8 * 3600000)
+      for (const startsAt of range(data.date, zone)) {
+        const endsAt = new Date(+startsAt + duration);
+        if (
+          canMove(startsAt) &&
+          +startsAt !== +job.startsAt &&
+          local(endsAt, zone) <= data.date + "T18:00" &&
+          (
+            await jobTechnicians(tx, { ...job, startsAt, endsAt }, endsAt)
+          ).includes(job.technicianId)
+        )
+          slots.push(startsAt.toISOString());
+      }
+    if (
+      data.action === "move" &&
+      data.start &&
+      slots.includes(data.start) &&
+      data.previous === job.startsAt.toISOString() &&
+      (await ready(tx, job.quoteId))
+    ) {
+      const startsAt = new Date(data.start);
+      const changed = await tx.job.updateMany({
+        where: { id: job.id, status: "SCHEDULED", version: job.version },
+        data: {
+          startsAt,
+          endsAt: new Date(+startsAt + duration),
+          version: { increment: 1 },
+        },
+      });
+      if (!changed.count) throw Error();
+      await tx.booking.update({
+        where: { id: b.id },
+        data: {
+          status: "CONFIRMED",
+          appointmentTime: data.start,
+          timeZone: zone,
+          preferredDate: data.date,
+          reminderAt: null,
+          reminderSentAt: null,
+        },
+      });
+      await tx.bookingNotice.updateMany({
+        where: {
+          bookingId: b.id,
+          status: { startsWith: "REMINDER_" },
+          state: "queued",
+        },
+        data: { state: "skipped" },
+      });
+      if (!b.emailOptOut && b.email)
+        for (const hours of b.customerConsent ? [0, 24, 2] : [0]) {
+          const nextAt = new Date(+startsAt - hours * 3600000);
+          if (hours && +nextAt < Date.now()) continue;
+          await tx.bookingNotice.create({
+            data: {
+              bookingId: b.id,
+              appointment: data.start,
+              status: hours ? "REMINDER_" + hours + "H" : "CONFIRMED",
+              nextAt: hours ? nextAt : new Date(),
+            },
+          });
+        }
+      await tx.jobEvent.create({
+        data: {
+          jobId: job.id,
+          status: "SCHEDULED",
+          technicianId: job.technicianId,
+          actor: "customer-reschedule",
+        },
+      });
+      await tx.operationsTask.create({
+        data: {
+          title: "Confirm updated time with technician · " + job.reference,
+          owner: "Management",
+          due: new Date().toISOString().slice(0, 10),
+        },
+      });
+      return { saved: true };
+    }
+  }
+  if (data.action !== "view") throw Error();
+  const invoice = await tx.invoice.findFirst({
+    where: {
+      createdBy: "fixed-service",
+      quote: { bookingId: b.id },
+      status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] },
+    },
+  });
+  const eta =
+    job?.status === "EN_ROUTE"
+      ? await tx.auditEvent.findFirst({
+          where: { entityType: "Arrival", entityId: job.id },
+          orderBy: { createdAt: "desc" },
+        })
+      : null;
+  return {
+    zone,
+    slots,
+    movable: !!movable,
+    start: job?.startsAt,
+    end: job?.endsAt,
+    eta: eta?.metadata,
+    messages,
+    rate: await fixed(tx, b),
+    pay: invoice && b.status !== "CANCELLED" ? payPath(invoice.id) : undefined,
+  };
+}
+
+let cursor = "";
+export async function reconcile(key: string, request = fetch) {
+  const attempts = await prisma.paymentAttempt.findMany({
+    where: {
+      ...(cursor ? { id: { gt: cursor } } : {}),
+      provider: "STRIPE",
+      status: "PENDING",
+      checkoutSessionId: { not: null },
+    },
+    orderBy: { id: "asc" },
+    take: 20,
+  });
+  cursor = attempts.length === 20 ? attempts[19].id : "";
+  for (const a of attempts) {
+    try {
+      const r = await request(
+        "https://api.stripe.com/v1/checkout/sessions/" +
+          encodeURIComponent(a.checkoutSessionId!),
+        {
+          headers: { Authorization: "Bearer " + key },
+          redirect: "error",
+          signal: AbortSignal.timeout(7000),
+        }
+      );
+      if (!r.ok) continue;
+      const s = await r.json();
+      if (
+        s.id !== a.checkoutSessionId ||
+        s.livemode !== true ||
+        s.currency !== "cad" ||
+        s.metadata?.fixmydoor !== a.id ||
+        s.client_reference_id !== a.id ||
+        s.amount_total !== a.cents
+      )
+        continue;
+      const paid =
+        s.status === "complete" &&
+        s.payment_status === "paid" &&
+        /^pi_[a-zA-Z0-9]+$/.test(s.payment_intent);
+      if (!paid && !(s.status === "expired" && s.payment_status === "unpaid"))
+        continue;
+      await settleVerifiedStripeCheckout({
+        eventId: "recheck-" + a.id,
+        attemptId: a.id,
+        sessionId: s.id,
+        cents: a.cents,
+        paymentIntentId: s.payment_intent || null,
+        kind: paid ? "SUCCEEDED" : "EXPIRED",
+      });
+    } catch {
+      console.warn("Payment check deferred");
+    }
+  }
+}
+export async function reminders(now = new Date()) {
+  const activation = await prisma.auditEvent.upsert({
+    where: { id: "automatic-billing-start" },
+    update: {},
+    create: {
+      id: "automatic-billing-start",
+      action: "START",
+      entityType: "BillingSchedule",
+      entityId: "invoices",
+      actorType: "SYSTEM",
+      actorId: "worker",
+    },
+  });
+  const rows = await prisma.invoice.findMany({
+    where: {
+      status: { in: ["ISSUED", "PARTIALLY_PAID"] },
+      issuedAt: {
+        gte: new Date(Math.max(+activation.createdAt, +now - 30 * day)),
+        lte: new Date(+now - 6 * 3600000),
+      },
+      payments: { none: { cents: { lt: 0 } } },
+      quote: {
+        status: "ACCEPTED",
+        booking: {
+          customerConsent: true,
+          emailOptOut: false,
+          status: { not: "CANCELLED" },
+        },
+      },
+    },
+    include: {
+      quote: { include: { depositRequest: true } },
+      attempts: { select: { status: true } },
+    },
+  });
+  for (const i of rows) {
+    const today = now.toISOString().slice(0, 10);
+    const deposit = i.paidCents === 0 && i.quote.depositRequest;
+    const failed = i.attempts.some(a =>
+      ["EXPIRED", "FAILED"].includes(a.status)
+    );
+    const kind =
+      failed && !i.paidCents
+        ? "Retry"
+        : deposit && deposit.dueOn === today
+          ? "Deposit"
+          : i.dueOn < today
+            ? "Overdue"
+            : "";
+    if (!kind || i.paidCents >= i.totalCents) continue;
+    const id = "auto-" + i.id + "-" + i.paidCents;
+    await prisma.billingNotice.upsert({
+      where: { id },
+      update: {},
+      create: { id, invoiceId: i.id, kind },
+    });
+  }
+}
+export function registerDesk(app: Express, auth: RequestHandler) {
+  const url = "/api/admin/service-desk";
+  const limit = rateLimit({ windowMs: 60000, max: 45 });
+  app.post("/api/automation/missed-call", limit, async (req, res) => {
+    const key = process.env.FMD_CALL_EVENT_KEY;
+    const auth = Buffer.from(req.get("X-FMD-Call") || "");
+    if (
+      !key ||
+      key.length < 32 ||
+      process.env.STAGING_MODE === "true" ||
+      auth.length !== Buffer.byteLength(key) ||
+      !timingSafeEqual(auth, Buffer.from(key))
+    )
+      return void res.sendStatus(404);
+    const body = z
+      .object({
+        eventId: z.string().regex(/^[a-zA-Z0-9_-]{5,100}$/),
+        phone: z.string().regex(/^\+1[0-9]{10}$/),
+      })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) return void res.sendStatus(400);
+    const id = "callback-" + body.data.eventId;
+    try {
+      await prisma.operationsTask.upsert({
+        where: { id },
+        update: {},
+        create: {
+          id,
+          title: "Return missed call · " + body.data.phone,
+          owner: "Management",
+          due: local(new Date(), "America/Toronto").slice(0, 10),
+        },
+      });
+      res.sendStatus(204);
+    } catch {
+      res.sendStatus(503);
+    }
+  });
+  app.post("/api/openings", limit, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const parsed = z
+      .object({
+        province: z.string().length(2),
+        fsa: z.string().length(3),
+        city: z.string().min(1).max(100),
+        service: z.string().max(100),
+        date: z.iso.date(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) return void res.sendStatus(400);
+    const { province, city, fsa, service, date } = parsed.data,
+      zone = zoneFor(province);
+    try {
+      const slots = await prisma.$transaction(async tx => {
+        const available: string[] = [];
+        for (const start of range(date, zone)) {
+          const end = new Date(+start + 7200000);
+          const ids = await regionalTechnicians(
+            tx,
+            { province, city, fsa, category: bookingCategory(service) },
+            end
+          );
+          if (!ids.length) continue;
+          const blocks = await daysOff(tx, ids);
+          const busy = await tx.job.findMany({
+            where: {
+              technicianId: { in: ids },
+              status: { in: active },
+              startsAt: { lt: end },
+              endsAt: { gt: start },
+            },
+            select: { technicianId: true },
+          });
+          if (
+            ids.some(
+              id =>
+                !busy.some(b => b.technicianId === id) &&
+                !blocks.some(
+                  b =>
+                    b.id === id &&
+                    Date.parse(b.start) < +end &&
+                    Date.parse(b.end) > +start
+                )
+            )
+          )
+            available.push(local(start, zone).slice(-5));
+        }
+        return available;
+      });
+      res.json({ zone, slots });
+    } catch {
+      res.sendStatus(503);
+    }
+  });
+  app.post("/api/visit", limit, async (req, res) => {
+    res.set("Cache-Control", "private,no-store");
+    const parsed = input.safeParse(req.body);
+    if (!parsed.success || !req.is("application/json"))
+      return void res.sendStatus(400);
+    try {
+      res.json(await prisma.$transaction(tx => visit(tx, parsed.data)));
+    } catch {
+      res.sendStatus(409);
+    }
+  });
+  app.get(url, auth, async (req, res, next) => {
+    try {
+      res.set("Cache-Control", "private,no-store");
+      const [prices, alerts, threads, payments, events] = await Promise.all([
+        catalogue(prisma),
+        prisma.bookingNotice.findMany({
+          take: 40,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            status: true,
+            attempts: true,
+            state: true,
+            createdAt: true,
+            bookingId: true,
+          },
+        }),
+        prisma.auditEvent.findMany({
+          where: { entityType: "VisitThread" },
+          take: 60,
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.paymentAttempt.findMany({
+          where: { provider: "STRIPE" },
+          orderBy: { id: "desc" },
+          take: 50,
+          select: {
+            id: true,
+            status: true,
+            cents: true,
+            refundedCents: true,
+            paymentIntentId: true,
+            invoice: { select: { id: true, number: true, customerName: true } },
+          },
+        }),
+        prisma.auditEvent.findMany({
+          where: { entityType: "StripeDispute" },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        }),
+      ]);
+      res.json({
+        prices,
+        alerts,
+        threads: threads.map(t => ({
+          ...t,
+          text: JSON.parse(t.metadata).text,
+        })),
+        payments,
+        events,
+      });
+    } catch (e) {
+      next(e);
+    }
+  });
+  app.post(url, auth, async (req, res) => {
+    const actorId = req.session.adminId!;
+    try {
+      const data = z
+        .discriminatedUnion("action", [
+          z.object({ action: z.literal("price"), rate: item }),
+          z.object({
+            action: z.literal("reply"),
+            id: z.string().max(100),
+            text: z.string().trim().min(1).max(500),
+          }),
+          z.object({
+            action: z.literal("callback"),
+            phone: z.string().regex(/^[+()0-9 .-]{7,25}$/),
+          }),
+        ])
+        .parse(req.body);
+      if (data.action === "price")
+        await prisma.auditEvent.create({
+          data: {
+            actorId,
+            actorType: "ADMIN",
+            entityType: "ServiceRate",
+            entityId: data.rate.code,
+            action: "PUBLISH",
+            metadata: JSON.stringify(data.rate),
+          },
+        });
+      else if (data.action === "callback")
+        await prisma.operationsTask.create({
+          data: {
+            owner: "Management",
+            title: "Return missed call · " + data.phone,
+            due: new Date().toISOString().slice(0, 10),
+          },
+        });
+      else
+        await prisma.$transaction(async tx => {
+          const t = await tx.auditEvent.findFirstOrThrow({
+            where: {
+              id: data.id,
+              entityType: "VisitThread",
+              actorType: "CUSTOMER",
+            },
+          });
+          if (
+            !(
+              await tx.operationsTask.updateMany({
+                where: { id: t.id, done: false },
+                data: { done: true },
+              })
+            ).count
+          )
+            throw Error();
+          await tx.auditEvent.create({
+            data: {
+              id: "reply-" + t.id,
+              entityType: "VisitThread",
+              entityId: t.entityId,
+              actorId,
+              actorType: "ADMIN",
+              action: "reply",
+              metadata: JSON.stringify({ text: data.text }),
+            },
+          });
+        });
+      res.sendStatus(204);
+    } catch {
+      res.sendStatus(409);
+    }
+  });
+  const stripe = liveStripe();
+  if (stripe) {
+    let running = false;
+    setInterval(async () => {
+      if (running) return;
+      running = true;
+      try {
+        await reconcile(stripe.key);
+        await reminders();
+      } catch {
+        console.warn("Payment checks deferred");
+      } finally {
+        running = false;
+      }
+    }, 900000).unref();
+  }
+}

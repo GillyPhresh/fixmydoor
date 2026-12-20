@@ -1,3 +1,4 @@
+import {VisitTools,Openings} from "../components/ServiceDesk";
 import { PaymentNotice } from "./Policies";
 import "@/components/service-ui.scss";
 import { areas } from "@shared/service-divisions";
@@ -527,6 +528,8 @@ function YellowPagesReviewWidget() {
 export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?: boolean; selectedArea?: (typeof areas)[number]}) {
   const {local,language} = useDesignLanguage();
   const [step, setStep] = useState(0);
+  const [resume,showResume]=useState(false);
+  const [slot,chooseSlot]=useState("");
   const [confirmation, setConfirmation] = useState<{tracking?: string; enquiry?:boolean} | null>(null);
   const steps = language === "fr" ? ["Service","Détails","Adresse","Horaire","Vos coordonnées","Vérification"] : ["Service", "Details", "Address", "Schedule", "Your information", "Review"];
   const isQuote = new URLSearchParams(window.location.search).get("intent") === "quote";
@@ -1063,7 +1066,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       requestScope: data.requestScope?.trim() || undefined,
       currency: data.currency?.trim() || undefined,
       repairType: data.repairType,
-      preferredDate: data.preferredDate || undefined,
+      preferredDate: (slot&&slot.startsWith(data.preferredDate+" ")&&data.visitMode==="ONSITE"?slot:data.preferredDate) || undefined,
       message: [offerCode.trim()?"[Code: "+offerCode.trim().toUpperCase()+"]":"",data.message?.trim()].filter(Boolean).join(" ")||undefined,
       photos: photoPreviews,
       dimensions: data.dimensions?.trim() || undefined,
@@ -1084,6 +1087,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       const response = await axios.post<{ success: boolean; coverage?:string; trackingUrl?: string; email?: { customer?: boolean; admin?: boolean; queued?: boolean } }>("/api/bookings", payload);
       const emailStatus = response.data.email;
       const trackingUrl = response.data.trackingUrl;
+      try{sessionStorage.removeItem("fmd-preference")}catch{}
       if (bookingOnly) setConfirmation({tracking: trackingUrl,enquiry:response.data.coverage==="ENQUIRY"});
       const toastOptions = trackingUrl
         ? {
@@ -2094,6 +2098,10 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     );
   };
 
+  useEffect(()=>{
+    if(!bookingOnly||selectedArea)return;
+    try{const draft=JSON.parse(sessionStorage.getItem("fmd-preference")||"null");if(draft?.until>Date.now())showResume(true);else sessionStorage.removeItem("fmd-preference")}catch{}
+  },[bookingOnly,selectedArea])
   function moveStep(next: number) {
     setStep(next);
     requestAnimationFrame(() => {
@@ -2104,7 +2112,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   }
   async function advance() {
     const fields: (keyof BookingFormData)[][] = [["repairType","visitMode"], [], ["address"], [], ["name","email","phone"]];
-    if (step < 5 && (!fields[step].length || await form.trigger(fields[step], {shouldFocus:true}))) moveStep(step + 1);
+    if (step < 5 && (!fields[step].length || await form.trigger(fields[step], {shouldFocus:true}))) {try{if(bookingOnly&&!selectedArea)sessionStorage.setItem("fmd-preference",JSON.stringify({until:Date.now()+3600000,service:form.getValues("repairType"),mode:form.getValues("visitMode"),date:form.getValues("preferredDate")}))}catch{} moveStep(step + 1);}
   }
   const bookingForm = (
           <div id="booking-form" className="fd-booking scroll-mt-28 rounded-[26px] border border-primary/12 bg-white p-5 shadow-[0_16px_42px_rgba(0,0,0,0.055)] sm:scroll-mt-32 sm:p-6 md:scroll-mt-28">
@@ -2121,6 +2129,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
               <li><MessageCircle aria-hidden="true" /> We review your request</li>
               <li><CheckCircle2 aria-hidden="true" /> Confirm next steps</li>
             </ol>}
+            {resume&&step===0&&<div className="desk"><button type="button" onClick={()=>{try{const d=JSON.parse(sessionStorage.getItem("fmd-preference")||"null");if(d?.until>Date.now()){form.setValue("repairType",d.service);form.setValue("visitMode",d.mode);if(d.date)form.setValue("preferredDate",d.date)}}catch{}showResume(false)}}>{local("Restore previous service and date","Rétablir le service et la date")}</button><button type="button" className="light" onClick={()=>{showResume(false);try{sessionStorage.removeItem("fmd-preference")}catch{}}}>{local("Discard","Effacer")}</button></div>}
             {bookingOnly && (step===0||step===5) && <><div className="rounded-xl border border-orange-200 bg-orange-50 p-4 my-3"><strong>{local("Book as a guest","Réserver sans compte")}</strong><p>{local("No account needed. Request your service now, approve the quote, then pay by private Stripe link.","Aucun compte requis. Envoyez votre demande, approuvez le devis et payez par lien privé Stripe.")}</p></div><PaymentNotice/></>}
             <Form {...form}>
               <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
@@ -2148,7 +2157,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 {bookingOnly && step === 5 && <dl className="fd-review">{[
                   ["Service", form.getValues("repairType")], ["Details", form.getValues("message")],
                   ["Location", form.getValues("visitMode") === "REMOTE" ? "Remote consultation" : form.getValues("address")],
-                  ["Preferred date", form.getValues("preferredDate") || "To be arranged"],
+                  ["Preferred date", slot || form.getValues("preferredDate") || "To be arranged"],
                   ["Contact", [form.getValues("name"), form.getValues("email"), form.getValues("phone")].join(" · ")]
                 ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>}
                 <input
@@ -2315,6 +2324,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                   </FormItem>
                 )} />
                 </>}
+                {bookingOnly&&step===3&&form.watch("visitMode")==="ONSITE"&&<><Openings date={form.watch("preferredDate")||""} service={form.watch("repairType")} province={form.watch("serviceProvince")||""} fsa={form.watch("serviceFsa")||""} city={form.watch("city")||""} fr={language==="fr"} choose={chooseSlot}/>{!showInternationalRequestDetails&&<label>{local("Priority","Priorité")}<select {...form.register("urgency")}><option value="Standard">Standard</option><option value="Same-day if available">{local("Same day if available","Aujourd’hui si possible")}</option><option value="Emergency">{local("Emergency repair","Réparation urgente")}</option></select></label>}</>}
                 {(!bookingOnly || step === 3) && <>
                 <FormField control={form.control} name="preferredDate" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Preferred Date","Date souhaitée")}</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
                 </>}
@@ -2455,7 +2465,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   if (bookingOnly) {
     const request = <>
 
-    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("No payment is taken when you request a service. Review your quote first. Once you accept, pay the agreed deposit or invoice balance through Stripe using your private payment link or customer account. We’ll confirm your appointment separately.","Aucun paiement à cette étape. Vérifiez et acceptez le devis, puis réglez l’acompte convenu ou le solde via Stripe avec votre lien privé ou votre compte. Nous confirmerons votre rendez-vous séparément.")}</p>{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
+    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("No payment is taken when you request a service. Choose a fixed price if offered or review your quote first. Once you accept, pay the agreed deposit or invoice balance through Stripe using your private payment link or customer account. We’ll confirm your appointment separately.","Aucun paiement à cette étape. Choisissez un forfait disponible ou acceptez le devis, puis réglez l’acompte convenu ou le solde via Stripe avec votre lien privé ou votre compte. Nous confirmerons votre rendez-vous séparément.")}</p>{confirmation.tracking&&<VisitTools short token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/>}{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
     <div className="fd-wizard fd-bound">
       {!selectedArea && <aside className="booking-reasons">
         <h2>{local("Why book with FixMyDoor?","Pourquoi choisir FixMyDoor?")}</h2>

@@ -98,6 +98,8 @@ registerCompliance(app,staffAuth);
 const { inbox } = await import("../server/inbox.ts");
 app.use("/api/admin/inbox",staffAuth,inbox(true));
 registerCommercial(app, staffAuth);
+const {registerDesk,canMove,reconcile}=await import("../server/service-desk.ts");
+registerDesk(app,staffAuth);
 const {registerOperations,processBilling}=await import("../server/operations.ts");
 registerOperations(app,staffAuth);
 process.env.SESSION_SECRET="synthetic-test-only-secret-not-for-live-use";
@@ -501,6 +503,39 @@ test("customer, organization, technician, AI and membership portal workflows enf
     await prisma.invoice.delete({where:{id:i.id}});
   });
 
+  await t.test("service desk protects fixed pricing, messages, reconciliation and scheduling boundaries",async()=>{
+    assert.equal(canMove(new Date(86400000),0),true);
+    assert.equal(canMove(new Date(86399999),0),false);
+    const desk="/api/admin/service-desk";
+    assert.equal((await call(desk)).status,401);
+    const token="test-guest-fixed-service";
+    const booking=await prisma.booking.create({data:{customerToken:token,name:"Guest",phone:"5145550163",email:"guest@example.invalid",address:"",repairType:"door-repair",visitMode:"REMOTE"}});
+    const request=(action,more={})=>call("/api/visit",{method:"POST",body:{token,action,...more}});
+    assert.equal((await request("view",{token:"unrelated-token-1234"})).status,409);
+    assert.equal((await request("move",{date:"2099-01-01"})).status,409);
+    assert.equal((await request("refund",{message:"Please review"})).status,200);
+    const message=(await call(desk,{staff:true})).data.threads[0];
+    assert.equal((await call(desk,{staff:true,method:"POST",body:{action:"reply",id:message.id,text:"Review pending"}})).status,204);
+    assert.equal((await request("view")).data.messages.at(-1).text,"Review pending");
+    const previous={...process.env};
+    const key="rk_live_"+"a".repeat(30),signing="whsec_"+"a".repeat(24);
+    const env={NODE_ENV:"production",RAILWAY_SERVICE_ID:"3f70cb91-a528-4931-80b3-5b2e47839a48",RAILWAY_ENVIRONMENT_ID:"29134135-d1e0-4cc7-a9c2-3d376c692b74",FMD_STRIPE_LIVE:JSON.stringify({key,signing}),FMD_BILLING_LIVE:JSON.stringify({key,signing,smallSupplier:true,taxCode:"txcd_12345678",products:{essential:"prod_a",premium:"prod_b",landlord:"prod_c",commercial:"prod_d"}})};
+    Object.assign(process.env,env);
+    try{
+      const rate=(await request("view")).data.rate;
+      assert.equal(rate.cents,4900);
+      assert.equal((await request("buy",{rate:{...rate,cents:1e3}})).status,409);
+      assert.match((await request("buy",{rate})).data.pay,/^\/api\/pay-service#/);
+      assert.equal((await request("buy",{rate})).status,409);
+      const i=await prisma.invoice.findFirstOrThrow({where:{quote:{bookingId:booking.id}}});
+      const a=await prisma.paymentAttempt.create({data:{invoiceId:i.id,cents:4900,requestKey:"desk",provider:"STRIPE",checkoutSessionId:"cs_live_desk"}});
+      const mock=n=>async()=>Response.json({id:a.checkoutSessionId,amount_total:n,currency:"cad",metadata:{fixmydoor:a.id},client_reference_id:a.id,livemode:true,status:"complete",payment_status:"paid",payment_intent:"pi_desk"});
+      await reconcile(key,mock(1));
+      assert.equal((await prisma.invoice.findUnique({where:{id:i.id}})).paidCents,0);
+      await reconcile(key,mock(4900));
+      assert.equal((await prisma.invoice.findUnique({where:{id:i.id}})).paidCents,4900);
+    }finally{for(const k in env)if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k]}
+  });
   await t.test("executive alerts retry only the failed recipient", async()=>{
     const {alertManagers,handleNotice}=await import("../server/booking-alerts.ts");
     const {emailService}=await import("../server/email.ts");

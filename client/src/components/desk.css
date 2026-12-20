@@ -1,0 +1,82 @@
+.desk {
+  max-width: 860px;
+  margin: 16px auto;
+  color: #442512;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.desk h1 {
+  font-size: clamp(24px, 4vw, 34px);
+  font-weight: 800;
+}
+.desk h3 {
+  font-weight: 750;
+  font-size: 18px;
+}
+.desk article {
+  padding: clamp(14px, 3vw, 24px);
+  margin: 14px 0;
+  border: 1px solid #e5d5c6;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 4px 16px #63300009;
+}
+.desk p {
+  margin: 10px 0;
+}
+.desk nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.desk button,
+.desk a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: #a9390b;
+  color: white;
+  font-weight: 700;
+  margin: 4px 0;
+  white-space: normal;
+}
+.desk button.light,
+.desk a {
+  background: #fff0dc;
+  color: #752800;
+}
+.desk input:not([type="checkbox"]),
+.desk textarea,
+.desk select {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  background: white;
+  font-size: 16px;
+  border: 1px solid #cbab90;
+  border-radius: 10px;
+  padding: 10px;
+  margin: 8px 0;
+}
+.desk label {
+  display: block;
+  margin: 12px 0;
+}
+.desk small {
+  font-weight: 700;
+  color: #895022;
+}
+.desk button:disabled {
+  opacity: 0.6;
+}
+@media print {
+  body:has(.desk) :is(header, nav, aside, .desk button, .mg-bottom) {
+    display: none !important;
+  }
+  .desk article {
+    break-inside: avoid;
+  }
+}

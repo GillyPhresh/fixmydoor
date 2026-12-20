@@ -1,0 +1,553 @@
+import { useEffect, useState } from "react";
+import axios from "axios";
+import "./desk.css";
+const cad = (n: number) => "CA$" + (n / 100).toFixed(2);
+type Rate = { code: string; scope: string; cents: number; enabled: boolean };
+type Visit = {
+  zone: string;
+  pay?: string;
+  rate?: Rate;
+  start?: string;
+  end?: string;
+  movable: boolean;
+  eta?: string;
+  slots: string[];
+  messages: { staff: boolean; text: string; action: string }[];
+};
+export function VisitTools({
+  token,
+  fr = false,
+  short = false,
+}: {
+  token: string;
+  fr?: boolean;
+  short?: boolean;
+}) {
+  const t = (a: string, b: string) => (fr ? b : a);
+  const [v, set] = useState<Visit>(),
+    [date, day] = useState(""),
+    [note, say] = useState(""),
+    [busy, lock] = useState(false);
+  async function refresh(d = date) {
+    const r = await axios.post("/api/visit", {
+      token,
+      action: "view",
+      date: d || undefined,
+    });
+    set(r.data);
+  }
+  useEffect(() => {
+    if (token)
+      refresh().catch(() =>
+        say(
+          t("Visit tools unavailable. Please refresh.", "Actualisez la page.")
+        )
+      );
+  }, [token]);
+  async function run(action: string, more: object) {
+    lock(true);
+    say("");
+    try {
+      const r = await axios.post("/api/visit", { token, action, ...more });
+      if (r.data.pay) {
+        location.assign(r.data.pay);
+        return;
+      }
+      say(
+        action === "move"
+          ? t("Visit rescheduled.", "Visite déplacée.")
+          : t("Sent to management for review.", "Transmis à la direction.")
+      );
+      await refresh();
+    } catch {
+      say(
+        t(
+          "Check the details and refresh before retrying.",
+          "Vérifiez les détails et actualisez la page."
+        )
+      );
+    } finally {
+      lock(false);
+    }
+  }
+  if (!v) return <p role="status">{note}</p>;
+  if (short && !v.pay && !v.rate) return null;
+  const fmt = (s: string) =>
+    new Date(s).toLocaleString(fr ? "fr-CA" : "en-CA", {
+      timeZone: v.zone,
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  const cal = (s: string) => s.replace(/[-:]/g, "").slice(0, 15) + "Z";
+  return (
+    <section className="desk">
+      {v.rate && (
+        <article>
+          <small>{t("Fixed price · Optional", "Prix fixe · Facultatif")}</small>
+          <h3>{v.rate.scope}</h3>
+          <p>
+            {t(
+              "Only the work listed above is included. We confirm the appointment separately. Cancellations and refunds require review.",
+              "Seul le service décrit est inclus. Rendez-vous confirmé séparément. Annulations et remboursements sur demande."
+            )}
+          </p>
+          <button disabled={busy} onClick={() => run("buy", { rate: v.rate })}>
+            {t("Accept & continue", "Accepter et continuer")} ·{" "}
+            {cad(v.rate.cents)}
+          </button>
+        </article>
+      )}
+      {v.pay && (
+        <a href={v.pay}>{t("View payment or receipt", "Paiement ou reçu")}</a>
+      )}
+      {!short && (
+        <>
+          {v.start && v.end && (
+            <article>
+              <h3>
+                {fmt(v.start)} · {v.zone}
+              </h3>
+              {v.eta && (
+                <strong>
+                  {t("Estimated arrival", "Arrivée prévue")} · {fmt(v.eta)}
+                </strong>
+              )}
+              <p>
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    "https://calendar.google.com/calendar/render?action=TEMPLATE&text=FixMyDoor&dates=" +
+                    cal(v.start) +
+                    "/" +
+                    cal(v.end)
+                  }
+                >
+                  {t("Add to Google Calendar", "Ajouter à Google Agenda")}
+                </a>
+              </p>
+              {v.movable && (
+                <>
+                  <label>
+                    {t(
+                      "Reschedule free at least 24 hours ahead",
+                      "Déplacement gratuit au moins 24 h à l’avance"
+                    )}
+                    <input
+                      type="date"
+                      disabled={busy}
+                      value={date}
+                      onChange={async e => {
+                        const d = e.target.value;
+                        day(d);
+                        lock(true);
+                        say("");
+                        try {
+                          await refresh(d);
+                        } catch {
+                          day("");
+                          say("Unavailable");
+                        } finally {
+                          lock(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  {date && !busy && !v.slots.length && (
+                    <p>
+                      {t(
+                        "No openings. Try another day.",
+                        "Aucune disponibilité. Essayez une autre date."
+                      )}
+                    </p>
+                  )}
+                  {date &&
+                    v.slots.map(s => (
+                      <button
+                        key={s}
+                        disabled={busy}
+                        onClick={() =>
+                          confirm(
+                            t("Move visit to ", "Déplacer la visite au ") +
+                              fmt(s) +
+                              "?"
+                          ) &&
+                          run("move", { date, start: s, previous: v.start })
+                        }
+                      >
+                        {fmt(s)}
+                      </button>
+                    ))}
+                </>
+              )}
+            </article>
+          )}
+          <article>
+            <h3>{t("Messages & changes", "Messages et modifications")}</h3>
+            {v.messages.map((m, i) => (
+              <p key={i}>
+                <b>
+                  {m.staff ? "FixMyDoor" : t("You", "Vous")} · {m.action}
+                </b>
+                <br />
+                {m.text}
+              </p>
+            ))}
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                void run(String(f.get("action")), { message: f.get("text") });
+              }}
+            >
+              <select name="action" aria-label="Request">
+                <option value="message">
+                  {t("Message management", "Message à la direction")}
+                </option>
+                <option value="cancel">
+                  {t("Request cancellation", "Demander une annulation")}
+                </option>
+                <option value="refund">
+                  {t("Request refund", "Demander un remboursement")}
+                </option>
+              </select>
+              <textarea
+                required
+                name="text"
+                maxLength={500}
+                placeholder={t(
+                  "How can we help? Leave out payment details.",
+                  "Votre demande, sans données bancaires."
+                )}
+              />
+              <button disabled={busy}>
+                {t("Send for review", "Envoyer pour examen")}
+              </button>
+            </form>
+            <button
+              className="light"
+              onClick={() => refresh().catch(() => say("Unavailable"))}
+            >
+              {t("Check replies", "Actualiser")}
+            </button>
+          </article>
+        </>
+      )}
+      <p role="status">{note}</p>
+    </section>
+  );
+}
+type Report = {
+  prices: Rate[];
+  threads: { id: string; entityId: string; text: string; action: string }[];
+  alerts: {
+    id: string;
+    status: string;
+    state: string;
+    bookingId: string;
+    createdAt: string;
+    attempts: number;
+  }[];
+  payments: {
+    id: string;
+    paymentIntentId: string;
+    status: string;
+    cents: number;
+    refundedCents: number;
+    invoice: { id: string; customerName: string; number: string };
+  }[];
+  events: { id: string; entityId: string; action: string }[];
+};
+export function Desk() {
+  const [data, set] = useState<Report>(),
+    [tab, pick] = useState("Inbox"),
+    [note, say] = useState(""),
+    [busy, lock] = useState(false);
+  const url = "/api/admin/service-desk";
+  const refresh = () =>
+    axios
+      .get(url)
+      .then(r => set(r.data))
+      .catch(() => say("Sign in again or refresh."));
+  useEffect(() => {
+    void refresh();
+    const i = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 30000);
+    return () => clearInterval(i);
+  }, []);
+  async function save(body: object) {
+    lock(true);
+    try {
+      await axios.post(url, body);
+      say("Saved");
+      await refresh();
+    } catch {
+      say("Check your entry or refresh the record.");
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <main className="desk">
+      <h1>Service desk</h1>
+      <nav>
+        {["Inbox", "Prices", "Payments", "Alerts"].map(x => (
+          <button
+            key={x}
+            className={tab === x ? "" : "light"}
+            onClick={() => {
+              pick(x);
+              say("");
+            }}
+          >
+            {x}
+          </button>
+        ))}
+      </nav>
+      <p role="status">{note}</p>
+      {data &&
+        tab === "Prices" &&
+        data.prices.map(r => (
+          <article key={JSON.stringify(r)}>
+            <h3>{r.code}</h3>
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                void save({
+                  action: "price",
+                  rate: {
+                    code: r.code,
+                    cents: Math.round(Number(f.get("price")) * 100),
+                    scope: f.get("scope"),
+                    enabled: f.has("enabled"),
+                  },
+                });
+              }}
+            >
+              <label>
+                Included work · English / French
+                <textarea
+                  name="scope"
+                  minLength={8}
+                  maxLength={180}
+                  required
+                  defaultValue={r.scope}
+                />
+              </label>
+              <label>
+                Price in CAD
+                <input
+                  required
+                  type="number"
+                  name="price"
+                  min="5"
+                  max="5000"
+                  step=".01"
+                  defaultValue={r.cents / 100}
+                />
+              </label>
+              <label>
+                <input
+                  name="enabled"
+                  type="checkbox"
+                  defaultChecked={r.enabled}
+                />{" "}
+                Offer immediate payment
+              </label>
+              <button disabled={busy}>Save pricing</button>
+            </form>
+          </article>
+        ))}
+      {data && tab === "Inbox" && (
+        <>
+          <article>
+            <h3>Missed call</h3>
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                void save({
+                  action: "callback",
+                  phone: new FormData(e.currentTarget).get("phone"),
+                });
+              }}
+            >
+              <input
+                name="phone"
+                type="tel"
+                required
+                placeholder="Caller’s phone"
+              />
+              <button disabled={busy}>Create callback task</button>
+            </form>
+            <a href="/admin?tab=business#Tasks">Open tasks</a>
+          </article>
+          {!data.threads.length && <p>No guest messages yet.</p>}
+          {data.threads.map(m => (
+            <article key={m.id}>
+              <small>{m.action}</small>
+              <p>{m.text}</p>
+              <a href={"/admin?tab=jobs&booking=" + m.entityId}>Open booking</a>
+              {m.action !== "reply" &&
+                !data.threads.some(t => t.id === "reply-" + m.id) && (
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      void save({
+                        action: "reply",
+                        id: m.id,
+                        text: new FormData(e.currentTarget).get("text"),
+                      });
+                    }}
+                  >
+                    <textarea
+                      required
+                      name="text"
+                      maxLength={500}
+                      placeholder="Reply on the guest tracking page"
+                    />
+                    <button disabled={busy}>Post reply</button>
+                  </form>
+                )}
+            </article>
+          ))}
+        </>
+      )}
+      {data && tab === "Alerts" && (
+        <>
+          <a href="/admin/notify">Test this device</a>
+          <p>
+            Refreshes every 30 seconds. Accepted means the provider accepted
+            delivery.
+          </p>
+          {data.alerts.map(a => (
+            <article key={a.id}>
+              <strong>
+                {a.status} · {a.state}
+              </strong>
+              <p>
+                {new Date(a.createdAt).toLocaleString()} · {a.attempts} attempts
+              </p>
+              <a href={"/admin?tab=jobs&booking=" + a.bookingId}>
+                Review request
+              </a>
+            </article>
+          ))}
+        </>
+      )}
+      {data && tab === "Payments" && (
+        <>
+          <button onClick={() => window.print()}>
+            Print statement / Save PDF
+          </button>
+          <p>
+            Latest 50 Stripe attempts · Review refunds in Stripe. Verified
+            adjustments update the invoice.
+          </p>
+          {data.events.map(e => (
+            <article key={e.id}>
+              <a href={"https://dashboard.stripe.com/disputes/" + e.entityId}>
+                Dispute · {e.action}
+              </a>
+            </article>
+          ))}
+          {data.payments.map(p => (
+            <article key={p.id}>
+              <h3>
+                {p.invoice.customerName} · {cad(p.cents)}
+              </h3>
+              <small>
+                {p.status} · Refunded {cad(p.refundedCents)}
+              </small>
+              <p>
+                <a href={"/admin/commercial#invoice/" + p.invoice.id}>
+                  {p.invoice.number}
+                </a>
+              </p>
+              {p.paymentIntentId && (
+                <a
+                  href={
+                    "https://dashboard.stripe.com/payments/" + p.paymentIntentId
+                  }
+                >
+                  Review payment / full or partial refund ↗
+                </a>
+              )}
+            </article>
+          ))}
+        </>
+      )}
+    </main>
+  );
+}
+
+export function Openings({
+  province,
+  city,
+  fsa,
+  service,
+  date,
+  fr,
+  choose,
+}: {
+  province: string;
+  city: string;
+  fsa: string;
+  service: string;
+  date: string;
+  fr: boolean;
+  choose: (s: string) => void;
+}) {
+  const [list, set] = useState<{ zone: string; slots: string[] }>();
+  const [selected, pick] = useState("");
+  useEffect(() => {
+    let active = true;
+    set(undefined);
+    pick("");
+    choose("");
+    if (date && province && city && fsa.length === 3 && service)
+      axios
+        .post("/api/openings", { province, city, fsa, service, date })
+        .then(r => {
+          if (active) set(r.data);
+        })
+        .catch(() => {
+          if (active) set({ zone: "", slots: [] });
+        });
+    return () => {
+      active = false;
+    };
+  }, [province, city, fsa, service, date]);
+  return (
+    <div className="desk sm:col-span-2">
+      <b>{fr ? "Disponibilités locales" : "Local openings"}</b>
+      <p>
+        {list?.slots.length
+          ? (fr
+              ? "Choisissez une préférence. Confirmation requise."
+              : "Choose a preferred start. We’ll confirm separately.") +
+            " " +
+            list.zone
+          : fr
+            ? "Indiquez la date, la ville, la province et le secteur postal. Sans disponibilité affichée, nous vous contacterons."
+            : "Enter date, city, province and postal prefix. If no times appear, we’ll arrange a time with you."}
+      </p>
+      <nav>
+        {list?.slots.map(t => (
+          <button
+            type="button"
+            key={t}
+            className={t === selected ? "" : "light"}
+            onClick={() => {
+              pick(t);
+              choose(date + " " + t + " " + list.zone);
+            }}
+          >
+            {t}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}

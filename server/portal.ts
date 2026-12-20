@@ -766,7 +766,7 @@ export function registerPortal(
 
   for(const [path,from,to] of [["en-route","SCHEDULED","EN_ROUTE"],["on-site","EN_ROUTE","ON_SITE"],["start","ON_SITE","IN_PROGRESS"]]){
     portal.post("/technician/jobs/:id/"+path,safeRoute(async(req,res)=>{
-      const input=z.object({version:z.number().int().positive(),safe:z.boolean().optional()}).strict().parse(req.body);
+      const input=z.object({version:z.number().int().positive(),eta:z.number().int().min(1).max(240).optional(),safe:z.boolean().optional()}).strict().parse(req.body);
       const account=await accountFor(req);
       deny(account?.kind==="TECHNICIAN" && account.technicianId && (to!=="IN_PROGRESS"||input.safe===true),"Confirm the site is safe before work.");
       const technicianId=account.technicianId;
@@ -777,6 +777,7 @@ export function registerPortal(
         deny(await paymentReady(tx,job.quoteId),"Payment confirmation required. Contact dispatch.");
         deny((await tx.job.updateMany({where,data:{status:to,version:{increment:1}}})).count===1,"Assignment changed.");
         await tx.jobEvent.create({data:{jobId:job.id,status:to,technicianId,actor:account.id}});
+        if(to==="EN_ROUTE"&&input.eta)await tx.auditEvent.create({data:{entityType:'Arrival',entityId:job.id,actorId:technicianId!,actorType:'TECHNICIAN',action:'ETA',metadata:new Date(Date.now()+input.eta*60000).toISOString()}})
         await record(tx,"JOB_"+to,job.id,"technician:"+technicianId,input);
       });
       res.sendStatus(204);

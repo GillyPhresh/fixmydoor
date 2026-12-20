@@ -1,3 +1,4 @@
+import {Desk} from "../components/ServiceDesk";
 import {PasswordInput} from "@/components/Interface";
 import {PhoneAlerts,RequestActions} from "../components/RequestActions";
 import AccountTools from "../components/AccountTools";
@@ -63,6 +64,7 @@ const links = [
   ["Website", "/admin?tab=content", Newspaper],
   ["SMS", "/admin?tab=sms", MessageSquare],
   ["Reminders", "/admin?tab=jobs&flow=REMINDERS", Bell],
+  ["Service desk","/admin?tab=desk",Bell],
   ["Booking alerts", "/admin/notify", Bell],
   ["Settings", "/admin?tab=overview", Settings],
 ] as const;
@@ -381,7 +383,7 @@ export default function Management({ children }: { children?: ReactNode }) {
       </header>
       <div className="mg-body">
         {path==="/admin"&&(!tab||tab==="overview")&&<PhoneAlerts/>}
-        {path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<PhoneAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<PhoneAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (

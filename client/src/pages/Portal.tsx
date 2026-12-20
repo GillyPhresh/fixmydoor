@@ -562,7 +562,10 @@ export default function Portal() {
             {job.technicianResponse==="ACCEPTED" && ["SCHEDULED","EN_ROUTE","ON_SITE"].includes(job.status) && <button className="portal-primary" disabled={busy} onClick={()=>{
               const path=job.status==="SCHEDULED"?"en-route":job.status==="EN_ROUTE"?"on-site":"start";
               if(path==="start"&&!confirm(locale==="fr"?"Zone inspectée et travail sécuritaire ?":"Have you inspected the site and confirmed it is safe to work?"))return;
-              void mutate("/api/portal/technician/jobs/"+job.id+"/"+path,{version:job.version,safe:path==="start"},"Job updated.");
+              const eta=path==="en-route"?prompt(locale==="fr"?"Arrivée estimée en minutes (facultatif)":"Estimated arrival in minutes (optional)"):"";
+              if(eta===null)return;
+              if(eta&&!/^(?:[1-9]|[1-9]\d|1\d\d|2[0-3]\d|240)$/.test(eta))return alert("1 – 240 min");
+              void mutate("/api/portal/technician/jobs/"+job.id+"/"+path,{version:job.version,eta:eta?Number(eta):undefined,safe:path==="start"},"Job updated.");
             }}>{job.status==="SCHEDULED"?(locale==="fr"?"En route":"En route"):job.status==="EN_ROUTE"?(locale==="fr"?"Sur place":"On site"):t("Start work")}</button>}
             {job.status === "IN_PROGRESS" && <form className="portal-form" onSubmit={event => { event.preventDefault(); const f = new FormData(event.currentTarget); void mutate(`/api/portal/technician/jobs/${job.id}/complete`, { version: job.version, workPerformed: f.get("workPerformed"), materials: f.get("materials"), customerSummary: f.get("customerSummary"), labourMinutes: Number(f.get("labourMinutes") || 0) }, "Completion report submitted for staff review."); }}>
               <Field label={t("Work performed")}><textarea name="workPerformed" required minLength={5} maxLength={4000} /></Field><Field label={t("Materials")}><textarea name="materials" maxLength={2000} /></Field><Field label={t("Customer summary")}><textarea name="customerSummary" required minLength={5} maxLength={2000} /></Field><Field label={t("Labour minutes")}><input name="labourMinutes" type="number" required min={1} max={100000} /></Field><button className="portal-primary" disabled={busy}>{t("Submit completion report")}</button>

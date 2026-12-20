@@ -1,3 +1,4 @@
+import {registerDesk} from "./service-desk";
 import {billingAdmin,billingWebhook} from "./memberships";
 import {registerCommand} from "./command";
 import {registerFactor,secondFactor} from "./executive-security";
@@ -1880,6 +1881,7 @@ async function startServer() {
   registerFactor(app,requireAuth,authLimiter);
   registerCommand(app,requireAuth);
   registerOperations(app,requireAuth);
+  registerDesk(app,requireAuth);
   registerEarnings(app,requireAuth);
   billingAdmin(app,requireAuth);
   // Visitor and legacy broadcast endpoints remain disabled.

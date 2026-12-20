@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import express from "express";
-import { verifyStripeTestEvent } from "./stripe-test-events";
+import { signedEnvelope,verifyStripeTestEvent } from "./stripe-test-events";
 import { reconcileStripeTestRefund, settleVerifiedStripeCheckout } from "./stripe-test-settlement";
 
 import { liveStripe, stripeTestWebhookPath, stripeTestWebhookSecret } from "./stripe-test-config";
@@ -22,7 +22,16 @@ export function registerStripeTestWebhook(app: express.Express) {
     }
     let event: ReturnType<typeof verifyStripeTestEvent>;
     try {
-      event = verifyStripeTestEvent(req.body, signature, secret, undefined, live);
+      if(live){
+ const e=signedEnvelope(req.body,signature,secret,undefined,true)
+ if(/^charge\.dispute\.(created|updated|closed)$/.test(e.type)){
+ const d=e.data.object as {id:string;payment_intent:string;status:string}
+ if(/^dp_[a-zA-Z0-9]+$/.test(d.id)&&d.payment_intent&&await prisma.paymentAttempt.count({where:{paymentIntentId:d.payment_intent,provider:"STRIPE"}}))
+ await prisma.auditEvent.upsert({where:{id:e.id},update:{},create:{id:e.id,entityType:"StripeDispute",entityId:d.id,actorType:"SYSTEM",actorId:"stripe",action:d.status}})
+ res.sendStatus(204);return
+ }
+}
+event = verifyStripeTestEvent(req.body, signature, secret, undefined, live);
     } catch {
       res.sendStatus(400);
       return;

@@ -1,3 +1,4 @@
+import {VisitTools} from "../components/ServiceDesk";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useRoute } from "wouter";
@@ -87,7 +88,7 @@ export default function TrackBooking() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {booking.completionSummaries?.map((summary,i)=><div key={i} className="rounded-2xl border border-primary/10 p-4"><h3>Completed work</h3><p>{summary}</p></div>)}
+                  <VisitTools token={token} fr={document.documentElement.lang==="fr"}/>{booking.completionSummaries?.map((summary,i)=><div key={i} className="rounded-2xl border border-primary/10 p-4"><h3>Completed work</h3><p>{summary}</p></div>)}
                   <div className="rounded-2xl border border-primary/10 p-4">
                     <Clock className="mb-2 h-5 w-5 text-primary" />
                     <p className="text-xs font-bold uppercase tracking-[0.22em] text-foreground/50">Request</p>

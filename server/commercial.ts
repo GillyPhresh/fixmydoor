@@ -235,7 +235,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
           throw new Conflict(
             "Select an accepted quotation for this remote request."
           );
-        if (config.requiresPayment && quote.invoice?.status !== "PAID")
+        if ((config.requiresPayment||quote.invoice?.createdBy==="fixed-service") && quote.invoice?.status !== "PAID")
           throw new Conflict(
             "Payment is required before confirming this appointment."
           );
