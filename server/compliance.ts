@@ -93,7 +93,7 @@ export async function notices(db: DB, tech: string, province: string) {
     .filter(r => r.kind === "NOTICE")
     .map(r => ({ ...JSON.parse(r.payload), id: r.id, seen: seen.has(r.id) }));
 }
-const restricted =
+export const restricted =
   /locksmith|rekey|deadbolt|\blocks?\b|cylinder|cylindre|barillet|lock[ -]?(pick|out|repair|install|replacement)|unlock|serrur|déverrouill|access control|contrôle d.accès|alarm|security system|système de sécurité|electric|électri|wiring|câblage|plumb|plomb|\bgas\b|\bgaz\b|hvac|cvac|chauffage|climatisation|fire protection|incendie|structur|construction|renovat|rénovat|roof|toitur|height|hauteur|asbestos|amiante|hazardous|matières dangereuses/i;
 export async function jobScope(db: DB, jobId: string) {
   const job = await db.job.findUnique({

@@ -1,3 +1,4 @@
+import {defaultStaff} from "./montreal";
 import {ready as paymentReady,startPayment} from "./service-pay";
 import {connectKey,onboard} from "./connect";
 import {billingConfig,catalogue,selection,preflight,reserve,manage,launch,returnUrl,stripe} from "./memberships";
@@ -689,7 +690,7 @@ export function registerPortal(
     const customer = await prisma.customer.findUniqueOrThrow({ where: { id: scope.customerId }, select: { name: true, email: true, phone: true } });
     const customerToken = randomBytes(32).toString("base64url");
     const coverage = input.visitMode==="REMOTE" ? "REMOTE" : (await propertyTechnicians(prisma,property,bookingCategory(input.service))).length ? "AVAILABLE":"ENQUIRY";
-    const booking = await prisma.booking.create({ data: { serviceProvince:property.province,serviceFsa:property.postalCode.slice(0,3),name: customer.name, phone: customer.phone, email: customer.email, address: property.address, city: property.city, country: property.country, repairType: input.service, visitMode: input.visitMode, preferredDate: input.preferredDate, message: input.message, customerConsent: false, status: "PENDING", customerToken, clientId: getClientIdForContact({ phone: customer.phone, email: customer.email }), customerId: scope.customerId, propertyId: property.id, requestedByPortalAccountId: account.id } });
+    const booking = await prisma.booking.create({ data: { staffAssigned:defaultStaff({...property,serviceProvince:property.province}),serviceProvince:property.province,serviceFsa:property.postalCode.slice(0,3),name: customer.name, phone: customer.phone, email: customer.email, address: property.address, city: property.city, country: property.country, repairType: input.service, visitMode: input.visitMode, preferredDate: input.preferredDate, message: input.message, customerConsent: false, status: "PENDING", customerToken, clientId: getClientIdForContact({ phone: customer.phone, email: customer.email }), customerId: scope.customerId, propertyId: property.id, requestedByPortalAccountId: account.id } });
     await prisma.auditEvent.create({ data: auditData("portal", account.id, "SERVICE_REQUEST_CREATED", "booking", booking.id, { visitMode: input.visitMode, organizationId: scope.organizationId ?? "" }) });
     if (process.env.NODE_ENV === "production" && !isStagingMode) {
       void alertManagers(booking.id).catch(()=>console.warn("Push unavailable"));

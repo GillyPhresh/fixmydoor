@@ -1,3 +1,4 @@
+import {defaultStaff,ownerSlot} from "./montreal";
 import { bookingCategory, cityKey, provinces, validFsa } from "../shared/regions";
 import { regionalTechnicians } from "./regions";
 export class UnavailableAppointment extends Error {}
@@ -241,6 +242,7 @@ export async function saveBooking(booking: BookingRequest, db: Pick<typeof prism
 
   // Sanitize inputs
   const sanitizedBooking = {
+    staffAssigned:defaultStaff(booking),
     serviceProvince: booking.serviceProvince || null,
     serviceFsa: booking.serviceFsa?.toUpperCase() || null,
     visitMode: booking.visitMode ?? "ONSITE",
@@ -294,9 +296,9 @@ export async function saveManualBooking(booking: ManualBookingRequest): Promise<
   const result = await prisma.$transaction(async tx=>{
     if(appointmentTime) {
       const date = new Date(appointmentTime);
-      if (!Number.isFinite(date.valueOf()) || !["CA","CANADA"].includes(cityKey(booking.country || "Canada")) || !(await regionalTechnicians(tx,{
+      if (!Number.isFinite(date.valueOf()) || !["CA","CANADA"].includes(cityKey(booking.country || "Canada")) || (defaultStaff(booking)?!await ownerSlot(tx,booking,date):!(await regionalTechnicians(tx,{
         province:booking.serviceProvince || "",fsa:booking.serviceFsa || "",city:booking.city || "",category:bookingCategory(booking.repairType)
-      },new Date(Math.max(Date.now(),date.valueOf())))).length) throw new UnavailableAppointment();
+      },new Date(Math.max(Date.now(),date.valueOf())))).length)) throw new UnavailableAppointment();
     }
     // A phone match alone must never expose a booking to an existing portal.
     const customer = await tx.customer.create({data:{
@@ -306,7 +308,7 @@ export async function saveManualBooking(booking: ManualBookingRequest): Promise<
     }});
     return tx.booking.create({
     data: {
-      customerId:customer.id,
+      staffAssigned:defaultStaff(booking),customerId:customer.id,
       serviceProvince:booking.serviceProvince || null,serviceFsa:booking.serviceFsa?.toUpperCase() || null,
       name: booking.name.trim(),
       clientId: getClientIdForContact({ phone: booking.phone, email: booking.email || "" }),

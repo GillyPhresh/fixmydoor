@@ -1,3 +1,4 @@
+import {assignOpen,defaultStaff,ownerSlot} from "./montreal";
 import {registerDesk} from "./service-desk";
 import {billingAdmin,billingWebhook} from "./memberships";
 import {registerCommand} from "./command";
@@ -1877,6 +1878,7 @@ async function startServer() {
     });
   });
 
+  await prisma.$transaction(tx=>assignOpen(tx));
   registerAlerts(app,requireAuth);
   registerFactor(app,requireAuth,authLimiter);
   registerCommand(app,requireAuth);
@@ -2550,9 +2552,18 @@ async function startServer() {
             updateData.serviceFsa=input.data.fsa;
           }
           if(!["CA","CANADA"].includes(cityKey(p?.country || current.country || "Canada"))) return null;
+          const address={...current,city:p?.city||String(updateData.city||current.city||""),serviceProvince:p?.province||String(updateData.serviceProvince||current.serviceProvince||""),serviceFsa:p?.postalCode.slice(0,3)||String(updateData.serviceFsa||current.serviceFsa||""),country:p?.country||current.country};
+          const staff=updateData.staffAssigned??current.staffAssigned??defaultStaff(address);
+          if(staff==="Richard" && defaultStaff(address)){
+            if(!await ownerSlot(tx,address,new Date(appointment||Date.now()))){
+              conflict="Check the Montréal postal code and service restrictions. Richard needs a free two-hour window in an unsuspended area.";return null;
+            }
+            updateData.staffAssigned="Richard";
+          } else {
           const matches = await regionalTechnicians(tx,{province:p?.province || String(updateData.serviceProvince||current.serviceProvince||""),city:p?.city || String(updateData.city||current.city||""),
             fsa:p?.postalCode.slice(0,3) || String(updateData.serviceFsa||current.serviceFsa||""),category:bookingCategory(current.repairType)},appointment&&Date.parse(appointment)>Date.now()?new Date(appointment):new Date());
           if(!matches.length){conflict="No eligible technician matches this service area and date. Check the province, postal code, active coverage and technician qualifications before confirming.";return null;}
+          }
         }
         const saved = await tx.booking.update({where:{id},data:updateData as any});
         if (requestedEmailOptOut !== undefined) {

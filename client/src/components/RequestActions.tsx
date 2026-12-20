@@ -63,14 +63,14 @@ export function PhoneAlerts() {
       if(sub && actual && String(new Uint8Array(actual))!==String(expected)){
         set("Off");say("Your saved subscription needs updating. Enable alerts again.");return;
       }
-      set(
-        sub &&
-          Notification.permission === "granted" &&
-          (await axios.post(url, { ...sub.toJSON(), action: "check" }))
-            .data.enabled
-          ? "On"
-          : "Off"
-      );
+      if(!sub||Notification.permission!=="granted"){set("Off");return}
+      const check=(await axios.post(url,{...sub.toJSON(),action:"check"})).data;
+      set(check.enabled?"On":"Off");
+      if(check.enabled&&check.latest){
+        const state=check.latest.state;
+        const result=state==="received"?"Notification posted on this device":state==="awaiting"||state==="queued"?"Delivery pending":"Device receipt unavailable. Send a test or reconnect alerts.";
+        say("Last booking · "+new Date(check.latest.at).toLocaleString()+" · "+result);
+      }
     })().catch(() => set("Unavailable"));
   }, []);
   async function action(mode: string) {
@@ -135,7 +135,7 @@ export function PhoneAlerts() {
         say("Test accepted. Waiting for confirmation from this device.");
       }
       if (mode === "test")
-        say("Push service accepted the test. Check your notifications.");
+        say("Waiting for this phone to confirm. If no banner appears, reconnect alerts.");
     } catch (error: any) {
       if (error.response?.status === 404 || mode==="repair") set("Off");
       say(
@@ -279,6 +279,7 @@ export function RequestActions({ id }: { id: string }) {
               {row.status.replace("_", " ")}
             </small>
             <h1>{row.name}</h1>
+            {row.staffAssigned && <strong>Assigned staff · {row.staffAssigned==="Richard"?"Richard Ampofo":row.staffAssigned}</strong>}
             <p>
               <MapPin size={17} />
               {[row.address, row.city, row.serviceProvince, row.serviceFsa]

@@ -1,4 +1,4 @@
-const CACHE_NAME = "fixmydoor-v16";
+const CACHE_NAME = "fixmydoor-v17";
 const URLS_TO_CACHE = [
   "/portal-offline.html", "/shift-v1.js",
   "/manifest.json",
@@ -89,15 +89,18 @@ function requestUrl(id){
  return typeof id==="string"&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"/admin?tab=jobs&booking="+encodeURIComponent(id):"/admin";
 }
 self.addEventListener("push",event=>{
- let id;
- try{id=event.data.json().booking}catch{}
+ let id,notice,proof;
+ try{({booking:id,notice,proof}=event.data.json())}catch{}
  const booking=requestUrl(id)!=="/admin";
  event.waitUntil((async()=>{
  await self.registration.showNotification("FixMyDoor Services",{
   body:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
-  badge:"/icons/fixmydoor-app-96.png",renotify:booking,requireInteraction:booking,
+  badge:"/icons/fixmydoor-app-96.png",silent:false,
   icon:"/icons/fixmydoor-app-192.png",tag:booking?"request-"+id:"test",data:{id}
  });
+ if(booking&&/^[a-f0-9]{64}$/.test(notice)&&/^[a-f0-9]{64}$/.test(proof)){
+   try{await fetch("/api/push/received",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({notice,proof})})}catch{}
+ }
  if(!booking){
    for(const tab of await self.clients.matchAll({type:"window",includeUncontrolled:true})){
      if(new URL(tab.url).pathname.startsWith("/admin"))tab.postMessage({type:"FMD_TEST_RECEIVED"});
