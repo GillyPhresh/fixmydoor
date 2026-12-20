@@ -1,0 +1,72 @@
+.client-bell {
+  display: inline-flex;
+  align-items: center;
+}
+.client-bell button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #dfc6ad;
+  border-radius: 12px;
+  color: #592e12;
+  background: #fffaf5;
+  font-weight: 650;
+}
+.client-bell dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(380px, 92vw);
+  max-height: 85dvh;
+  padding: 20px;
+  border: 0;
+  border-radius: 18px;
+  text-align: left;
+  color: #421f0d;
+  background: white;
+  overflow: auto;
+}
+.client-bell dialog::backdrop {
+  background: #28130688;
+}
+.client-bell dialog button:first-child {
+  float: right;
+}
+.client-bell dialog button:not(:first-child) {
+  background: #a83608;
+  color: white;
+  width: 100%;
+}
+.client-bell dialog h2 {
+  font-size: 21px;
+  line-height: 44px;
+}
+.client-bell dialog p {
+  margin: 14px 0;
+  line-height: 1.5;
+  font-size: 16px;
+}
+@media (max-width: 480px) {
+  .portal-header-actions {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .mg .mg-bar > a[href="/admin"] {
+    min-width: 0;
+  }
+  .mg .mg-bar > a[href="/admin/notify"] {
+    min-width: 40px;
+  }
+}
+@media (max-width: 360px) {
+  .mg .mg-bar > a[href="/admin"] .fd-wordmark {
+    font-size: 12px;
+  }
+  .mg .mg-bar > a[href="/admin"] .fd-wordmark strong {
+    font-size: 14px;
+  }
+}

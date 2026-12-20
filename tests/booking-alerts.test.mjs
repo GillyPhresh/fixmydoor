@@ -121,3 +121,25 @@ test("booking push receipt is sent only after posting and carries no booking det
   await task;
   assert.deepEqual(calls,["posted",["/api/push/received","omit",{notice,proof}]]);
 });
+
+test("client push routes to the client portal and never includes customer data",async()=>{
+  const listeners={};let task,notification,opened;
+  const self={location:{origin:"https://www.fixmydoor.ca"},clients:{matchAll:async()=>[],openWindow:async url=>opened=url},addEventListener:(k,f)=>listeners[k]=f,registration:{showNotification:async(_,options)=>notification=options}};
+  vm.runInNewContext(fs.readFileSync("client/public/sw.js","utf8"),{self,URL});
+  const waitUntil=p=>task=p;
+  listeners.push({data:{json:()=>({client:true,status:"CONFIRMED",name:"Private"})},waitUntil});
+  await task;
+  assert.match(notification.body,/appointment is confirmed/);
+  assert.ok(!JSON.stringify(notification).includes("Private"));
+  listeners.notificationclick({notification:{...notification,close(){}},waitUntil});
+  await task;
+  assert.equal(opened,"https://www.fixmydoor.ca/portal#portal-bookings");
+  listeners.notificationclick({notification:{data:{client:true,guest:"d".repeat(64)},close(){}},waitUntil});
+  await task;
+  assert.equal(opened,"https://www.fixmydoor.ca/api/client-push/open/"+"d".repeat(64));
+});
+test("preferred calendar day never shifts with browser zone",async()=>{
+ const {preferred}=await import("../client/src/components/bookingDates.ts");
+ assert.match(preferred("2027-01-05"),/Jan.*5.*2027/);
+ assert.match(preferred("2026-12-22 09:00"),/22.*09:00/);
+});

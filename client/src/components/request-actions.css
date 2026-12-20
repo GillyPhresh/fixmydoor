@@ -120,3 +120,7 @@ form:has(#manual-booking-name) :is(input:not([type="checkbox"]),select,button[ro
 }
 form:has(#manual-booking-name) button[type="submit"] {background:#ac3608;color:white;min-height:46px}
 form:has(#manual-booking-name) .grid>* {min-width:0}
+
+.mg .request-review form{grid-template-columns:minmax(0,1fr);min-width:0}
+.mg .request-review input[type="datetime-local"]{max-width:100%;appearance:none;display:block}
+.mg .request-review input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}

@@ -1,3 +1,4 @@
+import { registerClient, queueClient, eligible } from "./client-alerts";
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash, createHmac, ECDH } from "node:crypto";
@@ -9,7 +10,7 @@ import { isStagingMode } from "./staging";
 import { emailService } from "./email";
 import { toBooking } from "./bookings";
 const push = createRequire(import.meta.url)("web-push");
-const live = () =>
+export const live = () =>
   process.env.NODE_ENV === "production" &&
   !isStagingMode &&
   process.env.RAILWAY_SERVICE_ID === "3f70cb91-a528-4931-80b3-5b2e47839a48";
@@ -47,7 +48,8 @@ export function validEndpoint(endpoint: unknown) {
 }
 async function deliver(
   device: { endpoint: string; keys: string; adminId: string; stamp: string },
-  booking?: string, notice?: string
+  booking?: string,
+  notice?: string
 ) {
   const vapid = keys();
   if (!vapid || !validEndpoint(device.endpoint)) return false;
@@ -73,10 +75,13 @@ async function deliver(
     try {
       await push.sendNotification(
         { endpoint: device.endpoint, keys: JSON.parse(device.keys) },
-        JSON.stringify({ booking: booking || null, notice, proof:notice ? receipt(notice,vapid.privateKey):undefined }),
+        JSON.stringify({
+          booking: booking || null,
+          notice,
+          proof: notice ? receipt(notice, vapid.privateKey) : undefined,
+        }),
         {
-          ...(booking?{topic:createHash("sha256").update("booking:"+booking).digest("base64url").slice(0,32)}:{}),
-          TTL: booking?3600:120,
+          TTL: booking ? 3600 : 120,
           urgency: "high",
           timeout: 9000,
           vapidDetails: { subject: "mailto:booking@fixmydoor.ca", ...vapid },
@@ -84,7 +89,10 @@ async function deliver(
       );
       return true;
     } catch (e: any) {
-      console.warn("Management push attempt failed",Number(e.statusCode)||"network");
+      console.warn(
+        "Management push attempt failed",
+        Number(e.statusCode) || "network"
+      );
       if ([404, 410].includes(e.statusCode))
         await prisma.managementDevice.deleteMany({ where });
       if (e.statusCode && e.statusCode < 500 && e.statusCode !== 429) break;
@@ -94,41 +102,167 @@ async function deliver(
   console.warn("Management push not accepted");
   return false;
 }
-const receipt=(id:string,key:string)=>createHmac("sha256",key).update("push-receipt:"+id).digest("hex");
-const digest = (value:string)=>createHash("sha256").update(value).digest("hex");
+const receipt = (id: string, key: string) =>
+  createHmac("sha256", key)
+    .update("push-receipt:" + id)
+    .digest("hex");
+const digest = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
+export async function retryClientEmail(bookingId: string) {
+  if (!live()) return;
+  const id = digest("client-email:" + bookingId);
+  await prisma.bookingNotice.upsert({
+    where: { id },
+    create: {
+      id,
+      bookingId,
+      status: "CLIENT_EMAIL",
+      nextAt: new Date(Date.now() + 60000),
+    },
+    update: {},
+  });
+}
 export async function alertManagers(bookingId: string) {
   if (!live()) return;
-  const devices = await prisma.managementDevice.findMany({select:{endpoint:true,stamp:true}});
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  if (!booking) return;
+  const devices = await prisma.managementDevice.findMany({
+    select: { endpoint: true, stamp: true },
+  });
   const targets = [
-    ...Array.from(managers.keys(),email=>["EXEC_EMAIL",digest(email)]),
-    ...devices.map(d=>["EXEC_PUSH",digest(d.endpoint+"|"+d.stamp)])
+    ...Array.from(managers.keys(), email => ["EXEC_EMAIL", digest(email)]),
+    ...devices.map(d => ["EXEC_PUSH", digest(d.endpoint + "|" + d.stamp)]),
   ];
   // Each destination retries independently. Never store subscription URLs in the activity log.
-  const jobs = targets.map(([status,target])=>({
-    bookingId,status,id:digest(bookingId+"|"+status+"|"+target)
+  const jobs = targets.map(([status, target]) => ({
+    bookingId,
+    status,
+    id: digest(bookingId + "|" + status + "|" + target),
   }));
-  await prisma.$transaction(jobs.map(data=>prisma.bookingNotice.upsert({where:{id:data.id},create:data,update:{}})));
-  await Promise.all(jobs.map(job=>handleNotice(job.id)));
+  await prisma.$transaction(
+    jobs.map(data =>
+      prisma.bookingNotice.upsert({
+        where: { id: data.id },
+        create: data,
+        update: {},
+      })
+    )
+  );
+  await Promise.all([
+    queueClient(booking, "NEW"),
+    ...jobs.map(job => handleNotice(job.id)),
+  ]);
 }
-async function sendManager(job:{id:string;bookingId:string;status:string}){
-  const matches=(target:string)=>job.id===digest(job.bookingId+"|"+job.status+"|"+digest(target));
-  if(job.status==="EXEC_EMAIL"){
-    const email=Array.from(managers.keys()).find(matches);
-    return email ? emailService.sendExecutiveAlert(email,job.bookingId,job.id) : null;
+async function sendManager(job: {
+  id: string;
+  bookingId: string;
+  status: string;
+}) {
+  const matches = (target: string) =>
+    job.id === digest(job.bookingId + "|" + job.status + "|" + digest(target));
+  if (job.status === "EXEC_EMAIL") {
+    const email = Array.from(managers.keys()).find(matches);
+    return email
+      ? emailService.sendExecutiveAlert(email, job.bookingId, job.id)
+      : null;
   }
-  const device=(await prisma.managementDevice.findMany()).find(d=>matches(d.endpoint+"|"+d.stamp));
-  return device ? deliver(device,job.bookingId,job.id) : null;
+  const device = (await prisma.managementDevice.findMany()).find(d =>
+    matches(d.endpoint + "|" + d.stamp)
+  );
+  return device ? deliver(device, job.bookingId, job.id) : null;
 }
 export function registerAlerts(app: Express, auth: RequestHandler) {
-  app.post("/api/push/received",rateLimit({windowMs:60000,max:120}),async(req,res,next)=>{
-    try{
-      const {notice,proof}=req.body??{};
-      const key=keys()?.privateKey;
-      if(!key||typeof notice!=="string"||!/^([0-9a-f]{64})$/.test(notice)||receipt(notice,key)!==proof)return res.sendStatus(400);
-      await prisma.bookingNotice.updateMany({where:{id:notice,status:"EXEC_PUSH",attempts:{gt:0}},data:{state:"received"}});
-      res.sendStatus(204);
-    }catch(e){next(e)}
+  app.get("/api/client-push/open/:id", async (req, res, next) => {
+    try {
+      res.set("Cache-Control", "private,no-store");
+      const token = req.headers.cookie?.match(
+        /(?:^|; *)fmd_visit=([A-Za-z0-9_-]{20,80})(?:;|$)/
+      )?.[1];
+      const b =
+        token &&
+        (await prisma.booking.findUnique({
+          where: { customerToken: token },
+          select: { id: true },
+        }));
+      if (
+        !b ||
+        !(await prisma.clientDevice.count({
+          where: { id: req.params.id, bookingId: b.id },
+        }))
+      ) {
+        res
+          .status(403)
+          .type("text")
+          .send(
+            "Please open the private tracking link in your FixMyDoor email. / Ouvrez le lien de suivi dans votre courriel FixMyDoor."
+          );
+        return;
+      }
+      res.redirect("/track/" + token);
+    } catch (e) {
+      next(e);
+    }
   });
+  app.get("/api/client-push/key", (_req, res) =>
+    res
+      .set("Cache-Control", "no-store")
+      .json({ publicKey: keys()?.publicKey ?? null })
+  );
+  app.post(
+    "/api/client-push/guest",
+    rateLimit({ windowMs: 60000, max: 20 }),
+    async (req, res, next) => {
+      try {
+        const token = req.body?.token;
+        if (
+          !live() ||
+          typeof token !== "string" ||
+          token.length < 20 ||
+          token.length > 80
+        )
+          return res.sendStatus(400);
+        const b = await prisma.booking.findUnique({
+          where: { customerToken: token },
+          select: { id: true },
+        });
+        if (!b) return res.sendStatus(404);
+        await registerClient(req, res, { bookingId: b.id }, validEndpoint);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+  app.post(
+    "/api/push/received",
+    rateLimit({ windowMs: 60000, max: 120 }),
+    async (req, res, next) => {
+      try {
+        const { notice, proof } = req.body ?? {};
+        const key = keys()?.privateKey;
+        if (
+          !key ||
+          typeof notice !== "string" ||
+          !/^([0-9a-f]{64})$/.test(notice) ||
+          receipt(notice, key) !== proof
+        )
+          return res.sendStatus(400);
+        await prisma.bookingNotice.updateMany({
+          where: {
+            id: notice,
+            OR: [
+              { status: "EXEC_PUSH" },
+              { status: { startsWith: "CLIENT_PUSH:" } },
+            ],
+            attempts: { gt: 0 },
+          },
+          data: { state: "received" },
+        });
+        res.sendStatus(204);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
   const limited = rateLimit({ windowMs: 60000, max: 12 });
   app.get("/api/admin/devices", auth, (req, res) => {
     res.set("Cache-Control", "private,no-store");
@@ -152,11 +286,28 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
           where: { endpoint, adminId, stamp },
         });
         if (action === "check") {
-          if(!found)return res.json({enabled:false});
-          const current=JSON.parse(found.keys);
-          const target=digest(endpoint+"|"+stamp);
-          const latest=(await prisma.bookingNotice.findMany({where:{status:"EXEC_PUSH"},orderBy:{createdAt:"desc"},take:100,select:{id:true,bookingId:true,state:true,createdAt:true}})).find(n=>n.id===digest(n.bookingId+"|EXEC_PUSH|"+target));
-          return res.json({enabled:!pair||(current.auth===pair.auth&&current.p256dh===pair.p256dh),latest:latest&&{state:latest.state,at:latest.createdAt}});
+          if (!found) return res.json({ enabled: false });
+          const current = JSON.parse(found.keys);
+          const target = digest(endpoint + "|" + stamp);
+          const latest = (
+            await prisma.bookingNotice.findMany({
+              where: { status: "EXEC_PUSH" },
+              orderBy: { createdAt: "desc" },
+              take: 100,
+              select: {
+                id: true,
+                bookingId: true,
+                state: true,
+                createdAt: true,
+              },
+            })
+          ).find(n => n.id === digest(n.bookingId + "|EXEC_PUSH|" + target));
+          return res.json({
+            enabled:
+              !pair ||
+              (current.auth === pair.auth && current.p256dh === pair.p256dh),
+            latest: latest && { state: latest.state, at: latest.createdAt },
+          });
         }
         if (!found) return res.sendStatus(404);
         return res.sendStatus((await deliver(found)) ? 204 : 502);
@@ -194,7 +345,11 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
       });
       if (!row) return res.sendStatus(404);
       const notice = await prisma.bookingNotice.findFirst({
-        where: { bookingId: row.id,status:{notIn:["REMINDER_24H","REMINDER_2H"]} },
+        where: {
+          bookingId: row.id,
+          status: row.status,
+          appointment: row.appointmentTime,
+        },
         orderBy: { createdAt: "desc" },
         select: { state: true },
       });
@@ -214,44 +369,140 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
 export async function handleNotice(id: string) {
   const now = new Date();
   const claim = await prisma.bookingNotice.updateMany({
-    where: { id, state: {in:["queued","awaiting"]}, nextAt: { lte: now } },
+    where: { id, state: { in: ["queued", "awaiting"] }, nextAt: { lte: now } },
     data: { attempts: { increment: 1 }, nextAt: new Date(Date.now() + 180000) },
   });
   if (!claim.count) return "queued";
   const job = await prisma.bookingNotice.findUniqueOrThrow({ where: { id } });
   const row = await prisma.booking.findUnique({ where: { id: job.bookingId } });
-  const reminder = job.status==="REMINDER_24H" ? 24 : job.status==="REMINDER_2H" ? 2 : 0;
+  const reminder =
+    job.status === "REMINDER_24H" ? 24 : job.status === "REMINDER_2H" ? 2 : 0;
   let state = "skipped";
-  if(job.status.startsWith("EXEC_")){
-    if(row && live() && Date.now()-job.createdAt.getTime()<3600000){
-      const delivered=await sendManager(job).catch(()=>false);
-      if(job.status==="EXEC_PUSH"&&delivered)state=job.attempts===1?"awaiting":"unconfirmed";
-      else state=delivered===null?"skipped":delivered?"accepted":job.attempts>=5?"failed":"queued";
+  if (job.status === "CLIENT_EMAIL") {
+    if (
+      row &&
+      row.status === "PENDING" &&
+      row.email &&
+      !row.emailOptOut &&
+      live()
+    ) {
+      const sent = await emailService
+        .sendBookingConfirmation(toBooking(row))
+        .catch(() => false);
+      state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
+    }
+  } else if (job.status.startsWith("CLIENT_PUSH:")) {
+    const [, deviceId, status, kind] = job.status.split(":");
+    const device = await prisma.clientDevice.findUnique({
+      where: { id: deviceId },
+    });
+    const vapid = keys();
+    if (
+      vapid &&
+      row &&
+      row.status === status &&
+      row.appointmentTime === job.appointment &&
+      device &&
+      validEndpoint(device.endpoint) &&
+      (await eligible(device, row)) &&
+      Date.now() - job.createdAt.getTime() < 3600000
+    ) {
+      try {
+        await push.sendNotification(
+          { endpoint: device.endpoint, keys: JSON.parse(device.keys) },
+          JSON.stringify({
+            client: true,
+            guest: device.bookingId ? device.id : null,
+            status,
+            kind,
+            notice: id,
+            proof: receipt(id, vapid.privateKey),
+          }),
+          {
+            urgency: "high",
+            TTL: 3600,
+            timeout: 9000,
+            vapidDetails: { subject: "mailto:booking@fixmydoor.ca", ...vapid },
+          }
+        );
+        state = job.attempts === 1 ? "awaiting" : "unconfirmed";
+      } catch (e: any) {
+        if ([404, 410].includes(e.statusCode))
+          await prisma.clientDevice.deleteMany({ where: { id: deviceId } });
+        state = job.attempts >= 5 ? "failed" : "queued";
+      }
+    }
+  } else if (job.status.startsWith("EXEC_")) {
+    if (row && live() && Date.now() - job.createdAt.getTime() < 3600000) {
+      const delivered = await sendManager(job).catch(() => false);
+      if (job.status === "EXEC_PUSH" && delivered)
+        state = job.attempts === 1 ? "awaiting" : "unconfirmed";
+      else
+        state =
+          delivered === null
+            ? "skipped"
+            : delivered
+              ? "accepted"
+              : job.attempts >= 5
+                ? "failed"
+                : "queued";
     }
   } else if (
     row &&
-    (reminder ? row.customerConsent && row.status==="CONFIRMED" && Date.parse(job.appointment||"")>Date.now()+(reminder===24?3*3600000:15*60000) : row.status === job.status) &&
+    (reminder
+      ? row.customerConsent &&
+        row.status === "CONFIRMED" &&
+        Date.parse(job.appointment || "") >
+          Date.now() + (reminder === 24 ? 3 * 3600000 : 15 * 60000)
+      : row.status === job.status) &&
     (row.appointmentTime || null) === (job.appointment || null) &&
     !toBooking(row).emailOptOut &&
     row.email?.trim() &&
     !isStagingMode
   ) {
+    if (live())
+      await queueClient(row, job.status + ":" + job.id).catch(() =>
+        console.warn("Client notification queue unavailable")
+      );
     const ok = await emailService
-      .sendStatusUpdate(toBooking(row), id,Boolean(reminder))
+      .sendStatusUpdate(toBooking(row), id, Boolean(reminder))
       .catch(() => false);
     state = ok ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
   }
   await prisma.bookingNotice.updateMany({
-    where: { id, state:{not:"received"} },
+    where: { id, state: { not: "received" } },
     data: { state, nextAt: new Date(Date.now() + 60000 * 2 ** job.attempts) },
   });
   return state;
 }
 async function flush() {
+  if (live()) {
+    const fresh = await prisma.booking.findMany({
+      where: { createdAt: { gte: new Date(Date.now() - 300000) } },
+      select: { id: true },
+      take: 100,
+      orderBy: { createdAt: "desc" },
+    });
+    if (fresh.length) {
+      const existing = await prisma.bookingNotice.findMany({
+        where: {
+          bookingId: { in: fresh.map(b => b.id) },
+          status: "EXEC_EMAIL",
+        },
+        select: { bookingId: true },
+      });
+      for (const b of fresh)
+        if (!existing.some(n => n.bookingId === b.id))
+          await alertManagers(b.id);
+    }
+  }
   const rows = await prisma.bookingNotice.findMany({
-    where: { state: {in:["queued","awaiting"]}, nextAt: { lte: new Date() } },
+    where: {
+      state: { in: ["queued", "awaiting"] },
+      nextAt: { lte: new Date() },
+    },
     take: 8,
     orderBy: { nextAt: "asc" },
   });
-  await Promise.all(rows.map(row=>handleNotice(row.id)));
+  await Promise.all(rows.map(row => handleNotice(row.id)));
 }

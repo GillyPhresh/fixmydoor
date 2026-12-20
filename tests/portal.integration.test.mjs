@@ -536,6 +536,23 @@ test("customer, organization, technician, AI and membership portal workflows enf
       assert.equal((await prisma.invoice.findUnique({where:{id:i.id}})).paidCents,4900);
     }finally{for(const k in env)if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k]}
   });
+  await t.test("client notifications isolate guest links and customer accounts and deduplicate retries",async()=>{
+    const {queueClient,eligible}=await import("../server/client-alerts.ts");
+    const b=await prisma.booking.findUniqueOrThrow({where:{id:bookingA.id}});
+    const account=await prisma.portalAccount.findFirstOrThrow({where:{customerId:b.customerId}});
+    const fake={endpoint:"https://example.invalid/test-only",keys:"{}"};
+    const guest=await prisma.clientDevice.create({data:{...fake,id:"guest-a",bookingId:b.id}});
+    try{
+      assert.equal(await eligible(guest,{...b,id:"other"}),false);
+      assert.equal(await eligible({...guest,bookingId:null,accountId:account.id,credentialVersion:account.credentialVersion},b),true);
+      assert.equal(await eligible({...guest,bookingId:null,accountId:account.id,credentialVersion:-1},b),false);
+      await queueClient(b,"NEW");await queueClient(b,"NEW");
+      assert.equal(await prisma.bookingNotice.count({where:{status:{startsWith:"CLIENT_PUSH:guest-a:"}}}),1);
+    }finally{
+      await prisma.clientDevice.deleteMany({where:{id:guest.id}});
+      await prisma.bookingNotice.deleteMany({where:{status:{startsWith:"CLIENT_PUSH:guest-a:"}}});
+    }
+  });
   await t.test("executive alerts retry only the failed recipient", async()=>{
     const {alertManagers,handleNotice}=await import("../server/booking-alerts.ts");
     const {emailService}=await import("../server/email.ts");

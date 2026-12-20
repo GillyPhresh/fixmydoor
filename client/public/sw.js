@@ -1,4 +1,4 @@
-const CACHE_NAME = "fixmydoor-v17";
+const CACHE_NAME = "fixmydoor-v18";
 const URLS_TO_CACHE = [
   "/portal-offline.html", "/shift-v1.js",
   "/manifest.json",
@@ -89,19 +89,20 @@ function requestUrl(id){
  return typeof id==="string"&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"/admin?tab=jobs&booking="+encodeURIComponent(id):"/admin";
 }
 self.addEventListener("push",event=>{
- let id,notice,proof;
- try{({booking:id,notice,proof}=event.data.json())}catch{}
+ let id,notice,proof,client,status,guest,kind;
+ try{({booking:id,notice,proof,client,status,guest,kind}=event.data.json())}catch{}
+ const clientBody=kind==="reminder"?"Upcoming appointment reminder.":({PENDING:"Your service request was received.",CONFIRMED:"Your appointment is confirmed.",IN_PROGRESS:"Your service is in progress.",COMPLETED:"Your service is complete.",CANCELLED:"Your booking was cancelled."})[status]||"Your service request was updated.";
  const booking=requestUrl(id)!=="/admin";
  event.waitUntil((async()=>{
  await self.registration.showNotification("FixMyDoor Services",{
-  body:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
+  body:client?clientBody:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
   badge:"/icons/fixmydoor-app-96.png",silent:false,
-  icon:"/icons/fixmydoor-app-192.png",tag:booking?"request-"+id:"test",data:{id}
+  icon:"/icons/fixmydoor-app-192.png",tag:client?"client-"+notice:booking?"request-"+id:"test",data:{id,client,guest}
  });
- if(booking&&/^[a-f0-9]{64}$/.test(notice)&&/^[a-f0-9]{64}$/.test(proof)){
+ if((booking||client)&&/^[a-f0-9]{64}$/.test(notice)&&/^[a-f0-9]{64}$/.test(proof)){
    try{await fetch("/api/push/received",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({notice,proof})})}catch{}
  }
- if(!booking){
+ if(!booking&&!client){
    for(const tab of await self.clients.matchAll({type:"window",includeUncontrolled:true})){
      if(new URL(tab.url).pathname.startsWith("/admin"))tab.postMessage({type:"FMD_TEST_RECEIVED"});
    }
@@ -110,7 +111,8 @@ self.addEventListener("push",event=>{
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
- const url=new URL(requestUrl(event.notification.data?.id),self.location.origin);
+ const {client,guest}=event.notification.data||{};
+ const url=new URL(client?(guest&&/^[a-f0-9]{64}$/.test(guest)?"/api/client-push/open/"+guest:"/portal#portal-bookings"):requestUrl(event.notification.data?.id),self.location.origin);
  event.waitUntil((async()=>{
  const tabs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
  const same=tabs.find(t=>t.url===url.href);

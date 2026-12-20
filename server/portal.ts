@@ -1,3 +1,5 @@
+import {registerClient} from "./client-alerts";
+import {retryClientEmail,live,validEndpoint} from "./booking-alerts";
 import {defaultStaff} from "./montreal";
 import {ready as paymentReady,startPayment} from "./service-pay";
 import {connectKey,onboard} from "./connect";
@@ -310,6 +312,11 @@ export function registerPortal(
     next();
   });
 
+  portal.post("/push",authLimit,safeRoute(async(req,res)=>{
+    const a=await accountFor(req);
+    if(!a||!live()||a.kind==="TECHNICIAN"){res.sendStatus(403);return}
+    await registerClient(req,res,{accountId:a.id,credentialVersion:a.credentialVersion},validEndpoint);
+  }));
   portal.post("/jobs/:id/receipt",safeRoute(async(req,res)=>{
     const account=await accountFor(req);
     deny(account?.kind==="CUSTOMER" && account.customerId,"Customer access required.");
@@ -694,7 +701,7 @@ export function registerPortal(
     await prisma.auditEvent.create({ data: auditData("portal", account.id, "SERVICE_REQUEST_CREATED", "booking", booking.id, { visitMode: input.visitMode, organizationId: scope.organizationId ?? "" }) });
     if (process.env.NODE_ENV === "production" && !isStagingMode) {
       void alertManagers(booking.id).catch(()=>console.warn("Push unavailable"));
-      try { await Promise.all([emailService.sendBookingConfirmation(toBooking(booking)),emailService.sendAdminNotification(toBooking(booking))]); } catch { /* The durable request remains available in the portal; mail is retried by existing operations. */ }
+      try { await Promise.all([emailService.sendBookingConfirmation(toBooking(booking)).catch(()=>false).then(async sent=>{if(!sent)await retryClientEmail(booking.id)}),emailService.sendAdminNotification(toBooking(booking))]); } catch { /* The durable request remains available in the portal; mail is retried by existing operations. */ }
     }
     res.status(201).json({ coverage,id: booking.id, status: booking.status, trackingUrl: `/track/${customerToken}` });
   }));

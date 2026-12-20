@@ -1,3 +1,4 @@
+import {queueClient} from "./client-alerts";
 import {assignOpen,defaultStaff,ownerSlot} from "./montreal";
 import {registerDesk} from "./service-desk";
 import {billingAdmin,billingWebhook} from "./memberships";
@@ -6,7 +7,7 @@ import {registerFactor,secondFactor} from "./executive-security";
 import { regionalPages,cityPages } from "../shared/service-guide";
 import {registerEarnings} from "./earnings";
 import {registerOperations} from "./operations";
-import {alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
+import {live,retryClientEmail,alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
 import { photoRouter } from "./photo";
 import { inbox } from "./inbox";
 import { mailActivity } from "./mail-activity";
@@ -291,6 +292,7 @@ async function sendBookingEmailsWithStatus(booking: Booking) {
   const customerEmailSent = customerResult.status === "fulfilled" && customerResult.value === true;
   const adminEmailSent = adminResult.status === "fulfilled" && adminResult.value === true;
 
+  if(!customerEmailSent)await retryClientEmail(booking.id).catch(()=>console.warn("Customer email retry unavailable"));
   if (!customerEmailSent || !adminEmailSent) {
     console.error("Booking saved, but one or more emails failed.", {
       bookingId: booking.id,
@@ -2588,6 +2590,7 @@ async function startServer() {
       const booking=outcome.saved;
       const normalizedBooking = toBooking(booking);
 
+      if(live()&&outcome.notify&&!outcome.notice)await queueClient(booking,booking.status+":"+booking.updatedAt.toISOString()).catch(()=>console.warn("Customer push unavailable"));
       const notification=outcome.notice?await Promise.race([
         handleNotice(outcome.notice.id).catch(()=>"queued"),
         new Promise<string>(resolve=>setTimeout(()=>resolve("queued"),4000))

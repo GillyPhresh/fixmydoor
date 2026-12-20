@@ -1,3 +1,4 @@
+import {preferred as formatPreferredDate, submitted} from "../components/bookingDates";
 import { provinces } from "../../../shared/regions";
 import {MobileDock, Wordmark} from "@/components/PublicChrome";
 import Commercial from "./Commercial";
@@ -360,19 +361,6 @@ function urlBase64ToUint8Array(value: string) {
   const base64 = `${value}${padding}`.replace(/-/g, "+").replace(/_/g, "/");
   const rawData = window.atob(base64);
   return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
-}
-
-function formatPreferredDate(dateString?: string | null) {
-  if (!dateString) {
-    return "Not specified";
-  }
-
-  const [year, month, day] = dateString.split("-").map(Number);
-  if ([year, month, day].some(Number.isNaN)) {
-    return dateString;
-  }
-
-  return new Date(year, month - 1, day).toLocaleDateString();
 }
 
 function isDocumentMedia(value?: string | null) {
@@ -2728,7 +2716,8 @@ export default function Admin() {
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                       {[
-                        ["Requested", formatPreferredDate(booking.preferredDate)],
+                        ["Submitted", submitted(booking.createdAt)],
+                        ["Preferred visit", formatPreferredDate(booking.preferredDate)],
                         ["Appointment", booking.appointmentTime || "Not set"],
                         ["Reminder", formatReminderDisplay(booking.reminderAt)],
                         ["Quote", booking.quoteAmount || "Not quoted"],
@@ -2737,7 +2726,7 @@ export default function Admin() {
                       ].map(([label, value]) => (
                         <div key={`${booking.id}-${label}`} className="min-w-0 rounded-xl bg-white px-3 py-2">
                           <p className="text-[0.65rem] font-bold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
-                          <p className={`mt-0.5 truncate font-semibold ${label === "Reminder" && isReminderDueForAdmin(booking) ? "text-rose-700" : "text-secondary"}`}>{value}</p>
+                          <p className={`mt-0.5 break-words font-semibold ${label === "Reminder" && isReminderDueForAdmin(booking) ? "text-rose-700" : "text-secondary"}`}>{value}</p>
                         </div>
                       ))}
                     </div>
@@ -2825,8 +2814,8 @@ export default function Admin() {
                                 <p className="mt-1 font-semibold">{booking.repairType}</p>
                               </div>
                               <div className="rounded-xl border bg-white p-3">
-                                <p className="text-xs font-semibold text-muted-foreground">Date</p>
-                                <p className="mt-1 font-semibold">{formatPreferredDate(booking.preferredDate)}</p>
+                                <p className="text-xs font-semibold text-muted-foreground">Preferred visit</p>
+                                <p className="mt-1 font-semibold">{formatPreferredDate(booking.preferredDate)} · Submitted {submitted(booking.createdAt)}</p>
                               </div>
                               <div className="rounded-xl border bg-white p-3 sm:col-span-2">
                                 <p className="text-xs font-semibold text-muted-foreground">Address</p>
@@ -3261,7 +3250,7 @@ export default function Admin() {
                           {booking.preferredDate ? (
                             <div className="flex items-center gap-1">
                               <Calendar className="w-3 h-3 text-muted-foreground" />
-                              {formatPreferredDate(booking.preferredDate)}
+                              Preferred visit · {formatPreferredDate(booking.preferredDate)}
                             </div>
                           ) : (
                             <span className="text-muted-foreground">No date</span>

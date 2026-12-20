@@ -1,3 +1,5 @@
+import {ClientBell} from "../components/ClientBell";
+import {preferred} from "../components/bookingDates";
 import {VisitTools} from "../components/ServiceDesk";
 import axios from "axios";
 import { useEffect, useState } from "react";
@@ -76,6 +78,7 @@ export default function TrackBooking() {
 
             {!loading && booking && (
               <div className="space-y-6">
+                <ClientBell token={token}/>
                 <div className="rounded-[24px] bg-background p-5">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -97,7 +100,7 @@ export default function TrackBooking() {
                   <div className="rounded-2xl border border-primary/10 p-4">
                     <Calendar className="mb-2 h-5 w-5 text-primary" />
                     <p className="text-xs font-bold uppercase tracking-[0.22em] text-foreground/50">Appointment</p>
-                    <p className="mt-1 font-semibold text-secondary">{booking.appointmentTime || formatDate(booking.preferredDate)}</p>
+                    <p className="mt-1 font-semibold text-secondary">{booking.appointmentTime?formatDate(booking.appointmentTime):"Not scheduled"}</p><p>Preferred visit · {preferred(booking.preferredDate)}</p>
                   </div>
                   <div className="rounded-2xl border border-primary/10 p-4">
                     <CheckCircle2 className="mb-2 h-5 w-5 text-primary" />

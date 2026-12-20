@@ -81,6 +81,19 @@ type Counts = {
   recentBookings: Entry[];
   recentReminderBookings: Entry[];
 } & Record<string, number>;
+function BookingAlerts(){
+  const [rows,update]=useState<Counts["recentBookings"]>();
+  useEffect(()=>{
+    const refresh=()=>axios.get("/api/stats").then(r=>update(r.data.recentBookings)).catch(()=>update(undefined));
+    void refresh();
+    const timer=setInterval(()=>{if(!document.hidden)void refresh()},30000);
+    return ()=>clearInterval(timer);
+  },[]);
+  return <><h1>Booking notifications</h1><PhoneAlerts/><section className="mg-lists"><div><header><h2>Latest requests</h2><a href="/admin?tab=jobs&flow=REMINDERS">Reminders</a></header>
+    {rows?.map(b=><a className="mg-line" key={b.id} href={"/admin?tab=jobs&booking="+encodeURIComponent(b.id)}><b>{b.name[0]}</b><span>{b.name}<small>{b.repairType} · {new Date(b.createdAt).toLocaleString()}</small></span><em>{b.status}</em></a>)}
+    {rows?.length===0&&<p>No requests yet.</p>}<a href="/admin?tab=jobs">All requests →</a>
+  </div></section></>
+}
 function Dashboard({ manager }: { manager: Manager }) {
   const [data, setData] = useState<Counts>(),
     [error, setError] = useState(false),
@@ -362,7 +375,7 @@ export default function Management({ children }: { children?: ReactNode }) {
           />
         </form>
         <AccountTools staff/>
-        <a href="/admin?tab=jobs&flow=REMINDERS" aria-label="Reminders">
+        <a href="/admin/notify" aria-label="Booking notifications">
           <Bell size={21} />
         </a>
         <button
@@ -382,8 +395,7 @@ export default function Management({ children }: { children?: ReactNode }) {
         </button>
       </header>
       <div className="mg-body">
-        {path==="/admin"&&(!tab||tab==="overview")&&<PhoneAlerts/>}
-        {path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<PhoneAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (

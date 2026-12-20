@@ -1,3 +1,4 @@
+import {preferred,submitted} from "./bookingDates";
 import { provinces } from "../../../shared/regions";
 import { useEffect, useState } from "react";
 import axios from "axios";
@@ -297,7 +298,9 @@ export function RequestActions({ id }: { id: string }) {
               </a>
             )}
             <p>{row.message}</p>
-            <small>Requested date · {row.preferredDate || "Flexible"}</small>
+            <small>Submitted · {submitted(row.createdAt)}</small>
+            <small>Preferred visit · {preferred(row.preferredDate)}</small>
+            <small>Appointment · {row.appointmentTime?new Date(row.appointmentTime).toLocaleString("en-CA",{timeZone:zone,timeZoneName:"short"}):"Not scheduled"}</small>
             {row.appointmentTime && (
               <p>
                 Appointment ·{" "}
@@ -478,7 +481,7 @@ export function RequestActions({ id }: { id: string }) {
             </button>
             <div role="status">
               {success}{" "}
-              {row.notification &&
+              {!changed && row.notification &&
                 (
                   {
                     accepted: "Email accepted by the provider.",

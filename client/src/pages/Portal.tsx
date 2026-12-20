@@ -1,3 +1,5 @@
+import {ClientBell} from "../components/ClientBell";
+import {preferred} from "../components/bookingDates";
 import {Membership} from "@/components/Plans";
 import {WorkCamera} from "./FieldKit";
 import { AddressForm, QuotePrint, TechnicianDay } from "./VisitTools";
@@ -408,7 +410,7 @@ export default function Portal() {
           </form> : <p className="portal-empty">This account has billing-only access. Ask an organization administrator to submit requests.</p>}
         </Card>
         <Card id="portal-bookings" title={t("Service requests")}>
-          {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" key={booking.id}><div><strong>{isBusiness ? booking.repairType : <a href={"#portal-booking/"+booking.id}>{booking.repairType} →</a>}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${booking.preferredDate}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
+          {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" key={booking.id}><div><strong>{isBusiness ? booking.repairType : <a href={"#portal-booking/"+booking.id}>{booking.repairType} →</a>}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${locale==="fr"?"Visite souhaitée":"Preferred visit"} ${preferred(booking.preferredDate,locale==="fr")}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
         </Card>
         <Card id="portal-quotes" title={t("Quotations")}>
           {(dashboard.quotations || []).length ? <div className="portal-stack">{dashboard.quotations?.map(quote => <article className="portal-job" key={quote.id}><div className="portal-card-head"><h3>{quote.description}</h3><Badge>{quote.status}</Badge></div><QuotePrint quote={quote} fr={locale==="fr"}/><p>Valid through {quote.expiresOn} · {money(quote.totalCents, quote.currency)}</p>{quote.depositRequest && quote.status === "ACCEPTED" && <p>{t("Requested deposit")}: {money(quote.depositRequest.amountCents, quote.currency)} · {t("Deposit due")}: {quote.depositRequest.dueOn}</p>}<ul className="portal-lines">{quote.lines.map(line => <li key={line.id}>{line.description} · {line.quantity} × {money(line.unitCents, quote.currency)}</li>)}</ul>{quote.testCheckoutAvailable && <button type="button" className="portal-primary" disabled={busy} onClick={async () => {
@@ -463,7 +465,7 @@ export default function Portal() {
           <a key={i} href={"#"+row.target} onClick={() => setSearchTerm("")}>{row.title}<small>{row.detail}</small></a>) :
           <p>{locale === "fr" ? "Aucun résultat" : "No matches"}</p>}</div>}
       </div>
-      <div className="portal-header-actions"><AccountTools fr={locale==="fr"}/>
+      <div className="portal-header-actions"><ClientBell technician={!!technician} fr={locale==="fr"}/><AccountTools fr={locale==="fr"}/>
         {account.organizations.length > 0 && <label className="portal-org-select"><span>{t("Organization")}</span><select value={organizationId} onChange={event => void switchOrganization(event.target.value)}>{account.kind === "CUSTOMER" && <option value="">Personal account</option>}{account.organizations.map(org => <option key={org.id} value={org.id}>{org.name} · {t(org.role)}</option>)}</select></label>}
         <button className="portal-quiet" onClick={() => setLanguage(locale === "en" ? "fr" : "en")}>{t(language === "EN" ? "Français" : "English")}</button>
         <button className="portal-quiet" onClick={() => void logout()}>{t("Sign out")}</button>
