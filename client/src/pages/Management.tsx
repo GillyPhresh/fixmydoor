@@ -41,6 +41,7 @@ import { Wordmark } from "@/components/PublicChrome";
 import "./management.css";
 import "./operations.css";
 const Operations = lazy(() => import("./Operations"));
+const AccountReview = lazy(()=>import("./AccountReview"));
 const Visits = lazy(()=>import("./Visits"));
 const WorkQueue = lazy(()=>import("./WorkQueue"));
 const Commercial = lazy(() => import("./Commercial"));
@@ -53,6 +54,7 @@ const links = [
   ["Dispatch", "/admin/commercial#delivery", HardHat],
   ["Executive insights", "/admin?tab=business#Insights", ChartColumn],
   ["Business centre", "/admin?tab=business", ChartColumn],
+  ["Account review","/admin?tab=accounts",Users],
   ["Customers", "/admin/commercial#customers", Users],
   ["Properties", "/admin/commercial#properties", Building2],
   ["Quotations", "/admin/commercial#quotes", FileText],
@@ -400,7 +402,7 @@ export default function Management({ children }: { children?: ReactNode }) {
         </button>
       </header>
       <div className="mg-body">
-        {path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="accounts"?<AccountReview/>:path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (

@@ -1,5 +1,9 @@
 # Engineering status
 
+## Batch H · Account review
+
+Management → Account review (/admin?tab=accounts) searches customer names, cities and invoice numbers. Active requests without a customer ID stay in Unlinked for manual verification. The account timeline includes linked requests, quotes, invoices and recorded payments with creation dates and current statuses. Outstanding CAD includes only positive remaining balances on issued or partially paid invoices. Toronto calendar dates define current, 1–30, 31–60 and 61+ days overdue. The directory totals reflect accounts matching the search. Review is read-only and requires management and compliance access.
+
 ## Batch G · Visit exceptions and follow-ups
 
 Visit planner → Attention flags assignment and schedule gaps, confirmed visits past their start time, incomplete preparation within 24 hours and follow-ups due today or overdue in the service time zone. Follow-ups lists all unresolved tasks sorted by earliest due date. Search by CEO or CTO, city, customer, issue or action. Each visit supports one open item per type (parts, access, return visit). Record only internal operational details. Resolving a blocker unlocks the corresponding readiness check. Tasks persist across rescheduling and prevent final review until resolved. Return visits require separate scheduling through the booking workflow. Refresh to see the other manager’s edits. No messaging, billing or appointment mutations.

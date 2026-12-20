@@ -583,6 +583,43 @@ test("customer, organization, technician, AI and membership portal workflows enf
       await prisma.bookingNotice.deleteMany({where:{status:"EXEC_EMAIL",bookingId:bookingA.id}});
     }
   });
+  await t.test("aging excludes drafts, settled and foreign invoices and splits exact due dates",async()=>{
+    const {aging}=await import("../server/account-review.ts");
+    const b={currency:"CAD",status:"ISSUED",totalCents:1200,paidCents:100,dueOn:"2030-04-01"};
+    const day="2030-04-01";
+    for(const [age,band] of [[-1,0],[0,0],[1,1],[30,1],[31,2],[60,2],[61,3]]){
+      const dueOn=new Date(Date.parse(day)-age*86400000).toISOString().slice(0,10);
+      assert.deepEqual(aging({...b,dueOn},day),{band,cents:1100});
+    }
+    for(const patch of [{status:"DRAFT"},{status:"PAID"},{status:"VOID"},{currency:"USD"},{paidCents:1300}])assert.equal(aging({...b,...patch},day).cents,0);
+  });
+
+  await t.test("account review isolates linked history and calculates the unpaid CAD balance",async()=>{
+    const url="/api/admin/account-review";
+    const c=await businessRecord("review-test","Review account","Business","review@example.invalid");
+    const detail=url+"/"+c.id;
+    assert.equal((await call(url)).status,401);
+    assert.equal((await call(detail)).status,401);
+    const q=await addQuote("review-test-quote",c.id,null,"ACCEPTED","Review quote");
+    const invoice=await prisma.invoice.create({data:{number:"INV-REVIEW",quoteId:q.id,customerName:c.name,description:"Private narrative",lines:"[]",subtotalCents:1000,taxLabel:"Test",taxCents:0,totalCents:1000,dueOn:"2001-01-01",status:"PARTIALLY_PAID",paidCents:250,issuedAt:new Date(),createdBy:"staff"}});
+    await prisma.invoicePayment.create({data:{invoiceId:invoice.id,method:"TEST",reference:"Private reference",actor:"test",cents:250}});
+    const b={name:c.name,phone:"5145550100",address:"Private location",email:c.email,repairType:"door-repair",city:"Montréal"};
+    const guest=await prisma.booking.create({data:b});
+    const linked=await prisma.booking.create({data:{...b,customerId:c.id}});
+    const list=(await call(url,{staff:true})).data;
+    const row=list.accounts.find(x=>x.id===c.id);
+    assert.equal(row.active,1);
+    assert.deepEqual(row.bands,[0,0,0,750]);
+    assert.ok(list.unlinked.some(x=>x.id===guest.id));
+    const result=(await call(detail,{staff:true})).data;
+    assert.deepEqual(result.events.map(x=>x.kind).sort(),["booking","invoice","payment","quote"]);
+    assert.equal(result.events.find(x=>x.kind==="booking").id,linked.id);
+    assert.equal(result.events.find(x=>x.kind==="invoice").balance,750);
+    for(const privateValue of ["Private reference","Private location","Private narrative","review@example.invalid"])assert.ok(!JSON.stringify([list,result]).includes(privateValue));
+    assert.equal((await call(url+"/no-such-account",{staff:true})).status,404);
+    await prisma.booking.deleteMany({where:{id:{in:[linked.id,guest.id]}}});
+  });
+
   await t.test("visit issues survive rescheduling, guard readiness and stay internal",async()=>{
     const url="/api/admin/visits";
     const {id}=await prisma.booking.create({data:{name:"Issue fixture",phone:"5145550111",address:"Synthetic",email:"test@example.invalid",repairType:"door-repair",status:"CONFIRMED",appointmentTime:"2030-01-02T03:30:00.000Z"}});

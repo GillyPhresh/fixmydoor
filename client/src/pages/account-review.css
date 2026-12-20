@@ -1,0 +1,19 @@
+.mg .account-review .v-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mg .account-review .v-tabs button {
+  gap: 4px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.mg .account-review .v-head {
+  flex-wrap: wrap;
+}
+.mg .account-review .v-list article button {
+  background: #71350d;
+  color: white;
+}
+.mg .account-review .v-tabs a {
+  display: block;
+  padding: 12px 0;
+}

@@ -1,3 +1,4 @@
+import {registerAccountReview} from "./account-review";
 import {registerVisits} from "./visits";
 import {registerWorkQueue} from "./work-queue";
 import {payPath} from "./service-pay";
@@ -290,6 +291,7 @@ export async function operationsReport(month: string,owner:string,current:string
 export function registerOperations(app: Express, auth: RequestHandler) {
   registerWorkQueue(app,auth);
   registerVisits(app,auth);
+  registerAccountReview(app,auth);
   const route = "/api/admin/operations";
   app.get("/api/automation/operations",async(req,res,next)=>{
     const key=process.env.FMD_N8N_REPORT_KEY;
