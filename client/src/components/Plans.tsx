@@ -256,6 +256,13 @@ export function Membership({ org }: { org: string }) {
 }
 
 type SummaryAdmin = Summary & {
+  supplier?: {
+    current: number;
+    previous: number;
+    rolling: number;
+    level: number;
+    exceeded: boolean;
+  };
   plans: Member[];
   paid: number;
   tax: number;
@@ -282,9 +289,55 @@ export function BillingDesk() {
     void load();
   }, []);
   if (!data) return <p role="status">{note}</p>;
+  const watch = data.supplier;
   const active = data.plans.filter(m => m.state === "active");
   return (
     <section className="fm-plan">
+      {watch && (
+        <article>
+          <b>
+            {t(
+              "Small supplier · GST/HST and QST off",
+              "Petit fournisseur · TPS/TVH et TVQ désactivées"
+            )}
+          </b>
+          <p>
+            {t("Current quarter", "Trimestre en cours")} ·{" "}
+            {money(watch.current)} CAD
+          </p>
+          <p>
+            {t("Four completed quarters", "Quatre trimestres terminés")} ·{" "}
+            {money(watch.previous)}
+          </p>
+          <p>
+            {t(
+              "Four quarters including this one",
+              "Quatre trimestres incluant celui en cours"
+            )}{" "}
+            · {money(watch.rolling)}
+          </p>
+          {watch.level > 0 && (
+            <strong role="alert">
+              {watch.exceeded
+                ? t(
+                    "Over $30,000. Review registration immediately.",
+                    "Plus de 30 000 $. Vérifiez immédiatement vos obligations."
+                  )
+                : money(watch.level) +
+                  t(
+                    " reached. Review tax registration.",
+                    " atteint. Vérifiez vos obligations fiscales."
+                  )}
+            </strong>
+          )}
+          <small>
+            {t(
+              "Estimate from issued service invoices and paid memberships before tax. Check all other sales, deposits and adjustments separately. Review provincial taxes for each job.",
+              "Estimation des factures émises et abonnements payés avant taxes. Vérifiez les autres ventes, acomptes, ajustements et taxes provinciales séparément."
+            )}
+          </small>
+        </article>
+      )}
       <h3>
         <WalletCards size={20} />{" "}
         {t("Membership revenue", "Revenus des abonnements")}

@@ -1,3 +1,5 @@
+import {billingConfig} from "./memberships";
+import {permittedTax} from "./supplier";
 import { propertyTechnicians } from "./regions";
 import { calculateDepositCents } from "./deposit-amount";
 import { deliveryRoutes } from "./delivery";
@@ -85,6 +87,10 @@ const quoteSummary = {
   propertyId: true,
 } as const;
 class Conflict extends Error {}
+function checkSupplierTax(cents:number,label:string) {
+  if (billingConfig()?.smallSupplier && !permittedTax(cents,label))
+    throw new Conflict("GST/HST and QST collection is off. Leave tax at zero or identify separately verified PST or RST.");
+}
 const route =
   (action: (req: Request, res: Response) => Promise<unknown>): RequestHandler =>
   async (req, res) => {
@@ -595,6 +601,8 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         .strict()
         .parse(req.body);
       const totalTax = data.gstCents + data.qstCents;
+      if (billingConfig()?.smallSupplier && (totalTax || data.gstRegistration || data.qstRegistration))
+        throw new Conflict("Leave GST/HST and QST amounts at zero and registration fields blank.");
       if (
         (data.gstCents && !data.gstRegistration) ||
         (data.qstCents && !data.qstRegistration)
@@ -752,6 +760,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         });
         if (quote.status !== "ACCEPTED")
           throw new Conflict("Accept the quotation before billing.");
+        checkSupplierTax(quote.taxCents,quote.taxLabel);
         return tx.invoice.upsert({
           where: { quoteId },
           update: {},
@@ -852,6 +861,12 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
     "/invoices/:id/issue",
     route(async (req, res) => {
       await prisma.$transaction(async tx=>{
+      if (billingConfig()?.smallSupplier) {
+        const draft = await tx.invoice.findUniqueOrThrow({where:{id:req.params.id}});
+        checkSupplierTax(draft.taxCents,draft.taxLabel);
+        if(draft.gstCents || draft.qstCents || draft.gstRegistration || draft.qstRegistration)
+          throw new Conflict("Review the tax on this draft before issuing it.");
+      }
       const result = await tx.invoice.updateMany({
         where: { id: req.params.id, status: "DRAFT" },
         data: { status: "ISSUED", issuedAt: new Date() },
@@ -1092,6 +1107,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
     );
     const totalCents = subtotalCents + header.taxCents;
     amount.parse(totalCents);
+    checkSupplierTax(header.taxCents,header.taxLabel);
     if (header.taxCents && !header.taxLabel)
       throw new Conflict("Identify the tax being applied.");
     const result = await prisma.$transaction(async tx => {
@@ -1139,6 +1155,10 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
           : status === "DECLINED"
             ? undefined
             : { gte: today };
+      if (billingConfig()?.smallSupplier && (status==="SENT" || status==="ACCEPTED")) {
+        const draft=await prisma.quotation.findUniqueOrThrow({where:{id:req.params.id}});
+        checkSupplierTax(draft.taxCents,draft.taxLabel);
+      }
       const result = await prisma.quotation.updateMany({
         where: {
           id: req.params.id,

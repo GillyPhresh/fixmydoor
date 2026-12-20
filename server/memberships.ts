@@ -1,3 +1,4 @@
+import {supplierWatch} from "./supplier";
 import express, { type RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -60,6 +61,7 @@ export function billingConfig(env = process.env) {
       taxCode: String(b.taxCode),
       products: b.products as Record<string, string>,
       enabled: b.enabled === true,
+      smallSupplier: b.smallSupplier === true,
     };
   } catch {
     return;
@@ -590,6 +592,7 @@ export function billingAdmin(app: express.Express, auth: RequestHandler) {
       ]);
       res.json({
         ...cat,
+        supplier: billingConfig()?.smallSupplier ? await supplierWatch() : null,
         enabled: !!billingConfig()?.enabled,
         plans,
         paid: paid._sum.paid || 0,

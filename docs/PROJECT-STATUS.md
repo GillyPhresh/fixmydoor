@@ -208,3 +208,6 @@ Business Centre → Security lists the signed-in executive’s own unexpired ses
 
 ## Payments and subscriptions
 See [billing release and recovery](PAYMENTS-RELEASE.md). CAD membership preview, deposit presets and itemized earnings. New sales and Connect require separate restricted configuration. Verify provider access and tax setup before opening sales.
+
+## Small-supplier activation
+The production billing variable accepts enabled and smallSupplier as separate booleans. Keep automatic Stripe Tax active. With smallSupplier true, new service quotes and invoices reject GST/HST and QST. Only separately reviewed PST/RST entries are accepted. Business centre → Money shows approximate CAD sales alerts using Toronto calendar quarters, issued non-void service invoices and paid membership invoices. Include untracked sales, adjustments and any related businesses when reviewing obligations. Review registration before changing either collection system. To pause new subscriptions set enabled false, retaining smallSupplier and the existing credentials. Do not roll back to a build without tax safeguards while issuing invoices.
