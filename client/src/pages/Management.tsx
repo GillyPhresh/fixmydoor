@@ -41,6 +41,7 @@ import { Wordmark } from "@/components/PublicChrome";
 import "./management.css";
 import "./operations.css";
 const Operations = lazy(() => import("./Operations"));
+const WorkQueue = lazy(()=>import("./WorkQueue"));
 const Commercial = lazy(() => import("./Commercial"));
 const Admin = lazy(() => import("./Admin"));
 const links = [
@@ -65,6 +66,7 @@ const links = [
   ["SMS", "/admin?tab=sms", MessageSquare],
   ["Reminders", "/admin?tab=jobs&flow=REMINDERS", Bell],
   ["Service desk","/admin?tab=desk",Bell],
+  ["Work queue","/admin?tab=queue",ClipboardList],
   ["Booking alerts", "/admin/notify", Bell],
   ["Settings", "/admin?tab=overview", Settings],
 ] as const;
@@ -167,11 +169,11 @@ function Dashboard({ manager }: { manager: Manager }) {
           {(
             [
               ["New request", "/admin?tab=overview&add=1", Plus],
-              ["Assign job", links[3][1], HardHat],
-              ["Quotations", links[6][1], FileText],
+              ["Assign job", "/admin/commercial#delivery", HardHat],
+              ["Quotations", "/admin/commercial#quotes", FileText],
               ["Add customer", "/admin/commercial#newCustomer", UserPlus],
-              ["Invoices", links[7][1], Receipt],
-              ["Applications", links[10][1], ShieldCheck],
+              ["Invoices", "/admin/commercial#invoices", Receipt],
+              ["Work queue", "/admin?tab=queue", ClipboardList],
             ] as const
           ).map(([title, path, Icon]) => (
             <a key={title} href={path}>
@@ -395,7 +397,7 @@ export default function Management({ children }: { children?: ReactNode }) {
         </button>
       </header>
       <div className="mg-body">
-        {path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (

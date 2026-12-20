@@ -1,3 +1,4 @@
+import {registerWorkQueue} from "./work-queue";
 import {payPath} from "./service-pay";
 import {ownSessions,summarize} from "./insights";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -286,6 +287,7 @@ export async function operationsReport(month: string,owner:string,current:string
   };
 }
 export function registerOperations(app: Express, auth: RequestHandler) {
+  registerWorkQueue(app,auth);
   const route = "/api/admin/operations";
   app.get("/api/automation/operations",async(req,res,next)=>{
     const key=process.env.FMD_N8N_REPORT_KEY;

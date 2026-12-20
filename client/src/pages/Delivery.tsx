@@ -85,7 +85,7 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
   const [rev, refresh] = useState(0),
     [error, fail] = useState(""),
     [busy, lock] = useState(false),
-    [techId, selectTech] = useState(""),
+    [techId, selectTech] = useState(()=>new URLSearchParams(location.search).get("tech")||""),
     [jobId, selectJob] = useState(""),
     [filter, setFilter] = useState(""),
     [unassigned, onlyOpen] = useState(false);

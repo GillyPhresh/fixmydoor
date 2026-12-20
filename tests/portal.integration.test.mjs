@@ -583,6 +583,44 @@ test("customer, organization, technician, AI and membership portal workflows enf
       await prisma.bookingNotice.deleteMany({where:{status:"EXEC_EMAIL",bookingId:bookingA.id}});
     }
   });
+  await t.test("work queue restricts access and prevents stale follow-up edits across all three areas",async()=>{
+    const url="/api/admin/work-queue";
+    assert.equal((await call(url)).status,401);
+    const write=body=>call(url,{method:"POST",staff:true,body});
+    const read=async()=>{const result=await call(url,{staff:true});assert.equal(result.status,200);return result.data};
+    const customer=await businessRecord("queue-client","Queue office","Business","queue-office@example.invalid");
+    const tech=await prisma.technician.create({data:{name:"Queue tech",city:"Laval",province:"QC",phone:"5145550101",email:"queue-team@example.invalid",experience:"Assembly",notes:"hidden queue notes"}});
+    const before=await read();
+    const quote=await addQuote("queue-quote",customer.id,null,"ACCEPTED","Queue quote");
+    const draft=await call("/api/admin/commercial/invoices",{staff:true,method:"POST",body:{quoteId:quote.id,dueOn:"2099-01-01"}});
+    assert.equal(draft.status,200);
+    assert.equal((await read()).outstanding,before.outstanding);
+    const bill=await prisma.invoice.update({where:{id:draft.data.id},data:{status:"PARTIALLY_PAID",paidCents:10,dueOn:"2001-01-01"}});
+    const list=await read();
+    assert.equal(list.outstanding,before.outstanding+bill.totalCents-10);
+    assert.equal(list.overdue,before.overdue+bill.totalCents-10);
+    assert.ok(list.items.some(r=>r.key==="business:"+customer.id));
+    assert.ok(list.items.some(r=>r.key==="tech:"+tech.id&&r.reason.includes("Portal inactive")));
+    assert.ok(!JSON.stringify(list).includes("hidden queue notes"));
+    const row=list.items.find(r=>r.key==="invoice:"+bill.id+":balance");
+    assert.ok(row.urgent);
+    const payload={key:row.key,version:null,due:list.today,owner:"CEO",done:false};
+    assert.equal((await write({...payload,owner:"Guest"})).status,400);
+    assert.equal((await write({...payload,key:"unrelated"})).status,409);
+    assert.equal((await write(payload)).status,204);
+    assert.equal((await write({...payload,owner:"CTO"})).status,409);
+    const updated=(await read()).items.find(r=>r.key===row.key);
+    assert.equal(updated.owner,"CEO");
+    assert.equal((await write({...payload,version:updated.version,done:true})).status,204);
+    assert.equal((await read()).overdue,list.overdue);
+    await prisma.invoice.update({where:{id:bill.id},data:{status:"PAID",paidCents:bill.totalCents}});
+    assert.equal((await read()).outstanding,before.outstanding);
+    assert.ok(!(await read()).items.some(r=>r.key===row.key));
+    await prisma.invoice.delete({where:{id:bill.id}});
+    await prisma.quotation.delete({where:{id:quote.id}});
+    await prisma.customer.delete({where:{id:customer.id}});
+    await prisma.technician.delete({where:{id:tech.id}});
+  });
   await t.test("guest invoice requires an approved destination and sends once without a portal",async()=>{
     const address="phoneguest@example.invalid";
     const customer=await businessRecord("phone-guest","Phone guest","Individual",address);

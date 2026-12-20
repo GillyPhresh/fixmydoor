@@ -120,7 +120,7 @@ export function TechnicianApplicationPage() {
 
 export function RecruitmentReviewPage() {
   const { language, local } = useDesignLanguage();
-  const [status, setStatus] = useState<Status>("NEW");
+  const [status, setStatus] = useState<Status>(()=>statuses.find(v=>v===new URLSearchParams(location.search).get("stage"))??"NEW");
   const [page, setPage] = useState(0);
   const [revision, reload] = useState(0);
   const [rows, setRows] = useState<Application[]>([]);

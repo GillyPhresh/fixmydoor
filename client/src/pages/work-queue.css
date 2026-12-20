@@ -1,0 +1,162 @@
+.mg .workq {
+  max-width: 1150px;
+  margin: auto;
+  color: #3e2115;
+  overflow-wrap: anywhere;
+}
+.workq header,
+.workq a,
+.workq summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mg .workq h1,
+.mg .workq h2 {
+  margin: 0 auto 0 0;
+  line-height: 1.2;
+  font-size: clamp(24px, 4vw, 34px);
+}
+.mg .workq h2 {
+  font-size: 17px;
+}
+.mg .workq :is(button, input, select, summary, a) {
+  min-height: 44px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.mg .workq :is(button, input, select) {
+  border: 1px solid #dfcdbf;
+  background: white;
+  color: #4d2a18;
+  min-width: 0;
+  border-radius: 11px;
+  padding: 9px 11px;
+}
+.mg .workq button {
+  font-weight: 650;
+}
+.mg .workq button:disabled {
+  opacity: 0.6;
+}
+.mg .workq nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 16px 0;
+}
+.mg .workq nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 10px 1px;
+}
+.mg .workq nav strong {
+  font-size: 21px;
+}
+.mg .workq nav span {
+  font-size: clamp(11px, 3.1vw, 15px);
+  width: 100%;
+}
+.mg .workq button[aria-pressed="true"],
+.mg .workq form button:first-of-type {
+  background: #9b340e;
+  color: white;
+  border-color: #9b340e;
+}
+.workq .wq-money,
+.workq .wq-controls,
+.workq form,
+.workq .wq-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.workq .wq-money {
+  background: #472718;
+  color: #ffe1b6;
+  padding: 16px;
+  border-radius: 15px;
+  font-size: 13px;
+}
+.workq .wq-money b {
+  display: block;
+  color: white;
+  font-size: clamp(16px, 3.7vw, 25px);
+  font-variant-numeric: tabular-nums;
+}
+.workq article,
+.workq .wq-empty {
+  padding: 16px;
+  background: white;
+  border-radius: 16px;
+  border: 1px solid #e7d7c7;
+  box-shadow: 0 4px 12px #48291508;
+}
+.workq article {
+  display: flex;
+  flex-direction: column;
+}
+.workq article header {
+  flex-wrap: wrap;
+}
+.mg .workq p,
+.mg .workq small {
+  font-size: 14px;
+  color: #695143;
+  margin: 7px 0;
+  line-height: 1.5;
+}
+.mg .workq .wq-late,
+.mg .workq [role="alert"] {
+  color: #a32d0a;
+  font-weight: 650;
+}
+.mg .workq a {
+  color: #95330c;
+  font-weight: 650;
+  font-size: 14px;
+  margin-top: auto;
+}
+.mg .workq summary {
+  font-weight: 600;
+  border-top: 1px solid #eee0cf;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.workq summary:after {
+  content: "+";
+  font-size: 22px;
+}
+.workq details[open] summary:after {
+  content: "−";
+}
+.workq form {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.workq form label {
+  font-size: 13px;
+}
+.workq form :is(input, select) {
+  width: 100%;
+  box-sizing: border-box;
+  display: block;
+  margin-top: 5px;
+}
+@media (max-width: 740px) {
+  .workq .wq-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workq form button {
+    grid-column: 1/-1;
+  }
+  .workq article {
+    padding: 13px;
+  }
+  .mg .workq form input {
+    padding-inline: 4px;
+  }
+}
