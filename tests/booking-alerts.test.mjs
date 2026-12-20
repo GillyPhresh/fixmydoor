@@ -91,6 +91,13 @@ test("Montréal owner routing preserves staff, suspensions, restricted scopes an
   const db={regionalCoverage:{count:async()=>0},booking:{findMany:async()=>[]}};
   assert.equal(await ownerSlot(db,b,slot),true);
   for(const extra of [{repairType:"lock-rekeying"},{message:"replace the lock"},{serviceFsa:"G1A"}])assert.equal(await ownerSlot(db,{...b,...extra},slot),false);
+  const nearby={...b,city:"Saint-Constant",serviceFsa:"J5A"};
+  assert.equal(defaultStaff(nearby),undefined);
+  assert.equal(await ownerSlot(db,nearby,slot),true);
+  for (const extra of [{city:"Laval"},{serviceFsa:"H9H"},{country:"US"},{message:"replace the lock"}])
+    assert.equal(await ownerSlot(db,{...nearby,...extra},slot),false);
+  db.regionalCoverage.count=async({where})=>Number(where.city.in.includes("SAINT-CONSTANT"));
+  assert.equal(await ownerSlot(db,nearby,slot),false);
   db.regionalCoverage.count=async()=>1;
   assert.equal(await ownerSlot(db,b,slot),false);
   db.regionalCoverage.count=async()=>0;

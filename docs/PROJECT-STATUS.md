@@ -1,5 +1,9 @@
 # Engineering status
 
+## Appointment confirmation
+
+Management can select Richard per eligible Saint-Constant or Dollard-des-Ormeaux visit. Automatic assignment remains limited to Montréal. The server checks postal coverage, service restrictions, suspensions and a two-hour window before saving and queuing email together. The request screen displays conflicts inline and reads back uncertain saves without resending.
+
 ## Batch C · Canadian discovery and mobile preparation
 
 Regional pages link to local services and render city or province metadata and breadcrumbs. Verify production with node --import tsx scripts/check-canada-seo.mjs. Executives can import a Search Console Pages.csv locally, prepare regional campaign messages and apply a valid offer to new draft line prices. Review all unit prices, re-enter tax and verify eligibility before saving. Referrals are attributed by code without cash rewards.

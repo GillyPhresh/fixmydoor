@@ -250,10 +250,13 @@ export function RequestActions({ id }: { id: string }) {
     );
     return () => clearInterval(timer);
   }, [row, url]);
+  useEffect(() => {
+    if (error || success) document.querySelector(error ? '.request-review [role="alert"]' : '.request-review [role="status"]')?.scrollIntoView({block:"center"});
+  }, [error, success]);
   const confirm = status === "CONFIRMED";
   const changed =
     row &&
-    (status !== row.status ||
+    (status !== row.status || (confirm && zone !== zoneFor(row.serviceProvince,row.timeZone)) ||
       (confirm &&
         time !==
           (row.appointmentTime &&
@@ -300,14 +303,13 @@ export function RequestActions({ id }: { id: string }) {
             <p>{row.message}</p>
             <small>Submitted · {submitted(row.createdAt)}</small>
             <small>Preferred visit · {preferred(row.preferredDate)}</small>
-            <small>Appointment · {row.appointmentTime?new Date(row.appointmentTime).toLocaleString("en-CA",{timeZone:zone,timeZoneName:"short"}):"Not scheduled"}</small>
             {row.appointmentTime && (
               <p>
                 Appointment ·{" "}
                 {new Date(row.appointmentTime).toLocaleString("en-CA", {
-                  timeZone: zone,
+                  timeZone: zoneFor(row.serviceProvince,row.timeZone),
                 })}{" "}
-                ({zone})
+                ({zoneFor(row.serviceProvince,row.timeZone)})
               </p>
             )}
             <a href={"/admin/commercial#booking/" + encodeURIComponent(id)}>
@@ -346,21 +348,31 @@ export function RequestActions({ id }: { id: string }) {
                           },
                         }
                       : {}),
+                    assignRichard: confirm && fields.get("assignment")==="Richard",
                     expectedStatus: row.status,
                     expectedAppointment: row.appointmentTime || null,
                     ...(confirm
                       ? { appointmentTime: date.toISOString(), timeZone: zone }
                       : {}),
-                  }
+                  }, {timeout:15000}
                 );
                 apply(data);
-                notify("Booking updated.");
+                notify(confirm ? "Appointment confirmed." : "Booking updated.");
                 history.replaceState(
                   null,
                   "",
                   "/admin?tab=jobs&booking=" + encodeURIComponent(id)
                 );
               } catch (e: any) {
+                if (!e.response || e.response.status>=500) {
+                  const check=await axios.get(url,{timeout:6000}).catch(()=>null);
+                  if(check?.data.status===status && (!confirm || (check.data.appointmentTime===date.toISOString() && check.data.timeZone===zone))){
+                    apply(check.data);
+                    notify(confirm ? "Appointment confirmed." : "Booking updated.");
+                    history.replaceState(null,"","/admin?tab=jobs&booking="+encodeURIComponent(id));
+                    return;
+                  }
+                }
                 fail(
                   e.response?.data?.error ||
                     "Unable to verify this update. Refresh before trying again."
@@ -431,6 +443,17 @@ export function RequestActions({ id }: { id: string }) {
                 </label>
               </>
             )}
+            {confirm && row.offerRichard && (
+              <label>
+                Who will attend this visit?
+                <select required name="assignment" onChange={()=>fail("")} disabled={busy} defaultValue="">
+                  <option value="">Select an assignment</option>
+                  <option value="Richard">Richard Ampofo</option>
+                  <option value="network">Check technician network</option>
+                </select>
+                <small>Choose Richard only if he can travel to {row.city} for this appointment.</small>
+              </label>
+            )}
             {confirm && (
               <>
                 <label>
@@ -441,7 +464,7 @@ export function RequestActions({ id }: { id: string }) {
                     type="datetime-local"
                     value={time}
                     onChange={e => {
-                      setTime(e.target.value);
+                      setTime(e.target.value); notify("");
                       fail("");
                     }}
                   />
@@ -451,7 +474,7 @@ export function RequestActions({ id }: { id: string }) {
                   <select
                     disabled={busy}
                     value={zone}
-                    onChange={e => setZone(e.target.value)}
+                    onChange={e => {setZone(e.target.value); fail(""); notify("");}}
                   >
                     {zones.map(z => (
                       <option key={z} value={z}>
@@ -467,9 +490,12 @@ export function RequestActions({ id }: { id: string }) {
               {disabled
                 ? "Customer email is unavailable or turned off."
                 : confirm
-                  ? "The client will receive a confirmation email with the service, date, time and time zone."
+                  ? "Saving queues a confirmation email with the service, date, time and time zone."
                   : "Changing status sends an email update to the client."}
             </p>
+            {error && <div role="alert"><strong>Check booking status</strong><p>{error}</p>
+              <button type="button" onClick={()=>location.reload()}>Refresh booking</button>
+            </div>}
             <button disabled={busy || !changed}>
               {busy
                 ? "Saving…"
@@ -496,10 +522,10 @@ export function RequestActions({ id }: { id: string }) {
         </>
       )}
       {!row && !error && <p>Loading request…</p>}
-      {error && (
+      {!row && error && (
         <section role="alert">
           {error}
-          <a href="/admin/coverage">Review service areas</a>
+
           <button onClick={() => location.reload()}>Refresh booking</button>
         </section>
       )}

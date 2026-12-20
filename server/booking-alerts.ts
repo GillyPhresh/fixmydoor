@@ -1,3 +1,4 @@
+import { nearbyOwnerArea } from "./montreal";
 import { registerClient, queueClient, eligible } from "./client-alerts";
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -355,7 +356,7 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
       });
       res
         .set("Cache-Control", "private,no-store")
-        .json({ ...toBooking(row), notification: notice?.state });
+        .json({ ...toBooking(row), offerRichard: row.visitMode!=="REMOTE" && (!row.staffAssigned || row.staffAssigned==="Not assigned") && nearbyOwnerArea(row), notification: notice?.state });
     } catch (e) {
       next(e);
     }

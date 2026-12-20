@@ -1,5 +1,5 @@
 import {queueClient} from "./client-alerts";
-import {assignOpen,defaultStaff,ownerSlot} from "./montreal";
+import {assignOpen,defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
 import {registerDesk} from "./service-desk";
 import {billingAdmin,billingWebhook} from "./memberships";
 import {registerCommand} from "./command";
@@ -2534,7 +2534,7 @@ async function startServer() {
         const current = await tx.booking.findUniqueOrThrow({where:{id},include:{property:true}});
         if(current.status!==previousStatus||current.appointmentTime!==existingBooking.appointmentTime||(req.body.expectedStatus&&req.body.expectedStatus!==current.status)||("expectedAppointment" in update && req.body.expectedAppointment!==(current.appointmentTime||null)))return null;
         const appointment=("appointmentTime" in update?updateData.appointmentTime:current.appointmentTime) as string|null;
-        const changingTime=appointment!==current.appointmentTime;
+        const changingTime=appointment!==current.appointmentTime || !!(appointment && nextStatus==="CONFIRMED" && req.body.timeZone && req.body.timeZone!==current.timeZone);
         if((nextStatus==="CONFIRMED"&&(current.status!==nextStatus||changingTime))||changingTime&&appointment){
           if(!appointment||!(Date.parse(appointment)>Date.now())){conflict="Choose a future appointment date and time.";return null;}
           if(req.body.timeZone){
@@ -2555,11 +2555,15 @@ async function startServer() {
           }
           if(!["CA","CANADA"].includes(cityKey(p?.country || current.country || "Canada"))) return null;
           const address={...current,city:p?.city||String(updateData.city||current.city||""),serviceProvince:p?.province||String(updateData.serviceProvince||current.serviceProvince||""),serviceFsa:p?.postalCode.slice(0,3)||String(updateData.serviceFsa||current.serviceFsa||""),country:p?.country||current.country};
-          const staff=updateData.staffAssigned??current.staffAssigned??defaultStaff(address);
-          if(staff==="Richard" && defaultStaff(address)){
-            if(!await ownerSlot(tx,address,new Date(appointment||Date.now()))){
-              conflict="Check the Montréal postal code and service restrictions. Richard needs a free two-hour window in an unsuspended area.";return null;
-            }
+          const assigned=current.staffAssigned && current.staffAssigned!=="Not assigned" ? current.staffAssigned : null;
+          const requested=req.body.assignRichard===true;
+          if(requested && (nextStatus!=="CONFIRMED" || assigned || !nearbyOwnerArea(address))){
+            conflict="Assignment unavailable or changed. Refresh the booking before confirming.";return null;
+          }
+          const staff=requested?"Richard":updateData.staffAssigned||assigned||defaultStaff(address);
+          if(staff==="Richard" && (defaultStaff(address)||nearbyOwnerArea(address))){
+            const problem=await ownerSlotProblem(tx,address,new Date(appointment||Date.now()));
+            if(problem){conflict=problem;return null;}
             updateData.staffAssigned="Richard";
           } else {
           const matches = await regionalTechnicians(tx,{province:p?.province || String(updateData.serviceProvince||current.serviceProvince||""),city:p?.city || String(updateData.city||current.city||""),

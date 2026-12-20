@@ -124,3 +124,14 @@ form:has(#manual-booking-name) .grid>* {min-width:0}
 .mg .request-review form{grid-template-columns:minmax(0,1fr);min-width:0}
 .mg .request-review input[type="datetime-local"]{max-width:100%;appearance:none;display:block}
 .mg .request-review input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+
+.mg .request-review form [role="alert"] {
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.mg .request-review form [role="status"] {
+  font-weight: 600;
+  color: #34503a;
+}

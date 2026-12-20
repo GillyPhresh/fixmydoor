@@ -656,6 +656,52 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
   }
   await prisma.booking.update({where:{id:saved.id},data:{serviceProvince:"QC",serviceFsa:"H2X",city:"Montréal",repairType:"door-repair"}});
   assert.equal((await fetch(appUrl+"/api/bookings/"+saved.id,{method:"PATCH",headers:{"content-type":"application/json",cookie:adminCookie},body:JSON.stringify({status:"CONFIRMED"})})).status,409);
+  // Exercise the same request detail, confirmation and email path used on phones.
+  const fixtures = [];
+  try {
+    const headers = { "content-type": "application/json", cookie: adminCookie };
+    const first = Date.now()+10*86400000;
+    for (const [city, serviceFsa, repairType] of [
+      ["Saint-Constant","J5A","Home repairs & installation"],
+      ["Dollard-des-Ormeaux","H9H","door-repair"]
+    ]) {
+      const email = "nearby-"+fixtures.length+"@example.invalid";
+      const {id} = await prisma.booking.create({data:{
+        name:"Synthetic local visit", address:"Synthetic address", phone:"5145550100",
+        email, city, serviceFsa, serviceProvince:"QC", repairType
+      }});
+      fixtures.push(id);
+      const read = async () => (await fetch(appUrl+"/api/admin/requests/"+id,{headers})).json();
+      assert.equal((await read()).offerRichard,true);
+      const schedule = (ms,assignRichard=true) => fetch(appUrl+"/api/bookings/"+id,{
+        method:"PATCH",headers,body:JSON.stringify({status:"CONFIRMED",assignRichard,
+          appointmentTime:new Date(ms).toISOString(), timeZone:"America/Toronto",
+          expectedAppointment:null,expectedStatus:"PENDING"})
+      });
+      assert.equal((await schedule(first,false)).status,409);
+      if (fixtures.length===2) {
+        const collision=await schedule(first);
+        assert.equal(collision.status,409);
+        assert.match((await collision.json()).error,/two hours/);
+      }
+      assert.equal((await read()).status,"PENDING");
+      assert.equal(await prisma.bookingNotice.count({where:{bookingId:id}}),0);
+      const ms=first+(fixtures.length-1)*7200000;
+      const result=await schedule(ms);
+      assert.equal(result.status,200);
+      assert.equal((await result.json()).notification,"accepted");
+      assert.equal((await schedule(ms)).status,409);
+      const updated=await read();
+      assert.equal(updated.status,"CONFIRMED");
+      assert.equal(updated.staffAssigned,"Richard");
+      assert.equal(updated.timeZone,"America/Toronto");
+      assert.equal(updated.appointmentTime,new Date(ms).toISOString());
+      assert.equal(smtpMessages.filter(m=>m.includes(email)&&m.includes("Appointment confirmation")).length,1);
+    }
+  } finally {
+    await prisma.bookingNotice.deleteMany({where:{bookingId:{in:fixtures}}});
+    await prisma.booking.deleteMany({where:{id:{in:fixtures}}});
+  }
   await verifySyntheticMaintenance("Montréal");
   const detail=appUrl+"/api/admin/requests/"+saved.id;
   assert.equal((await fetch(detail)).status,401);
