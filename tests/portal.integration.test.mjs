@@ -501,6 +501,64 @@ test("customer, organization, technician, AI and membership portal workflows enf
     await prisma.invoice.delete({where:{id:i.id}});
   });
 
+  await t.test("executive alerts retry only the failed recipient", async()=>{
+    const {alertManagers,handleNotice}=await import("../server/booking-alerts.ts");
+    const {emailService}=await import("../server/email.ts");
+    const prior=emailService.sendExecutiveAlert;
+    const previous={...process.env};
+    const calls=[];
+    assert.equal(await prisma.managementDevice.count(),0);
+    emailService.sendExecutiveAlert=async(to,bookingId,key)=>{
+      assert.equal(bookingId,bookingA.id);
+      calls.push(key);
+      return calls.length!==1;
+    };
+    try{
+      process.env.NODE_ENV="production";
+      process.env.RAILWAY_SERVICE_ID="3f70cb91-a528-4931-80b3-5b2e47839a48";
+      await alertManagers(bookingA.id);
+      await alertManagers(bookingA.id);
+      assert.equal(calls.length,2);
+      const queued=await prisma.bookingNotice.findFirstOrThrow({where:{status:"EXEC_EMAIL",state:"queued",bookingId:bookingA.id}});
+      assert.equal(queued.id,calls[0]);
+      await prisma.bookingNotice.update({where:{id:queued.id},data:{nextAt:new Date(0)}});
+      assert.equal(await handleNotice(queued.id),"accepted");
+      assert.equal(calls.length,3);
+      assert.equal(calls[2],calls[0]);
+    }finally{
+      emailService.sendExecutiveAlert=prior;
+      for(const k of ["NODE_ENV","RAILWAY_SERVICE_ID"])if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k];
+      await prisma.bookingNotice.deleteMany({where:{status:"EXEC_EMAIL",bookingId:bookingA.id}});
+    }
+  });
+  await t.test("guest invoice requires an approved destination and sends once without a portal",async()=>{
+    const address="phoneguest@example.invalid";
+    const customer=await businessRecord("phone-guest","Phone guest","Individual",address);
+    const quote=await addQuote("phone-guest-quote",customer.id,null,"ACCEPTED","Repair");
+    const path="/api/admin/commercial/invoices";
+    const draft=await call(path,{staff:true,method:"POST",body:{quoteId:quote.id,dueOn:"2099-01-01"}});
+    assert.equal(draft.status,200);
+    const env={NODE_ENV:"production",RAILWAY_SERVICE_ID:"3f70cb91-a528-4931-80b3-5b2e47839a48",RAILWAY_ENVIRONMENT_ID:"29134135-d1e0-4cc7-a9c2-3d376c692b74",FMD_STRIPE_LIVE:JSON.stringify({key:"rk_live_"+"x".repeat(30),signing:"whsec_"+"a".repeat(24)})};
+    const previous={...process.env};
+    Object.assign(process.env,env);
+    try{
+      const issue=guestEmail=>call(path+"/"+draft.data.id+"/issue",{staff:true,method:"POST",body:{prepay:true,guestEmail}});
+      assert.equal((await issue("wrong@example.invalid")).status,409);
+      assert.equal((await issue(address)).status,204);
+      let sent=0;
+      const send=async(to,id,kind,num,amount,org,link,guest)=>{
+        assert.equal(to,address);assert.equal(guest,true);assert.match(link,/^\/api\/pay-service#/);sent++;return true;
+      };
+      const key="issue-"+draft.data.id;
+      assert.equal(await processBilling(key,send),"accepted");
+      await processBilling(key,send);
+      assert.equal(sent,1);
+    }finally{
+      for(const k in env)if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k];
+      await prisma.billingNotice.deleteMany({where:{invoiceId:draft.data.id}});
+      await prisma.invoice.delete({where:{id:draft.data.id}});
+    }
+  });
   await t.test("business centre protects cash totals, tasks and billing retries", async()=>{
     const path="/api/admin/operations";
     const post=body=>call(path,{staff:true,method:"POST",body});

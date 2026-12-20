@@ -1229,6 +1229,7 @@ export default function Admin() {
     }
   };
 
+  const [callError,setCallError]=useState("");
   const saveManualBooking = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!manualBookingDraft.name.trim() || !manualBookingDraft.phone.trim() || !manualBookingDraft.repairType.trim()) {
@@ -1240,12 +1241,13 @@ export default function Admin() {
     const payload: ManualBookingRequest = {
       ...manualBookingDraft,
       preferredDate: manualBookingDraft.preferredDate || (appointmentValue ? appointmentValue.slice(0, 10) : ""),
-      appointmentTime: appointmentValue ? formatDateTimeLocalInput(appointmentValue) : "",
+      appointmentTime: appointmentValue ? new Date(appointmentValue).toISOString() : "",
     };
 
+    setCallError("");
     setManualBookingLoading(true);
     try {
-      const response = await axios.post<{ booking: Booking }>("/api/admin/bookings/manual", payload);
+      const response = await axios.post<{ booking: Booking & {customerId?:string} }>("/api/admin/bookings/manual", payload);
       const createdBooking = response.data.booking;
       setBookings((currentBookings) => [createdBooking, ...currentBookings].slice(0, 20));
       setManualBookingDraft(emptyManualBookingDraft);
@@ -1253,10 +1255,10 @@ export default function Admin() {
       setStatusFilter("ALL");
       setWorkflowFilter("ALL");
       setCurrentPage(1);
-      await fetchStats();
-      toast.success("Phone-call booking added to the dashboard");
+      toast.success("Customer and phone booking saved");
+      location.assign("/admin/commercial#booking/"+createdBooking.id);
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || "Failed to add phone-call booking");
+      setCallError(err?.response?.data?.error || "Unable to save. Check your connection and try again.");
     } finally {
       setManualBookingLoading(false);
     }
@@ -1940,7 +1942,7 @@ export default function Admin() {
                     </DialogHeader>
                     <form onSubmit={saveManualBooking} className="grid gap-3">
                       <div className="rounded-2xl border border-[#ead8bf] bg-[#fffaf2] p-3 text-xs leading-relaxed text-muted-foreground">
-                        Use this when a customer calls instead of using the website form. It will appear in Booking Requests like a normal website request.
+                        Save a new customer and their request together. Leave the appointment blank until technician coverage is confirmed. No login or email required.
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
@@ -1956,7 +1958,7 @@ export default function Admin() {
                         <div>
                           <Label htmlFor="manual-booking-phone">Phone Number</Label>
                           <Input
-                            id="manual-booking-phone"
+                            type="tel" id="manual-booking-phone"
                             value={manualBookingDraft.phone}
                             onChange={(event) => setManualBookingDraft((draft) => ({ ...draft, phone: event.target.value }))}
                             placeholder="+1 438..."
@@ -1985,7 +1987,7 @@ export default function Admin() {
                           </Select>
                         </div>
                         <div>
-                          <Label htmlFor="manual-booking-appointment">Appointment Date & Time</Label>
+                          <Label htmlFor="manual-booking-appointment">Appointment (optional · device time)</Label>
                           <Input
                             id="manual-booking-appointment"
                             type="datetime-local"
@@ -2007,7 +2009,7 @@ export default function Admin() {
                         </div>
                         <div>
                           <label>Province / territoire<select value={manualBookingDraft.serviceProvince || ""} onChange={e=>setManualBookingDraft(d=>({...d,serviceProvince:e.target.value}))}><option value="">—</option>{provinces.map(p=><option key={p}>{p}</option>)}</select></label>
-                          <label>Postal area / Secteur postal<Input maxLength={3} value={manualBookingDraft.serviceFsa || ""} onChange={e=>setManualBookingDraft(d=>({...d,serviceFsa:e.target.value.toUpperCase()}))}/></label>
+                          <label>Postal code (optional) / Code postal<Input placeholder="H3G 1H6" maxLength={7} value={manualBookingDraft.serviceFsa || ""} onChange={e=>setManualBookingDraft(d=>({...d,serviceFsa:e.target.value.toUpperCase()}))}/></label>
                           <Label htmlFor="manual-booking-city">City</Label>
                           <Input
                             id="manual-booking-city"
@@ -2059,9 +2061,10 @@ export default function Admin() {
                           Cancel
                         </Button>
                         <Button type="submit" disabled={manualBookingLoading}>
-                          {manualBookingLoading ? "Saving..." : "Save Call Job"}
+                          {manualBookingLoading ? "Saving..." : "Save request"}
                         </Button>
                       </div>
+                      {callError&&<p role="alert" className="p-3 rounded-xl bg-red-50 text-red-800">{callError}</p>}
                     </form>
                   </DialogContent>
                 </Dialog>
@@ -2328,7 +2331,7 @@ export default function Admin() {
           )}
         </Card>
 
-        {!pushAvailable ? <Card id="push-notification-manager" className={mobileSectionClass("alerts")}><CardHeader><CardTitle>Browser notifications</CardTitle></CardHeader><CardContent>Browser push is paused. Open the bookings dashboard for current service requests.</CardContent></Card> : (
+        {!pushAvailable ? <Card id="push-notification-manager" className={mobileSectionClass("alerts")}><CardHeader><CardTitle>Browser notifications</CardTitle></CardHeader><CardContent><a href="/admin/notify">Manage this device and test booking alerts</a></CardContent></Card> : (
         <Card id="push-notification-manager" className={`${mobileSectionClass("alerts")} mb-4 scroll-mt-20 border-[#ead8bf] bg-white shadow-sm md:mb-6 md:scroll-mt-8`}>
           <CardHeader className="p-4 md:p-6">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

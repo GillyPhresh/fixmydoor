@@ -92,11 +92,18 @@ self.addEventListener("push",event=>{
  let id;
  try{id=event.data.json().booking}catch{}
  const booking=requestUrl(id)!=="/admin";
- event.waitUntil(self.registration.showNotification("FixMyDoor Services",{
+ event.waitUntil((async()=>{
+ await self.registration.showNotification("FixMyDoor Services",{
   body:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
   badge:"/icons/fixmydoor-app-96.png",renotify:booking,requireInteraction:booking,
   icon:"/icons/fixmydoor-app-192.png",tag:booking?"request-"+id:"test",data:{id}
- }));
+ });
+ if(!booking){
+   for(const tab of await self.clients.matchAll({type:"window",includeUncontrolled:true})){
+     if(new URL(tab.url).pathname.startsWith("/admin"))tab.postMessage({type:"FMD_TEST_RECEIVED"});
+   }
+ }
+ })());
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();

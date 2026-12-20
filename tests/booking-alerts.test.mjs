@@ -22,12 +22,12 @@ test("only supported browser push destinations are accepted", () => {
 });
 test("push clicks open the exact management request without displaying customer details", async () => {
   const listeners = {};
-  let notification, url;
+  let notification, url, ack;
   const self = {
     location: { origin: "https://www.fixmydoor.ca" },
     addEventListener: (key, fn) => (listeners[key] = fn),
     clients: {
-      matchAll: async () => [],
+      matchAll: async () => [{url:"https://www.fixmydoor.ca/admin/notify",postMessage:m=>ack=m.type}],
       openWindow: async u => {
         url = u;
       },
@@ -55,6 +55,7 @@ test("push clicks open the exact management request without displaying customer 
       },
     });
     await task;
+    if(booking===null)assert.equal(ack,"FMD_TEST_RECEIVED");
     assert.ok(!JSON.stringify(notification).includes("Private"));
     listeners.notificationclick({
       waitUntil,

@@ -810,22 +810,29 @@ class EmailService {
     }
   }
 
-  async sendBillingNotice(to:string,noticeId:string,kind:string,number:string,cents:number,org:string,paymentPath?:string){
+  async sendBillingNotice(to:string,noticeId:string,kind:string,number:string,cents:number,org:string,paymentPath?:string,guest=false){
     if(!this.canSendEmail())return false;
     const url=getPublicBaseUrl()+"/portal"+(org?"?org="+encodeURIComponent(org):"")+"#portal-invoices";
     const amount="CAD "+(Math.abs(cents)/100).toFixed(2);
     const title=kind==="Receipt"?"Payment received / Paiement reçu":kind==="Refund"?"Refund recorded / Remboursement enregistré":kind==="Overdue"?"Invoice reminder / Rappel de facture":"Invoice issued / Facture émise";
     const pay=paymentPath?getPublicBaseUrl()+paymentPath:"";
+    if(guest && pay){
+      const message=title+" · "+number+" · "+amount;
+      const label="Pay securely without an account / Payer sans compte (7 days / 7 jours)";
+      return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title,
+        text:[message,label,pay].join("\n"),
+        html:'<h2>FixMyDoor Services</h2><p>'+escapeHtml(message)+'</p><a href="'+escapeHtml(pay)+'">'+label+'</a>'},"Guest invoice");
+    }
     const text=title+" · "+number+" · "+amount+(pay?"\nPay securely / Payer en ligne (7 days / 7 jours)\n"+pay:"");
     return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title,
       text:text+"\nView your invoice and payment history / Consultez votre facture et vos paiements\n"+url,
       html:'<div style="font-family:Arial;background:#fff7ed;color:#40230f;padding:24px"><strong>FixMyDoor Services</strong><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(number)+' · '+amount+'</p>'+(pay?'<p><a style="display:inline-block;padding:14px;background:#ab3909;color:white;border-radius:9px" href="'+escapeHtml(pay)+'">Pay securely / Payer en ligne</a> · 7 days / 7 jours</p>':'')+'<p>Sign in to view your invoice, current balance and receipts.</p><p>Connectez-vous pour consulter votre facture, votre solde et vos reçus.</p><a style="display:inline-block;padding:14px;background:#ab3909;color:white;border-radius:9px" href="'+escapeHtml(url)+'">View invoice / Voir la facture</a></div>'},"Billing notice");
   }
 
-  async sendExecutiveAlert(to:string,id:string){
+  async sendExecutiveAlert(to:string,id:string,noticeId?:string){
     if(!this.canSendEmail())return false;
     const url=getAdminDashboardUrl()+"?tab=jobs&booking="+encodeURIComponent(id);
-    return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),subject:"FixMyDoor Services | New service request",
+    return this.sendEmail({from:this.config?.from,to,noticeId,replyTo:getBusinessEmail(),subject:"FixMyDoor Services | New service request",
       text:"A service request is ready for review. Sign in to manage the appointment: "+url,
       html:'<div style="font-family:Arial;padding:24px;background:#fff7ed;color:#40230f"><strong>FixMyDoor Services</strong><h2>New service request</h2><p>Sign in to review this request and arrange the appointment.</p><a style="display:inline-block;padding:14px 20px;background:#ad3609;color:white;border-radius:10px" href="'+escapeHtml(url)+'">Review booking</a></div>'},"Executive booking alert");
   }

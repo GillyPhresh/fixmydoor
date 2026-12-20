@@ -63,6 +63,7 @@ const links = [
   ["Website", "/admin?tab=content", Newspaper],
   ["SMS", "/admin?tab=sms", MessageSquare],
   ["Reminders", "/admin?tab=jobs&flow=REMINDERS", Bell],
+  ["Booking alerts", "/admin/notify", Bell],
   ["Settings", "/admin?tab=overview", Settings],
 ] as const;
 type Manager = { name: string; title: string };

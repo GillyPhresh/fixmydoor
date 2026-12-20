@@ -1,0 +1,41 @@
+import {chromium,expect} from "@playwright/test";
+export async function verifyIntake(base,cookie){
+ const browser=await chromium.launch();
+ try{
+ for(const width of [320,390,1366]){
+ const ctx=await browser.newContext({viewport:{width,height:820},serviceWorkers:"block"});
+ await ctx.route("**/*",route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ const page=await ctx.newPage();
+ page.setDefaultTimeout(18000);
+ page.on("pageerror",err=>console.log("Browser error",err.message.slice(0,140)));
+ const check=async name=>{
+   if(process.env.FMD_PREVIEWS)await page.screenshot({path:process.env.FMD_PREVIEWS+"/"+name+width+".png"});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+ };
+ await page.goto(base+"/request-a-repair");
+ await page.getByText("Book as a guest",{exact:true}).first().waitFor();
+ await check("guest");
+ const i=cookie.indexOf("=");
+ await ctx.addCookies([{name:cookie.slice(0,i),value:cookie.slice(i+1),url:base}]);
+ await page.goto(base+"/admin/commercial#newCustomer");
+ await page.getByLabel("Customer name").fill("Test Caller "+width);
+ await page.locator('input[name=phone]').fill("5145550134");
+ await check("customer");
+ await page.getByRole("button",{name:"Save",exact:true}).click();
+ await page.getByRole("heading",{name:"Test Caller "+width}).waitFor();
+ await page.goto(base+"/admin/commercial#invoices");
+ await page.locator('a[href="#newInvoice"]').click();
+ await page.getByRole("button",{name:"Create draft"}).first().waitFor();
+ await check("invoice");
+ await page.goto(base+"/admin?tab=overview&add=1");
+ await page.locator("#manual-booking-name").fill("Sample phone client "+width);
+ await page.locator("#manual-booking-phone").fill("5145550133");
+ await page.getByPlaceholder("H3G 1H6").fill("H3G 1H6");
+ await check("call");
+ await page.getByRole("button",{name:"Save request",exact:true}).click();
+ await page.waitForURL("**/admin/commercial#booking/*");
+ await page.getByRole("link",{name:"Customer profile"}).waitFor();
+ await ctx.close();
+ }
+ }finally{await browser.close()}
+}

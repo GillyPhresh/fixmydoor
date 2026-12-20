@@ -30,7 +30,7 @@ import { createBackupWindow, scheduleStagingBackupDrill, stagingBackupDrillEnabl
 import compression from "compression";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { UnavailableAppointment, getClientIdForContact, parseStatusHistory, saveBooking, saveManualBooking, serializeStatusHistory, toBooking, validateBooking, validateBookingStatus, validateManualBooking } from "./bookings";
+import { UnavailableAppointment, getClientIdForContact, parseStatusHistory, saveBooking, saveManualBooking, serializeStatusHistory, toBooking, validateBooking, validateBookingStatus, normalizeCall, callProblem, validateManualBooking } from "./bookings";
 import { listAdminReviews, listReviews, saveAdminReview, saveReview, validateReview, validateReviewStatus } from "./reviews";
 import { createContentItem, listAdminContent, listPublicContent, updateContentItem, validateContentItem } from "./content";
 import { prisma } from "./prisma";
@@ -2230,12 +2230,14 @@ async function startServer() {
   });
 
   app.post("/api/admin/bookings/manual", requireAuth, async (req, res) => {
-    if (!validateManualBooking(req.body)) {
-      return res.status(400).json({ success: false, error: "Invalid manual booking details" });
+    const entry=normalizeCall(req.body);
+    if (!validateManualBooking(entry)) {
+      return res.status(400).json({ success: false, error: callProblem(entry) });
     }
 
     try {
-      const savedBooking = await saveManualBooking(req.body);
+      const savedBooking = await saveManualBooking(entry);
+      void alertManagers(savedBooking.id).catch(()=>console.warn("Manual booking alert queue unavailable"));
       return res.status(201).json({ success: true, booking: savedBooking });
     } catch (error) {
       if(error instanceof UnavailableAppointment) return res.status(409).json({error:"Verified coverage is required to set an appointment. Save as an enquiry without an appointment instead."});

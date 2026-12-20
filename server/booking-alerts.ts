@@ -84,6 +84,7 @@ async function deliver(
       );
       return true;
     } catch (e: any) {
+      console.warn("Management push attempt failed",Number(e.statusCode)||"network");
       if ([404, 410].includes(e.statusCode))
         await prisma.managementDevice.deleteMany({ where });
       if (e.statusCode && e.statusCode < 500 && e.statusCode !== 429) break;
@@ -93,17 +94,29 @@ async function deliver(
   console.warn("Management push not accepted");
   return false;
 }
-export async function alertManagers(id: string) {
+const digest = (value:string)=>createHash("sha256").update(value).digest("hex");
+export async function alertManagers(bookingId: string) {
   if (!live()) return;
-  const mail = [...managers.keys()].map(email =>
-    emailService.sendExecutiveAlert(email, id)
-  );
-  const requests = prisma.managementDevice
-    .findMany()
-    .then(devices => Promise.allSettled(devices.map(d => deliver(d, id))));
-  const sent = await Promise.allSettled([...mail, requests]);
-  if (sent.some(r => r.status === "rejected" || r.value === false))
-    console.warn("One or more executive alerts could not be sent");
+  const devices = await prisma.managementDevice.findMany({select:{endpoint:true,stamp:true}});
+  const targets = [
+    ...Array.from(managers.keys(),email=>["EXEC_EMAIL",digest(email)]),
+    ...devices.map(d=>["EXEC_PUSH",digest(d.endpoint+"|"+d.stamp)])
+  ];
+  // Each destination retries independently. Never store subscription URLs in the activity log.
+  const jobs = targets.map(([status,target])=>({
+    bookingId,status,id:digest(bookingId+"|"+status+"|"+target)
+  }));
+  await prisma.$transaction(jobs.map(data=>prisma.bookingNotice.upsert({where:{id:data.id},create:data,update:{}})));
+  await Promise.all(jobs.map(job=>handleNotice(job.id)));
+}
+async function sendManager(job:{id:string;bookingId:string;status:string}){
+  const matches=(target:string)=>job.id===digest(job.bookingId+"|"+job.status+"|"+digest(target));
+  if(job.status==="EXEC_EMAIL"){
+    const email=Array.from(managers.keys()).find(matches);
+    return email ? emailService.sendExecutiveAlert(email,job.bookingId,job.id) : null;
+  }
+  const device=(await prisma.managementDevice.findMany()).find(d=>matches(d.endpoint+"|"+d.stamp));
+  return device ? deliver(device,job.bookingId) : null;
 }
 export function registerAlerts(app: Express, auth: RequestHandler) {
   const limited = rateLimit({ windowMs: 60000, max: 12 });
@@ -128,7 +141,10 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
         const found = await prisma.managementDevice.findFirst({
           where: { endpoint, adminId, stamp },
         });
-        if (action === "check") return res.json({ enabled: !!found });
+        if (action === "check") {
+          const current=found && pair && JSON.parse(found.keys);
+          return res.json({enabled:!!found && (!pair || (current.auth===pair.auth && current.p256dh===pair.p256dh))});
+        }
         if (!found) return res.sendStatus(404);
         return res.sendStatus((await deliver(found)) ? 204 : 502);
       }
@@ -193,7 +209,12 @@ export async function handleNotice(id: string) {
   const row = await prisma.booking.findUnique({ where: { id: job.bookingId } });
   const reminder = job.status==="REMINDER_24H" ? 24 : job.status==="REMINDER_2H" ? 2 : 0;
   let state = "skipped";
-  if (
+  if(job.status.startsWith("EXEC_")){
+    if(row && live() && Date.now()-job.createdAt.getTime()<3600000){
+      const delivered=await sendManager(job).catch(()=>false);
+      state=delivered===null?"skipped":delivered?"accepted":job.attempts>=5?"failed":"queued";
+    }
+  } else if (
     row &&
     (reminder ? row.customerConsent && row.status==="CONFIRMED" && Date.parse(job.appointment||"")>Date.now()+(reminder===24?3*3600000:15*60000) : row.status === job.status) &&
     (row.appointmentTime || null) === (job.appointment || null) &&
@@ -218,5 +239,5 @@ async function flush() {
     take: 8,
     orderBy: { nextAt: "asc" },
   });
-  for (const row of rows) await handleNotice(row.id);
+  await Promise.all(rows.map(row=>handleNotice(row.id)));
 }

@@ -10,7 +10,7 @@
   box-shadow: 0 5px 18px #411b0809;
 }
 .mg .phone-alerts {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   background: linear-gradient(110deg, #ffedcf, #fffdfa);
 }
@@ -88,7 +88,7 @@
 .mg .request-review [role="status"]:empty {
   display: none;
 }
-@media (max-width: 740px) {
+@media (max-width: 960px) {
   .mg .phone-alerts {
     grid-template-columns: auto 1fr;
     gap: 10px;
@@ -108,3 +108,15 @@
     font-size: 14px;
   }
 }
+
+/* Phone intake is rendered in a dialog portal outside the dashboard. */
+form:has(#manual-booking-name) label:has(select),
+form:has(#manual-booking-name) label:has(input[placeholder="H3G 1H6"]) {
+ display:grid; gap:6px; margin-bottom:14px;
+}
+form:has(#manual-booking-name) :is(input:not([type="checkbox"]),select,button[role="combobox"],textarea) {
+ width:100%; min-width:0; min-height:46px; font-size:16px; margin-top:5px;
+ background:white; border:1px solid #d4b89d; border-radius:10px; padding:9px;
+}
+form:has(#manual-booking-name) button[type="submit"] {background:#ac3608;color:white;min-height:46px}
+form:has(#manual-booking-name) .grid>* {min-width:0}

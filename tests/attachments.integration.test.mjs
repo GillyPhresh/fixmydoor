@@ -922,6 +922,16 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
     "/bookings?remote=yes",
   ])
     assert.equal((await fetch(endpoint + url)).status, 401);
+  assert.equal((await fetch(endpoint+"/invoice-options")).status,401);
+  const phoneIntake=await ok(await fetch(appUrl+"/api/admin/bookings/manual",{method:"POST",headers:{cookie,"content-type":"application/json"},body:JSON.stringify({name:"Caller Test",phone:"5145550137",repairType:"door-repair",serviceFsa:"h3g 1h6"})}),201);
+  const savedCall=await prisma.booking.findUniqueOrThrow({where:{id:phoneIntake.booking.id}});
+  assert.equal(savedCall.serviceProvince,"QC");
+  assert.equal(savedCall.serviceFsa,"H3G");
+  const caller=await ok(await call("/customers/"+phoneIntake.booking.customerId),200);
+  assert.equal(caller.phone,"5145550137");
+  assert.equal(caller.email,"");
+  assert.equal((await ok(await call("/bookings/"+phoneIntake.booking.id),200)).customerId,caller.id);
+  await ok(await call("/customers","POST",{name:"Phone only",category:"Individual",phone:"5145550141"}),201);
   const person = {
     name: "Commerce Fixture",
     category: "Business",
@@ -1065,7 +1075,13 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
     /STAFF ONLY|PRIVATE|customerId|propertyId|quotation/i
   );
   const bill = { quoteId: draft.id, dueOn: "2099-01-01" };
+  assert.ok((await ok(await call("/invoice-options"),200)).some(o=>o.id===draft.id));
+  if(process.env.FMD_INTAKE_BROWSER==="1"){
+    const {verifyIntake}=await import("./helpers/intake-browser.mjs");
+    await verifyIntake(appUrl,cookie);
+  }
   const invoice = await ok(await call("/invoices", "POST", bill), 200);
+  assert.ok(!(await ok(await call("/invoice-options"),200)).some(o=>o.id===draft.id));
   assert.equal(invoice.totalCents, 3703);
   assert.equal(invoice.status, "DRAFT");
   assert.equal(

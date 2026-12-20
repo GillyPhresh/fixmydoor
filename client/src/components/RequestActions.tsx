@@ -15,6 +15,14 @@ export function PhoneAlerts() {
   const [state, set] = useState("Checking"),
     [note, say] = useState(""),
     [busy, lock] = useState(false);
+  const [received,confirmReceipt]=useState(false);
+  useEffect(()=>{
+    const message=(event:MessageEvent)=>{
+      if(event.origin===location.origin && event.data?.type==="FMD_TEST_RECEIVED")confirmReceipt(true);
+    };
+    navigator.serviceWorker?.addEventListener("message",message);
+    return ()=>navigator.serviceWorker?.removeEventListener("message",message);
+  },[]);
   const [key, store] = useState("");
   const ios =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -48,11 +56,17 @@ export function PhoneAlerts() {
       const registration = await navigator.serviceWorker.register("/sw.js", {
         updateViaCache: "none",
       });
+      await navigator.serviceWorker.ready;
       const sub = await registration.pushManager.getSubscription();
+      const actual=sub?.options.applicationServerKey;
+      const expected=Uint8Array.from(atob(data.publicKey.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+      if(sub && actual && String(new Uint8Array(actual))!==String(expected)){
+        set("Off");say("Your saved subscription needs updating. Enable alerts again.");return;
+      }
       set(
         sub &&
           Notification.permission === "granted" &&
-          (await axios.post(url, { endpoint: sub.endpoint, action: "check" }))
+          (await axios.post(url, { ...sub.toJSON(), action: "check" }))
             .data.enabled
           ? "On"
           : "Off"
@@ -60,6 +74,7 @@ export function PhoneAlerts() {
     })().catch(() => set("Unavailable"));
   }, []);
   async function action(mode: string) {
+    confirmReceipt(false);
     lock(true);
     say("");
     try {
@@ -75,7 +90,12 @@ export function PhoneAlerts() {
         new Promise<never>((_, reject) => setTimeout(reject, 12000)),
       ]);
       let sub = await reg.pushManager.getSubscription();
-      if (mode === "enable") {
+      if (mode === "repair" && sub) {
+        await axios.post(url,{endpoint:sub.endpoint,action:"remove"});
+        if(!await sub.unsubscribe())throw Error("Subscription reset failed");
+        sub=null;
+      }
+      if (mode === "enable"||mode==="repair") {
         const bytes = Uint8Array.from(
           atob(key.replace(/-/g, "+").replace(/_/g, "/")),
           c => c.charCodeAt(0)
@@ -102,23 +122,24 @@ export function PhoneAlerts() {
       }
       await axios.post(
         url,
-        { ...sub.toJSON(), action: mode },
+        { ...sub.toJSON(), action: mode==="repair"?"enable":mode },
         { timeout: 35000 }
       );
       if (mode === "remove") {
         await sub.unsubscribe();
         set("Off");
       }
-      if (mode === "enable") {
+      if (mode === "enable"||mode==="repair") {
         set("On");
-        say("Enabled on this phone. Send a test to verify delivery.");
+        await axios.post(url,{endpoint:sub.endpoint,action:"test"},{timeout:36000});
+        say("Test accepted. Waiting for confirmation from this device.");
       }
       if (mode === "test")
         say("Push service accepted the test. Check your notifications.");
     } catch (error: any) {
-      if (error.response?.status === 404) set("Off");
+      if (error.response?.status === 404 || mode==="repair") set("Off");
       say(
-        "Could not complete this action. Check notification permission and try again."
+        error.response?.status===502?"The push provider rejected the test. Reconnect alerts and retry.":"Check phone notification permission and internet access, then retry."
       );
     } finally {
       lock(false);
@@ -138,7 +159,7 @@ export function PhoneAlerts() {
                 ? "Push is unavailable here. Check the live management app."
                 : state==="Off"?"Select Enable alerts, allow notifications, then send a test. Repeat on each executive phone.":"Tap a new request notification to review the booking. Enable separately on each device."}
         </small>
-        {note && <small role="status">{note}</small>}
+        {(received||note) && <small role="status">{received?"Test received on this device. If silent, check Focus and system notification settings.":note}</small>}
       </div>
       {state === "Off" && (
         <button disabled={busy} onClick={() => action("enable")}>
@@ -150,6 +171,7 @@ export function PhoneAlerts() {
           <button disabled={busy} onClick={() => action("test")}>
             Test alert
           </button>
+          <button disabled={busy} onClick={() => action("repair")}>Reconnect alerts</button>
           <button disabled={busy} onClick={() => action("remove")}>
             Turn off
           </button>

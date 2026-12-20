@@ -2121,7 +2121,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
               <li><MessageCircle aria-hidden="true" /> We review your request</li>
               <li><CheckCircle2 aria-hidden="true" /> Confirm next steps</li>
             </ol>}
-            {bookingOnly && (step===0||step===5) && <PaymentNotice/>}
+            {bookingOnly && (step===0||step===5) && <><div className="rounded-xl border border-orange-200 bg-orange-50 p-4 my-3"><strong>{local("Book as a guest","Réserver sans compte")}</strong><p>{local("No account needed. Request your service now, approve the quote, then pay by private Stripe link.","Aucun compte requis. Envoyez votre demande, approuvez le devis et payez par lien privé Stripe.")}</p></div><PaymentNotice/></>}
             <Form {...form}>
               <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
                 {bookingOnly && step === 0 && (!selectedArea || selectedTypes) && <div className="fd-book-choices">

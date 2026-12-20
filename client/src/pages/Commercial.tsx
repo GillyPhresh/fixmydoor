@@ -211,7 +211,7 @@ function Editor({
               <Input
                 name={k}
                 defaultValue={initialValue}
-                type={k === "email" ? "email" : "text"}
+                type={k === "email" ? "email" : k==="phone"?"tel":"text"}
                 required={required}
                 maxLength={k === "notes" ? 3000 : undefined}
               />
@@ -513,10 +513,13 @@ export default function Commercial() {
     ["quote", "editQuote"].includes(view) ? "/quotes/" + id : null,
     rev
   );
+  const [approval,approve]=useState("");
+  const options=useRecord<{id:string;description:string;totalCents:number;createdAt:string;customer:{name:string}}[]>(
+    view==="newInvoice"?"/invoice-options?q="+encodeURIComponent(q):null,rev);
   const [payLink, setPayLink]=useState<{id:string;url:string}>();
   const [copied, setCopied]=useState(false);
   const invoice = useRecord<{
-    online:boolean;prepay:boolean;cleared:boolean;
+    guestEmail:string;online:boolean;prepay:boolean;cleared:boolean;
     number: string;
     customerName: string;
     description: string;
@@ -756,9 +759,26 @@ export default function Commercial() {
             ))}
           </section>
         )}
+        {view==="newInvoice" && <section className="cm-intake">
+          <h2>{t("Create invoice","Créer une facture")}</h2>
+          <p>{t("Choose an accepted quote. Review the draft before sending it.","Choisissez un devis accepté. Vérifiez le brouillon avant de l’envoyer.")}</p>
+          <Field label={t("Find a customer or service","Chercher un client ou un service")}><Input type="search" value={q} maxLength={120} onChange={e=>search(e.target.value)}/></Field>
+          {options.failed?<button onClick={()=>reload(n=>n+1)}>{t("Retry","Réessayer")}</button>:!options.data?<p role="status">…</p>:options.data.length===0?<p>{t("No matching accepted quotes awaiting an invoice.","Aucun devis accepté à facturer.")}</p>:options.data.map(o=>
+          <form key={o.id} onSubmit={e=>{
+            e.preventDefault();
+            const dueOn=new FormData(e.currentTarget).get("dueOn");
+            void save(async()=>{const r=await api.post("/invoices",{quoteId:o.id,dueOn});go("invoice",r.data.id)})
+          }}>
+            <div><strong>{o.customer.name} · {money(o.totalCents)}</strong><p>{o.description}</p><small>{new Date(o.createdAt).toLocaleDateString()} · <a href={"#quote/"+o.id}>{t("Review quote","Voir le devis")}</a></small></div>
+            <Field label={t("Due date","Échéance")}><Input type="date" required name="dueOn" defaultValue={new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}/></Field>
+            <button disabled={busy}>{t("Create draft","Créer le brouillon")}</button>
+          </form>)}
+          <p><a href="#customers">{t("Choose a customer to start a quote","Choisir un client pour un devis")}</a> · <a href="#invoices">{t("All invoices","Toutes les factures")}</a></p>
+        </section>}
         {view === "invoices" && (
           <section>
             <h2>{t("Invoices", "Factures")}</h2>
+            <a className="cm-start" href="#newInvoice">+ {t("Create invoice","Créer une facture")}</a>
             <Field
               label={t(
                 "Invoice number or customer",
@@ -975,11 +995,12 @@ export default function Commercial() {
                 {t("Void invoice", "Annuler la facture")}
               </button>
             )}
+            {invoice.data.online && invoice.data.status==="DRAFT" && invoice.data.guestEmail && <label className="cm-guest"><input type="checkbox" checked={approval===id+":"+invoice.data.guestEmail} onChange={e=>approve(e.target.checked?id+":"+invoice.data!.guestEmail:"")}/><span>{t("I confirmed the billing email. Send a private payment link when issuing this invoice. No account required.","Courriel confirmé. Envoyer un lien privé à l’émission de la facture. Aucun compte requis.")}<br/><strong>{invoice.data.guestEmail}</strong></span></label>}
             {invoice.data.status === "DRAFT" && (
               <button
                 onClick={() =>
                   save(async () => {
-                    await api.post("/invoices/" + id + "/issue",{prepay:true});
+                    await api.post("/invoices/" + id + "/issue",{prepay:true,guestEmail:approval===id+":"+invoice.data!.guestEmail?invoice.data!.guestEmail:undefined});
                   })
                 }
               >
@@ -1151,13 +1172,16 @@ export default function Commercial() {
           (view === "editCustomer" && p)) && (
           <>
             <h2>{t("Customer profile", "Fiche client")}</h2>
+            <p>{t("Enter a name and a phone number or email. No account is created.","Indiquez un nom et un téléphone ou courriel. Aucun compte de connexion ne sera créé.")}</p>
+            {view==="newCustomer"&&!context&&<a className="cm-start" href="/admin?tab=overview&add=1">{t("Add customer with phone booking","Ajouter un client avec réservation téléphonique")}</a>}
             <Editor
               t={t}
               fields={customerFields}
               initial={view === "editCustomer" ? p : b}
               save={values =>
                 save(async () => {
-                  const result = id
+                  if(!values.phone.trim()&&!values.email.trim()){setError(t("Add a phone number or email.","Ajoutez un téléphone ou courriel."));return}
+                  const result = view==="editCustomer"
                     ? await api.put("/customers/" + id, values)
                     : await api.post("/customers", values);
                   go("customer", result.data.id, context);

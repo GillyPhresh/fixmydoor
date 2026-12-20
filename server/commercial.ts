@@ -19,7 +19,7 @@ const customer = z
   .object({
     name: required(120),
     category: z.enum(["Individual", "Business"]),
-    email: z.union([z.email().max(160), z.literal("")]),
+    email: z.string().trim().toLowerCase().pipe(z.union([z.email().max(160), z.literal("")])).default(""),
     phone: optional(35),
     preferredContactMethod: optional(80),
     notes: optional(3000),
@@ -741,12 +741,23 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
     fetch(location.pathname,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})}).then(async r=>{if(!r.ok)throw Error();const v=await r.json();line(v.number);line(v.customerName);line("Issued / Émise "+v.issuedAt.slice(0,10));if(v.gstRegistration)line("GST / TPS "+v.gstRegistration+" "+cad(v.gstCents));if(v.qstRegistration)line("QST / TVQ "+v.qstRegistration+" "+cad(v.qstCents));line(v.description);line("Due / Échéance "+v.dueOn);for(const x of JSON.parse(v.lines))line(x.description+" · "+x.quantity+" × "+cad(x.unitCents));line("Subtotal / Sous-total "+cad(v.subtotalCents));line((v.taxLabel||"Tax / Taxe")+" "+cad(v.taxCents));line("Total CAD "+cad(v.totalCents));line("Paid / Payé "+cad(v.paidCents));line("Balance / Solde "+cad(v.totalCents-v.paidCents));if(v.totalCents>v.paidCents){const a=document.createElement("a");a.href="/portal#portal-invoices";a.textContent="View payment options in your account / Consulter les options de paiement";document.body.append(a)}}).catch(()=>line("Link unavailable / Lien indisponible"));
     </script></html>`);
   });
+  r.get("/invoice-options",route(async(req,res)=>{
+    const q = z.string().trim().max(120).parse(req.query.q ?? "");
+    res.json(await prisma.quotation.findMany({
+      where:{status:"ACCEPTED",invoice:null,totalCents:{gt:0},
+        ...(q?{OR:[{customer:{name:{contains:q}}},{description:{contains:q}}]}:{})},
+      select:{id:true,description:true,totalCents:true,createdAt:true,customer:{select:{name:true}}},
+      orderBy:{createdAt:"desc"},take:30
+    }));
+  }));
   r.get(
     "/invoices/:id",
     route(async (req, res) => {
-      const i=await prisma.invoice.findUniqueOrThrow({where:{id:req.params.id},include:{payments:{orderBy:{createdAt:"asc"}},quote:{select:{status:true,depositRequest:{select:{amountCents:true,dueOn:true}}}}}});
+      const i=await prisma.invoice.findUniqueOrThrow({where:{id:req.params.id},include:{payments:{orderBy:{createdAt:"asc"}},quote:{select:{customer:{select:{email:true,category:true,organization:{select:{id:true}}}},booking:{select:{emailOptOut:true}},status:true,depositRequest:{select:{amountCents:true,dueOn:true}}}}}});
       const rule=await prisma.auditEvent.findUnique({where:{id:"prepay-"+i.quoteId}});
-      res.json({...i,online:!!liveStripe(),prepay:!!rule,cleared:cleared(i)});
+      const c=i.quote.customer;
+      const guestEmail=c.category==="Individual"&&!c.organization&&!i.quote.booking?.emailOptOut&&z.email().safeParse(c.email).success?c.email:"";
+      res.json({...i,guestEmail,online:!!liveStripe(),prepay:!!rule,cleared:cleared(i)});
     })
   );
   r.post(
@@ -886,6 +897,13 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         const d=i.quote.depositRequest;
         if(d && (d.amountCents<50||d.amountCents>i.totalCents||d.dueOn<new Date().toISOString().slice(0,10)))throw new Conflict("Review the agreed deposit amount and date.");
         await tx.auditEvent.create({data:{id:"prepay-"+i.quoteId,actorType:"ADMIN",actorId:req.session.adminId!,entityType:"Invoice",entityId:i.id,action:"PREPAYMENT_REQUIRED"}});
+      }
+      if(req.body?.guestEmail){
+        const i=await tx.invoice.findUniqueOrThrow({where:{id:req.params.id},include:{quote:{include:{customer:{include:{organization:true}},booking:true}}}});
+        const c=i.quote.customer;
+        if(!liveStripe()||c.category!=="Individual"||c.organization||i.quote.booking?.emailOptOut||!z.email().safeParse(c.email).success||c.email!==req.body.guestEmail)
+          throw new Conflict("Review the customer email before issuing.");
+        await tx.auditEvent.create({data:{id:"guest-pay-"+i.id,actorType:"ADMIN",actorId:req.session.adminId!,entityType:"Invoice",entityId:i.id,action:"GUEST_PAYMENT_EMAIL_APPROVED",metadata:JSON.stringify({addressHash:createHmac("sha256",process.env.SESSION_SECRET!).update(c.email.trim().toLowerCase()).digest("hex")})}});
       }
       await tx.billingNotice.create({data:{id:"issue-"+req.params.id,invoiceId:req.params.id,kind:"Invoice"}});
       });

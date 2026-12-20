@@ -153,6 +153,29 @@ export function validateBookingStatus(status: any): status is BookingStatus {
   return typeof status === "string" && VALID_STATUSES.includes(status as BookingStatus);
 }
 
+export function normalizeCall(input:unknown){
+  const data = {...(input && typeof input==="object"?input:{})} as Record<string,unknown>;
+  for (const [field,value] of Object.entries(data)) if(typeof value==="string") data[field]=value.trim();
+  if(typeof data.serviceProvince==="string") data.serviceProvince=data.serviceProvince.toUpperCase();
+  if(typeof data.serviceFsa==="string"){
+    const postal=data.serviceFsa.toUpperCase().replace(/[ -]/g,"");
+    const fsa=/^[A-Z]\d[A-Z]\d[ABCEGHJ-NPRSTVWXYZ]\d$/.test(postal)?postal.slice(0,3):postal;
+    data.serviceFsa=fsa;
+    const candidates=provinces.filter(p=>validFsa(p,fsa));
+    if(!data.serviceProvince&&candidates.length===1)data.serviceProvince=candidates[0];
+  }
+  return data;
+}
+export function callProblem(data:Record<string,unknown>){
+  if(data.serviceFsa && (typeof data.serviceFsa!=="string"||!validFsa(String(data.serviceProvince||""),data.serviceFsa)))
+    return "Check the province and postal code. Enter H3G or H3G 1H6, or leave the postal code blank.";
+  for(const [field,label,max] of [["name","Customer name",100],["phone","Phone",35],["repairType","Service",100],["message","Request details",1000],["adminNotes","Notes",1000],["address","Address",500],["city","City",100]] as const){
+    const v=String(data[field]??"");
+    if(!v && ["name","phone","repairType"].includes(field))return label+" is required.";
+    if(v.length>max)return label+" must be "+max+" characters or fewer.";
+  }
+  return "Check the email address and contact details. Email is optional.";
+}
 export function validateManualBooking(body: any): body is ManualBookingRequest {
   if (!body || (body.serviceProvince && !provinces.some(p=>p===body.serviceProvince)) || (body.serviceFsa && (typeof body.serviceFsa!=="string" || !validFsa(body.serviceProvince || "",body.serviceFsa.toUpperCase())))) return false;
   const email = typeof body?.email === "string" ? body.email.trim() : "";
@@ -166,7 +189,7 @@ export function validateManualBooking(body: any): body is ManualBookingRequest {
     typeof body.phone === "string" &&
     body.phone.trim().length > 0 &&
     body.phone.trim().length <= 35 &&
-    (email === "" || (email.length <= 100 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) &&
+    (body.email===undefined || typeof body.email==="string") && (email === "" || (email.length <= 100 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) &&
     (body.address === undefined || (typeof body.address === "string" && body.address.trim().length <= 500)) &&
     (body.city === undefined || (typeof body.city === "string" && body.city.trim().length <= 100)) &&
     (body.country === undefined || (typeof body.country === "string" && body.country.trim().length <= 100)) &&
@@ -257,7 +280,7 @@ export async function saveBooking(booking: BookingRequest, db: Pick<typeof prism
   return toBooking(result);
 }
 
-export async function saveManualBooking(booking: ManualBookingRequest): Promise<Booking> {
+export async function saveManualBooking(booking: ManualBookingRequest): Promise<Booking & {customerId:string|null}> {
   const appointmentTime = booking.appointmentTime?.trim() || null;
   const reminderAt = getManualReminderAt(appointmentTime || undefined);
   const statusHistory: BookingStatusHistoryEntry[] = [
@@ -275,8 +298,15 @@ export async function saveManualBooking(booking: ManualBookingRequest): Promise<
         province:booking.serviceProvince || "",fsa:booking.serviceFsa || "",city:booking.city || "",category:bookingCategory(booking.repairType)
       },new Date(Math.max(Date.now(),date.valueOf())))).length) throw new UnavailableAppointment();
     }
+    // A phone match alone must never expose a booking to an existing portal.
+    const customer = await tx.customer.create({data:{
+      name: booking.name.trim(), category:"Individual",
+      email: booking.email?.trim().toLowerCase() || "", phone: booking.phone.trim(),
+      preferredContactMethod:booking.preferredContactMethod?.trim() || "Phone call", notes:""
+    }});
     return tx.booking.create({
     data: {
+      customerId:customer.id,
       serviceProvince:booking.serviceProvince || null,serviceFsa:booking.serviceFsa?.toUpperCase() || null,
       name: booking.name.trim(),
       clientId: getClientIdForContact({ phone: booking.phone, email: booking.email || "" }),
@@ -302,5 +332,5 @@ export async function saveManualBooking(booking: ManualBookingRequest): Promise<
     } as any,
   });
   });
-  return toBooking(result);
+  return {...toBooking(result),customerId:result.customerId};
 }

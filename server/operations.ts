@@ -1,6 +1,6 @@
 import {payPath} from "./service-pay";
 import {ownSessions,summarize} from "./insights";
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "./prisma";
@@ -81,9 +81,16 @@ export async function processBilling(
     },
     select: { id: true },
   });
+  const approval =
+    job.id==="issue-"+invoice.id && job.kind==="Invoice" && !job.paymentId &&
+    await prisma.auditEvent.findFirst({where:{id:"guest-pay-"+invoice.id,entityId:invoice.id,action:"GUEST_PAYMENT_EMAIL_APPROVED"}});
+  const approvedAddress=!!approval && !!process.env.SESSION_SECRET && approval.metadata===JSON.stringify({
+    addressHash:createHmac("sha256",process.env.SESSION_SECRET).update(address).digest("hex")
+  });
+  const guest=approvedAddress && !recipient && !org && customer.category==="Individual" && !!liveStripe();
   let state = "skipped";
   if (
-    recipient &&
+    (!approval || approvedAddress) && (recipient || guest) &&
     (!org || org.status === "ACTIVE") &&
     !booking?.emailOptOut &&
     z.email().safeParse(address).success &&
@@ -100,7 +107,7 @@ export async function processBilling(
       invoice.number,
       payment?.cents ?? invoice.totalCents - invoice.paidCents,
       org?.id || "",
-      !payment && liveStripe()?payPath(invoice.id):undefined
+      !payment && liveStripe()?payPath(invoice.id):undefined,guest
     ).catch(() => false);
     state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
   }
