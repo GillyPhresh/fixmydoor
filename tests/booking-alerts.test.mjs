@@ -150,3 +150,14 @@ test("preferred calendar day never shifts with browser zone",async()=>{
  assert.match(preferred("2027-01-05"),/Jan.*5.*2027/);
  assert.match(preferred("2026-12-22 09:00"),/22.*09:00/);
 });
+
+import {visitWarnings} from "../shared/visit-followups.ts";
+test("visit warnings use the service date and exact preparation window",()=>{
+ const now=new Date("2030-07-02T05:30Z");
+ const row={status:"CONFIRMED",staff:"Richard",zone:"America/Vancouver",wall:"2030-07-02T22:30",start:+now+86400000,checks:{},followups:{parts:{due:"2030-07-01"}}};
+ assert.deepEqual(visitWarnings(row,now),["due","prep"]);
+ assert.deepEqual(visitWarnings({...row,start:row.start+1},now),["due"]);
+ assert.deepEqual(visitWarnings({...row,start:+now-1},now),["due","past"]);
+ assert.deepEqual(visitWarnings({...row,start:null,staff:null},now),["due","staff","time"]);
+ assert.deepEqual(visitWarnings({...row,status:"COMPLETED",zone:"America/Toronto"},now),["late"]);
+});

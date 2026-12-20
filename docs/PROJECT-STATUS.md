@@ -1,5 +1,9 @@
 # Engineering status
 
+## Batch G · Visit exceptions and follow-ups
+
+Visit planner → Attention flags assignment and schedule gaps, confirmed visits past their start time, incomplete preparation within 24 hours and follow-ups due today or overdue in the service time zone. Follow-ups lists all unresolved tasks sorted by earliest due date. Search by CEO or CTO, city, customer, issue or action. Each visit supports one open item per type (parts, access, return visit). Record only internal operational details. Resolving a blocker unlocks the corresponding readiness check. Tasks persist across rescheduling and prevent final review until resolved. Return visits require separate scheduling through the booking workflow. Refresh to see the other manager’s edits. No messaging, billing or appointment mutations.
+
 ## Batch F · Visit planner
 
 At /admin?tab=visits executives can browse confirmed and in-progress appointments by service-local date (initial date uses Toronto), search active visits, and track access, materials and staff preparation. Completed bookings have a separate closeout review for work, customer follow-up and billing with linked invoice shortcuts. Review completion is internal only. Uncheck any final step to reopen a review. Checklist revisions are recorded in AuditEvent, require a current booking and checklist version, and reset for a changed appointment. No outbound communications, payment updates, dispatch changes or new providers.

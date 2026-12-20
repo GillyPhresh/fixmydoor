@@ -55,7 +55,7 @@
 }
 @media (min-width: 850px) {
   .mg .visits .v-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 .mg .visits button[aria-pressed="true"] {
@@ -97,4 +97,44 @@
 }
 .mg .visits [role="status"]:empty {
   display: none;
+}
+
+.mg .visits .v-risk {
+  background: #fff0d8;
+  color: #813305;
+  font-weight: 650;
+  padding: 9px;
+  border-radius: 9px;
+}
+.mg .visits .v-task {
+  border-bottom: 1px solid #ead9cb;
+  min-width: 0;
+}
+.mg .visits .v-task summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 11px 0;
+  color: #773405;
+  font-weight: 650;
+}
+.mg .visits .v-task :is(form, label) {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 8px;
+}
+.mg .visits .v-task :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 46px;
+  border: 1px solid #d7bda7;
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 16px;
+}
+.mg .visits .v-task button[type="submit"],
+.mg .visits .v-task button:first-of-type {
+  background: #753511;
+  color: white;
 }

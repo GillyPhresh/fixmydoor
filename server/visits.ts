@@ -1,3 +1,4 @@
+import { reasons, type Followups } from "../shared/visit-followups";
 import type { Express, RequestHandler } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -26,7 +27,7 @@ const fields = {
   },
 } as const;
 type Visit = Prisma.BookingGetPayload<{ select: typeof fields }>;
-const change = z
+const checklist = z
   .object({
     id: z.string().min(1).max(100),
     version: z.string().max(180),
@@ -41,6 +42,22 @@ const change = z
     checked: z.boolean(),
   })
   .strict();
+const followup = z
+  .object({
+    id: z.string().min(1).max(100),
+    version: z.string().max(180),
+    reason: z.enum(reasons),
+    task: z
+      .object({
+        owner: z.enum(["CEO", "CTO"]),
+        detail: z.string().trim().min(1).max(160),
+        due: z.iso.date(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+const change = z.union([checklist, followup]);
 const entityType = "VisitChecklist";
 function item(b: Visit, event?: { metadata: string; id: string }) {
   const zone = zoneFor(b.serviceProvince || "", b.timeZone || undefined);
@@ -64,6 +81,8 @@ function item(b: Visit, event?: { metadata: string; id: string }) {
     remote: b.visitMode === "REMOTE",
     staff,
     wall,
+    start: wall ? date!.getTime() : null,
+    followups: (last?.followups ?? {}) as Followups,
     zone,
     invoices,
     checks,
@@ -95,7 +114,7 @@ export function registerVisits(app: Express, auth: RequestHandler) {
     const parsed = change.safeParse(req.body);
     if (!req.is("application/json") || !parsed.success)
       return void res.sendStatus(400);
-    const { id, version, step, checked } = parsed.data;
+    const { id, version } = parsed.data;
     try {
       const result = await prisma.$transaction(async tx => {
         const b = await tx.booking.findUnique({
@@ -108,26 +127,65 @@ export function registerVisits(app: Express, auth: RequestHandler) {
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         });
         const row = item(b, prior ?? undefined);
-        if (
-          row.version !== version ||
-          (b.status === "COMPLETED") !==
+        if (row.version !== version) return;
+        const checks = { ...row.checks },
+          followups = { ...row.followups };
+        const data = parsed.data;
+        let step: string, action: string;
+        if ("reason" in data) {
+          step = data.reason;
+          const existing = followups[data.reason];
+          if (data.task) {
+            if (
+              data.task.due < local(new Date(), row.zone).slice(0, 10) &&
+              data.task.due !== existing?.due
+            )
+              return;
+            if (
+              data.reason !== "return" &&
+              b.status === "COMPLETED" &&
+              !existing
+            )
+              return;
+            followups[data.reason] = data.task;
+            if (data.reason === "parts") checks.materials = false;
+            if (data.reason === "access") checks.access = false;
+            action = "VISIT_FOLLOWUP_SET";
+          } else {
+            if (!existing) return;
+            delete followups[data.reason];
+            action = "VISIT_FOLLOWUP_RESOLVED";
+          }
+        } else {
+          step = data.step;
+          if (
+            (b.status === "COMPLETED") !==
             ["work", "customer", "billing"].includes(step)
-        )
-          return;
-        const checks = { ...row.checks, [step]: checked };
+          )
+            return;
+          if (
+            data.checked &&
+            ((step === "materials" && followups.parts) ||
+              (step === "access" && followups.access))
+          )
+            return;
+          checks[step] = data.checked;
+          action = "VISIT_CHECK";
+        }
         const event = await tx.auditEvent.create({
           data: {
             entityType,
             entityId: id,
             actorType: "ADMIN",
             actorId: req.session.adminId!,
-            action: "VISIT_CHECK",
+            action,
             createdAt: new Date(
               Math.max(Date.now(), (prior?.createdAt.getTime() || 0) + 1)
             ),
             metadata: JSON.stringify({
               appointment: b.appointmentTime,
               checks,
+              followups,
               step,
             }),
           },

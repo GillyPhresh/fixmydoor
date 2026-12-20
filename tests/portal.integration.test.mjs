@@ -583,6 +583,37 @@ test("customer, organization, technician, AI and membership portal workflows enf
       await prisma.bookingNotice.deleteMany({where:{status:"EXEC_EMAIL",bookingId:bookingA.id}});
     }
   });
+  await t.test("visit issues survive rescheduling, guard readiness and stay internal",async()=>{
+    const url="/api/admin/visits";
+    const {id}=await prisma.booking.create({data:{name:"Issue fixture",phone:"5145550111",address:"Synthetic",email:"test@example.invalid",repairType:"door-repair",status:"CONFIRMED",appointmentTime:"2030-01-02T03:30:00.000Z"}});
+    const read=async()=>(await call(url,{staff:true})).data.find(r=>r.id===id);
+    const write=async(change,version,staff=true)=>call(url,{method:"POST",staff,body:{id,version:version??(await read()).version,...change}});
+    const task={owner:"CTO",due:"2099-01-02",detail:"Check hinge stock"};
+    const parts={reason:"parts",task};
+    assert.equal((await write(parts,"invalid",false)).status,401);
+    for(const field of [{owner:"external"},{detail:" "},{due:"2099-02-31"}])assert.equal((await write({...parts,task:{...task,...field}})).status,400);
+    assert.equal((await write({...parts,task:{...task,due:"2000-01-01"}})).status,409);
+    const ready={step:"materials",checked:true};
+    const first=(await write(ready)).data;
+    assert.equal((await write(parts,first.version)).status,200);
+    assert.equal((await write(parts,first.version)).status,409);
+    assert.equal((await read()).checks.materials,false);
+    assert.equal((await write(ready)).status,409);
+    assert.equal((await write({reason:"access",task})).status,200);
+    await prisma.booking.update({where:{id},data:{appointmentTime:"2030-01-03T03:30:00.000Z"}});
+    assert.deepEqual((await read()).followups,{parts:task,access:task});
+    for(const reason of ["parts","access"])assert.equal((await write({reason,task:null})).status,200);
+    assert.equal((await write(ready)).status,200);
+    await prisma.booking.update({where:{id},data:{status:"COMPLETED"}});
+    assert.equal((await write(parts)).status,409);
+    assert.equal((await write({reason:"return",task})).status,200);
+    assert.equal((await write({reason:"return",task:null})).status,200);
+    assert.deepEqual((await read()).followups,{});
+    assert.equal(await prisma.bookingNotice.count({where:{bookingId:id}}),0);
+    assert.equal(await prisma.auditEvent.count({where:{entityType:"VisitChecklist",entityId:id,action:"VISIT_FOLLOWUP_RESOLVED"}}),3);
+    await prisma.booking.delete({where:{id}});
+  });
+
   await t.test("visit planner protects handoffs, rescheduling and closeout",async()=>{
     const url="/api/admin/visits";
     assert.equal((await call(url)).status,401);

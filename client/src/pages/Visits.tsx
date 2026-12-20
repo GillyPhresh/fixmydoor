@@ -1,3 +1,9 @@
+import {
+  reasons,
+  visitWarnings,
+  type Followups,
+  type Reason,
+} from "../../../shared/visit-followups";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
@@ -17,6 +23,8 @@ type Row = {
   wall: string | null;
   checks: Record<string, boolean>;
   version: string;
+  followups: Followups;
+  start: number | null;
   invoices: { id: string; status: string }[];
 };
 const path = "/api/admin/visits";
@@ -45,12 +53,22 @@ export default function Visits() {
   useEffect(() => {
     void load();
   }, []);
-  async function mark(row: Row, step: string, checked: boolean) {
+  const [now, tick] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => tick(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  async function mark(
+    row: Row,
+    change:
+      | { step: string; checked: boolean }
+      | { reason: Reason; task: Followups[Reason] | null }
+  ) {
     setBusy(true);
     try {
       const { data } = await axios.post<Row>(
         path,
-        { id: row.id, version: row.version, step, checked },
+        { id: row.id, version: row.version, ...change },
         { timeout: 12000 }
       );
       setRows(list => list.map(x => (x.id === data.id ? data : x)));
@@ -77,23 +95,61 @@ export default function Visits() {
     ["billing", t("Billing reviewed", "Facturation vérifiée")],
   ];
   const done = (r: Row) => r.status === "COMPLETED";
-  const closed = (r: Row) => after.every(([key]) => r.checks[key]);
+  const closed = (r: Row) =>
+    !Object.keys(r.followups).length && after.every(([key]) => r.checks[key]);
+  const labels = {
+    parts: t("Waiting for parts", "Pièces attendues"),
+    access: t("Access issue", "Problème d’accès"),
+    return: t("Return visit", "Visite de retour"),
+  };
+  const risks: Record<string, string> = {
+    late: t("Overdue", "En retard"),
+    due: t("Due today", "À faire aujourd’hui"),
+    staff: t("Unassigned", "Sans affectation"),
+    time: t("Missing time", "Heure manquante"),
+    past: t("Start time passed", "Heure prévue dépassée"),
+    prep: t(
+      "Within 24 h · preparation incomplete",
+      "Moins de 24 h · préparation incomplète"
+    ),
+  };
+  const warnings = new Map(rows.map(r => [r.id, visitWarnings(r, now)]));
+  const due = (r: Row) =>
+    Object.values(r.followups)
+      .map(v => v.due)
+      .sort()[0] || "9999";
   const groups = [
     rows.filter(r => !done(r) && r.wall?.startsWith(day)),
     rows.filter(r => !done(r)),
     rows.filter(r => done(r) && !closed(r)),
     rows.filter(r => done(r) && closed(r)),
+    rows.filter(r => warnings.get(r.id)?.length),
+    rows.filter(r => Object.keys(r.followups).length),
   ];
   const list = groups[view]
     .filter(r =>
-      [r.name, r.service, r.city, r.staff]
+      [
+        r.name,
+        r.service,
+        r.city,
+        r.staff,
+        ...reasons.map(k =>
+          r.followups[k]
+            ? [labels[k], r.followups[k]?.owner, r.followups[k]?.detail].join(
+                " "
+              )
+            : ""
+        ),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase())
     )
-    .sort(
-      (a, b) =>
-        (view >= 2 ? -1 : 1) * (a.wall || "").localeCompare(b.wall || "")
+    .sort((a, b) =>
+      view >= 4
+        ? due(a).localeCompare(due(b)) ||
+          (a.wall || "").localeCompare(b.wall || "")
+        : (view >= 2 ? -1 : 1) * (a.wall || "").localeCompare(b.wall || "")
     );
   return (
     <section className="visits">
@@ -131,6 +187,8 @@ export default function Visits() {
           t("All active", "En cours"),
           t("Closeout", "À vérifier"),
           t("Reviewed", "Vérifiées"),
+          t("Attention", "Alertes"),
+          t("Follow-ups", "Suivis"),
         ].map((label, i) => (
           <button key={i} aria-pressed={view === i} onClick={() => show(i)}>
             {label} · {groups[i].length}
@@ -204,19 +262,123 @@ export default function Visits() {
                     : t("In progress", "En cours")}{" "}
                 · {r.staff || t("Check assignment", "Affectation à vérifier")}
               </p>
+              {!!warnings.get(r.id)?.length && (
+                <p className="v-risk">
+                  {warnings
+                    .get(r.id)
+                    ?.map(k => risks[k])
+                    .join(" · ")}
+                </p>
+              )}
+              {reasons.map(reason => {
+                const task = r.followups[reason];
+                if (done(r) && reason !== "return" && !task) return null;
+                const today = local(now, r.zone).slice(0, 10);
+                return (
+                  <details
+                    className="v-task"
+                    key={reason + JSON.stringify(task)}
+                  >
+                    <summary>
+                      {task ? "● " : "+ "}
+                      {labels[reason]}
+                      {task && " · " + task.owner + " · " + task.due}
+                    </summary>
+                    <form
+                      onSubmit={e => {
+                        e.preventDefault();
+                        const data = new FormData(e.currentTarget);
+                        void mark(r, {
+                          reason,
+                          task: {
+                            owner: data.get("owner") as "CEO" | "CTO",
+                            due: String(data.get("due")),
+                            detail: String(data.get("detail")),
+                          },
+                        });
+                      }}
+                    >
+                      <label>
+                        {t("Responsible", "Responsable")}
+                        <select
+                          name="owner"
+                          defaultValue={task?.owner || ""}
+                          required
+                        >
+                          <option value="">{t("Choose", "Choisir")}</option>
+                          <option>CEO</option>
+                          <option>CTO</option>
+                        </select>
+                      </label>
+                      <label>
+                        {t("Follow up by", "Échéance")}
+                        <input
+                          name="due"
+                          type="date"
+                          required
+                          min={task && task.due < today ? task.due : today}
+                          defaultValue={task?.due || today}
+                        />
+                      </label>
+                      <label>
+                        {t(
+                          "Next action · no sensitive data",
+                          "Action · aucune donnée sensible"
+                        )}
+                        <input
+                          name="detail"
+                          maxLength={160}
+                          pattern=".*\S.*"
+                          required
+                          defaultValue={task?.detail}
+                        />
+                      </label>
+                      <button disabled={busy || error}>
+                        {t("Save follow-up", "Enregistrer le suivi")}
+                      </button>
+                      {task && (
+                        <button
+                          type="button"
+                          disabled={busy || error}
+                          onClick={() => mark(r, { reason, task: null })}
+                        >
+                          {t("Mark resolved", "Marquer comme résolu")}
+                        </button>
+                      )}
+                    </form>
+                  </details>
+                );
+              })}
               <h3>
                 {done(r)
                   ? t("Closeout", "Clôture")
                   : t("Handoff", "Préparation")}{" "}
                 · {tasks.filter(([k]) => r.checks[k]).length}/3
               </h3>
+              {!done(r) && (r.followups.parts || r.followups.access) && (
+                <small>
+                  {t(
+                    "Resolve open issues before marking the corresponding checks.",
+                    "Résolvez les problèmes avant de cocher les cases correspondantes."
+                  )}
+                </small>
+              )}
               {tasks.map(([key, label]) => (
                 <label key={key}>
                   <input
                     type="checkbox"
-                    disabled={busy || error}
+                    disabled={
+                      busy ||
+                      error ||
+                      !!(
+                        (key === "materials" && r.followups.parts) ||
+                        (key === "access" && r.followups.access)
+                      )
+                    }
                     checked={!!r.checks[key]}
-                    onChange={e => mark(r, key, e.target.checked)}
+                    onChange={e =>
+                      mark(r, { step: key, checked: e.target.checked })
+                    }
                   />
                   {label}
                 </label>
