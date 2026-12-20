@@ -1,3 +1,5 @@
+import {liveStripe} from "./stripe-test-config";
+import {ready as paymentReady} from "./service-pay";
 import { complianceRole,record } from "./compliance";
 import {
   Router,
@@ -364,6 +366,11 @@ export function deliveryRoutes() {
           quote.status === "ACCEPTED",
           "Only accepted quotations can become jobs"
         );
+        if(liveStripe() && quote.totalCents>0){
+          const invoice=await tx.invoice.findUnique({where:{quoteId:quote.id}});
+          requireCondition(invoice && ["ISSUED","PARTIALLY_PAID","PAID"].includes(invoice.status),"Issue an invoice before dispatch.");
+        }
+        requireCondition(await paymentReady(tx,quote.id),"Wait for payment before assigning this job.");
         const { notes, ...agreement } = quote;
         const created = await tx.job.create({
           data: {
@@ -446,6 +453,7 @@ export function deliveryRoutes() {
           j.version === a.version && nextStates[j.status]?.includes(a.status),
           "Invalid or stale job transition"
         );
+        if (["SCHEDULED","ASSIGNED"].includes(a.status)) requireCondition(await paymentReady(tx,j.quoteId),"Wait for payment before dispatch.");
         let technicianId = j.technicianId,
           startsAt = j.startsAt,
           endsAt = j.endsAt;

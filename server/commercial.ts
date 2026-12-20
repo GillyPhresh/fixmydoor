@@ -1,3 +1,5 @@
+import {payPath,registerPayments,cleared} from "./service-pay";
+import {liveStripe} from "./stripe-test-config";
 import {billingConfig} from "./memberships";
 import {permittedTax} from "./supplier";
 import { propertyTechnicians } from "./regions";
@@ -157,6 +159,7 @@ function periodDate(startOn: string, months: number, period: number) {
   return first.toISOString().slice(0, 10);
 }
 export function registerCommercial(app: express.Express, auth: RequestHandler) {
+  registerPayments(app);
   const r = express.Router();
   app.use("/api/admin/commercial", r);
   r.use((_req, res, next) => {
@@ -175,6 +178,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
     }).strict().parse(req.body);
     const quoteId = id.parse(req.params.id);
     const request = await prisma.$transaction(async tx => {
+      if(await tx.auditEvent.findUnique({where:{id:"prepay-"+quoteId}}))throw new Conflict("Set deposit terms before issuing an invoice.");
       const quote = await tx.quotation.findUniqueOrThrow({
         where: { id: quoteId },
         select: { status: true, currency: true, totalCents: true },
@@ -642,6 +646,11 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
       res.sendStatus(204);
     })
   );
+  r.post("/invoices/:id/payment-link",route(async(req,res)=>{
+    const i=await prisma.invoice.findUniqueOrThrow({where:{id:req.params.id}});
+    if(!liveStripe()||!["ISSUED","PARTIALLY_PAID"].includes(i.status))throw new Conflict("Issue a payable invoice first.");
+    res.json({path:payPath(i.id)})
+  }));
   const signInvoice = (payload: string) =>
     createHmac("sha256", process.env.SESSION_SECRET!)
       .update("invoice-view-v1/" + payload)
@@ -735,12 +744,9 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
   r.get(
     "/invoices/:id",
     route(async (req, res) => {
-      res.json(
-        await prisma.invoice.findUniqueOrThrow({
-          where: { id: req.params.id },
-          include: { payments: { orderBy: { createdAt: "asc" } }, quote: { select: { depositRequest: { select: { amountCents: true, dueOn: true } } } } },
-        })
-      );
+      const i=await prisma.invoice.findUniqueOrThrow({where:{id:req.params.id},include:{payments:{orderBy:{createdAt:"asc"}},quote:{select:{status:true,depositRequest:{select:{amountCents:true,dueOn:true}}}}}});
+      const rule=await prisma.auditEvent.findUnique({where:{id:"prepay-"+i.quoteId}});
+      res.json({...i,online:!!liveStripe(),prepay:!!rule,cleared:cleared(i)});
     })
   );
   r.post(
@@ -873,6 +879,14 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
       });
       if (!result.count)
         throw new Conflict("Only draft invoices can be issued.");
+      if (liveStripe() && req.body?.prepay !== false) {
+        const i=await tx.invoice.findUniqueOrThrow({where:{id:req.params.id},include:{quote:{include:{job:true,depositRequest:true}}}});
+        if(i.quote.job && !["DRAFT","READY"].includes(i.quote.job.status))throw new Conflict("Review the existing assignment before requiring prepayment.");
+        if(i.totalCents<50||i.totalCents>99999999)throw new Conflict("Review the invoice amount before requiring prepayment.");
+        const d=i.quote.depositRequest;
+        if(d && (d.amountCents<50||d.amountCents>i.totalCents||d.dueOn<new Date().toISOString().slice(0,10)))throw new Conflict("Review the agreed deposit amount and date.");
+        await tx.auditEvent.create({data:{id:"prepay-"+i.quoteId,actorType:"ADMIN",actorId:req.session.adminId!,entityType:"Invoice",entityId:i.id,action:"PREPAYMENT_REQUIRED"}});
+      }
       await tx.billingNotice.create({data:{id:"issue-"+req.params.id,invoiceId:req.params.id,kind:"Invoice"}});
       });
       res.sendStatus(204);

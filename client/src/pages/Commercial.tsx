@@ -513,7 +513,10 @@ export default function Commercial() {
     ["quote", "editQuote"].includes(view) ? "/quotes/" + id : null,
     rev
   );
+  const [payLink, setPayLink]=useState<{id:string;url:string}>();
+  const [copied, setCopied]=useState(false);
   const invoice = useRecord<{
+    online:boolean;prepay:boolean;cleared:boolean;
     number: string;
     customerName: string;
     description: string;
@@ -815,6 +818,25 @@ export default function Commercial() {
         )}
         {view === "invoice" && invoice.data && (
           <>
+            {invoice.data.online && invoice.data.status!=="VOIDED" && <section className="fm-plan" aria-live="polite">
+              <h3>{t("Service payment","Paiement du service")}</h3>
+              <p>{t("Received","Reçu")} <b>{money(invoice.data.paidCents)}</b> · {t("Balance","Solde")} <b>{money(invoice.data.totalCents-invoice.data.paidCents)}</b></p>
+              {invoice.data.status==="DRAFT"?<p>{t("Payment before dispatch requires","Avant l’affectation, le paiement requis est de")} <b>{money(invoice.data.quote?.depositRequest?.amountCents??invoice.data.totalCents)}</b>. {t("Set any agreed deposit on the accepted quote before issuing.","Ajoutez tout acompte convenu au devis accepté avant de facturer.")}</p>:<>
+              <b>{invoice.data.cleared?t("Payment received · Review scheduling","Paiement reçu · Vérifier la planification"):invoice.data.prepay?t("Awaiting payment · Dispatch on hold","Paiement attendu · Affectation suspendue"):t("Standard billing","Facturation standard")}</b>
+              <button onClick={()=>reload(v=>v+1)}>{t("Refresh payment status","Actualiser le paiement")}</button>
+              {invoice.data.totalCents>invoice.data.paidCents&&<>
+              <button disabled={busy} onClick={()=>save(async()=>{
+                const r=await api.post("/invoices/"+id+"/payment-link");
+                setPayLink({id,url:new URL(r.data.path,"https://www.fixmydoor.ca").href});setCopied(false)
+              })}>{t("Create 7-day payment link","Créer un lien de paiement de 7 jours")}</button>
+              {payLink?.id===id&&<>
+                <p>{t("Share privately with the customer. Anyone with this link can see the balance and pay.","Envoyez ce lien en privé. Toute personne ayant ce lien peut voir et payer le solde.")}</p>
+                <input readOnly aria-label={t("Payment link","Lien de paiement")} value={payLink.url} onFocus={e=>e.target.select()}/>
+                <button onClick={async()=>{try{await navigator.clipboard.writeText(payLink.url);setCopied(true)}catch{setError(t("Select and copy the link above.","Sélectionnez et copiez le lien."))}}}>{copied?t("Copied","Copié"):t("Copy payment link","Copier le lien")}</button>
+              </>}
+              </>}
+              </>}
+            </section>}
             <article className="cm-print">
               <h2>
                 {t("Invoice", "Facture")} {invoice.data.number}
@@ -957,13 +979,14 @@ export default function Commercial() {
               <button
                 onClick={() =>
                   save(async () => {
-                    await api.post("/invoices/" + id + "/issue");
+                    await api.post("/invoices/" + id + "/issue",{prepay:true});
                   })
                 }
               >
-                {t("Issue invoice", "Émettre la facture")}
+                {invoice.data.online?t("Issue invoice · Pay before dispatch","Facturer avant affectation"):t("Issue invoice","Émettre la facture")}
               </button>
             )}
+            {invoice.data.online && invoice.data.status==="DRAFT" && <details><summary>{t("Other billing terms","Autres conditions")}</summary><button disabled={busy} onClick={()=>save(async()=>{await api.post("/invoices/"+id+"/issue",{prepay:false})})}>{t("Issue without dispatch hold","Facturer sans bloquer l’affectation")}</button></details>}
           </>
         )}
         {view === "invoice" && invoice.data && (
@@ -1031,8 +1054,8 @@ export default function Commercial() {
                 }
               >
                 {t(
-                  "Get seven-day customer link",
-                  "Obtenir le lien client de sept jours"
+                  "Get view-only invoice link",
+                  "Obtenir le lien de consultation"
                 )}
               </button>
               {sharedInvoice?.id === id && (

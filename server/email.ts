@@ -810,15 +810,16 @@ class EmailService {
     }
   }
 
-  async sendBillingNotice(to:string,noticeId:string,kind:string,number:string,cents:number,org:string){
+  async sendBillingNotice(to:string,noticeId:string,kind:string,number:string,cents:number,org:string,paymentPath?:string){
     if(!this.canSendEmail())return false;
     const url=getPublicBaseUrl()+"/portal"+(org?"?org="+encodeURIComponent(org):"")+"#portal-invoices";
     const amount="CAD "+(Math.abs(cents)/100).toFixed(2);
     const title=kind==="Receipt"?"Payment received / Paiement reçu":kind==="Refund"?"Refund recorded / Remboursement enregistré":kind==="Overdue"?"Invoice reminder / Rappel de facture":"Invoice issued / Facture émise";
-    const text=title+" · "+number+" · "+amount;
+    const pay=paymentPath?getPublicBaseUrl()+paymentPath:"";
+    const text=title+" · "+number+" · "+amount+(pay?"\nPay securely / Payer en ligne (7 days / 7 jours)\n"+pay:"");
     return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title,
       text:text+"\nView your invoice and payment history / Consultez votre facture et vos paiements\n"+url,
-      html:'<div style="font-family:Arial;background:#fff7ed;color:#40230f;padding:24px"><strong>FixMyDoor Services</strong><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(number)+' · '+amount+'</p><p>Sign in to view your invoice, current balance and receipts.</p><p>Connectez-vous pour consulter votre facture, votre solde et vos reçus.</p><a style="display:inline-block;padding:14px;background:#ab3909;color:white;border-radius:9px" href="'+escapeHtml(url)+'">View invoice / Voir la facture</a></div>'},"Billing notice");
+      html:'<div style="font-family:Arial;background:#fff7ed;color:#40230f;padding:24px"><strong>FixMyDoor Services</strong><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(number)+' · '+amount+'</p>'+(pay?'<p><a style="display:inline-block;padding:14px;background:#ab3909;color:white;border-radius:9px" href="'+escapeHtml(pay)+'">Pay securely / Payer en ligne</a> · 7 days / 7 jours</p>':'')+'<p>Sign in to view your invoice, current balance and receipts.</p><p>Connectez-vous pour consulter votre facture, votre solde et vos reçus.</p><a style="display:inline-block;padding:14px;background:#ab3909;color:white;border-radius:9px" href="'+escapeHtml(url)+'">View invoice / Voir la facture</a></div>'},"Billing notice");
   }
 
   async sendExecutiveAlert(to:string,id:string){

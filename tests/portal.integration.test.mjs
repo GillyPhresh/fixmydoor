@@ -470,6 +470,37 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal(approvedDashboard.data.documents[0].status, "VERIFIED");
   });
 
+  await t.test("private link and customer portal share a single Stripe attempt and dispatch hold",async()=>{
+    const {startPayment,ready}=await import("../server/service-pay.ts");
+    const q=await addQuote("link-quote",businessA.id,null,"ACCEPTED","Sample");
+    const i=await prisma.invoice.create({data:{number:"INV-LINK",quoteId:q.id,customerName:"Sample",description:"Sample",lines:"[]",subtotalCents:1000,taxLabel:"QC tax",taxCents:100,totalCents:1100,dueOn:"2099-01-01",status:"ISSUED",issuedAt:new Date(),createdBy:"synthetic-staff"}});
+    await prisma.auditEvent.create({data:{id:"prepay-"+q.id,actorType:"ADMIN",actorId:"test",entityType:"Invoice",entityId:i.id,action:"PREPAYMENT_REQUIRED"}});
+    const key="rk_live_"+"x".repeat(32);
+    const input={deposit:false,cents:1100};
+    let ref,posts=0;
+    const original=global.fetch;
+    try{
+      global.fetch=async (url,init)=>{
+        assert.ok(url.startsWith("https://api.stripe.com/v1/checkout/sessions"));
+        if(init.method==="POST"){posts++;ref=init.body.get("client_reference_id")}
+        return Response.json({id:"cs_live_FAKE",livemode:true,currency:"cad",amount_total:1100,client_reference_id:ref,status:"open",payment_status:"unpaid",url:"https://checkout.stripe.com/example"});
+      };
+      assert.equal(await startPayment(key,i.id,{deposit:false,cents:50}),null);
+      assert.equal(await startPayment(key,i.id,input,{customerId:"other",role:"CUSTOMER"}),null);
+      assert.equal(await startPayment(key,i.id,input,{customerId:businessA.id,role:"REQUESTER"}),null);
+      const first=await startPayment(key,i.id,input);
+      assert.ok(first.url);
+      assert.deepEqual(await startPayment(key,i.id,input,{customerId:businessA.id,role:"BILLING"}),first);
+      assert.equal(posts,1);
+      assert.equal(await ready(prisma,q.id),false);
+      await prisma.invoice.update({where:{id:i.id},data:{status:"PAID",paidCents:1100}});
+      assert.equal(await ready(prisma,q.id),true);
+      assert.equal(await startPayment(key,i.id,input),null);
+    }finally{global.fetch=original}
+    await prisma.paymentAttempt.deleteMany({where:{invoiceId:i.id}});
+    await prisma.invoice.delete({where:{id:i.id}});
+  });
+
   await t.test("business centre protects cash totals, tasks and billing retries", async()=>{
     const path="/api/admin/operations";
     const post=body=>call(path,{staff:true,method:"POST",body});

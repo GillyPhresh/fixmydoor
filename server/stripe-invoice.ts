@@ -8,14 +8,14 @@ export function payable(i: Invoice, role:string){
  Number.isSafeInteger(amount) && amount>=50 && amount<=99999999 && i.paidCents>=0;
 }
 
-export async function liveCheckout(key:string, attempt:{id:string;cents:number;checkoutSessionId:string|null}, number:string, org:string, request=fetch) {
+export async function liveCheckout(key:string, attempt:{id:string;cents:number;checkoutSessionId:string|null}, number:string, org:string, request=fetch,guest=false) {
  const {id,cents,checkoutSessionId:session}=attempt;
  if(!/^(rk|sk)_live_[a-zA-Z0-9]+$/.test(key)||!Number.isSafeInteger(cents)||cents<50||cents>99999999||
  !/^[a-zA-Z0-9_-]{1,100}$/.test(id)|| (session && !/^cs_live_[a-zA-Z0-9]+$/.test(session))) throw Error("Invalid checkout");
- const back="https://www.fixmydoor.ca/portal?org="+encodeURIComponent(org)+"&payment=";
+ const back=guest?"https://www.fixmydoor.ca/api/pay-service?attempt="+encodeURIComponent(id)+"&payment=":"https://www.fixmydoor.ca/portal?org="+encodeURIComponent(org)+"&payment=";
  const body=new URLSearchParams({
  mode:"payment",client_reference_id:id,
- success_url:back+"return#portal-invoices",cancel_url:back+"cancel#portal-invoices",
+ success_url:back+(guest?"return":"return#portal-invoices"),cancel_url:back+(guest?"cancel":"cancel#portal-invoices"),
  "payment_method_types[0]":"card",
  "line_items[0][quantity]":"1","line_items[0][price_data][currency]":"cad",
  "line_items[0][price_data][unit_amount]":String(cents),

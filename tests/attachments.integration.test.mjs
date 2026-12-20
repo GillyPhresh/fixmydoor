@@ -1087,6 +1087,16 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
     });
   assert.equal((await readInvoice(token + "x")).status, 403);
   const visible = await ok(await readInvoice(token), 200);
+  const payload=invoice.id+"."+(Date.now()+60000);
+  const payToken=payload+"."+createHmac("sha256","synthetic-session-secret-at-least-thirty-two-characters").update("service-payment-v1/"+payload).digest("base64url");
+  const guest=(token,pay)=>fetch(appUrl+"/api/pay-service",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,pay})});
+  assert.equal((await guest(token)).status,403);
+  assert.equal((await guest(payToken+"x")).status,403);
+  const details=await ok(await guest(payToken),200);
+  assert.equal(details.due,3703);
+  assert.equal(details.customerName,undefined);
+  assert.equal(details.canPay,false);
+  assert.equal((await guest(payToken,{cents:3703,deposit:false})).status,404);
   assert.equal(visible.totalCents, 3703);
   assert.equal(visible.createdBy, undefined);
   const consultationUrl = "/bookings/" + job.id + "/consultation";

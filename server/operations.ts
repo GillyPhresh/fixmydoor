@@ -1,3 +1,4 @@
+import {payPath} from "./service-pay";
 import {ownSessions,summarize} from "./insights";
 import { timingSafeEqual } from "node:crypto";
 import type { Express, RequestHandler } from "express";
@@ -98,7 +99,8 @@ export async function processBilling(
       job.kind,
       invoice.number,
       payment?.cents ?? invoice.totalCents - invoice.paidCents,
-      org?.id || ""
+      org?.id || "",
+      !payment && liveStripe()?payPath(invoice.id):undefined
     ).catch(() => false);
     state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
   }

@@ -1,3 +1,4 @@
+import {ready as paymentReady} from "./service-pay";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { jobTechnicianMatches } from "./regions";
@@ -42,6 +43,7 @@ export async function nextEligibleTechnician(
   excluded: Iterable<string> = [],
   through = new Date()
 ) {
+  if (!(await paymentReady(db,job.quoteId))) return null;
   const excludedIds = new Set(excluded);
   if (job.technicianId) excludedIds.add(job.technicianId);
   return (await jobTechnicianMatches(db, job, through)).find(

@@ -1,3 +1,4 @@
+import {ready as paymentReady,startPayment} from "./service-pay";
 import {connectKey,onboard} from "./connect";
 import {billingConfig,catalogue,selection,preflight,reserve,manage,launch,returnUrl,stripe} from "./memberships";
 import {technicianStatement} from "./earnings";
@@ -9,7 +10,7 @@ import { bookingCategory, cityKey, onsiteCategories, validFsa, provinces } from 
 import { daysOff, jobTechnicians, propertyTechnicians } from "./regions";
 import { declinedTechnicianSet, nextEligibleTechnician, technicianOfferDeadline } from "./dispatch";
 import { createStripeTestCheckout } from "./stripe-test-checkout";
-import {liveCheckout,payable} from "./stripe-invoice";
+import {payable} from "./stripe-invoice";
 import { liveStripe, stripeTestWebhookSecret } from "./stripe-test-config";
 import express, { type Request, type RequestHandler, type Response } from "express";
 import rateLimit from "express-rate-limit";
@@ -572,26 +573,8 @@ export function registerPortal(
     if(!account){res.sendStatus(401);return;}
     const input=z.object({organizationId:z.string().max(100).optional(), cents:z.number().int().positive(), deposit:z.boolean()}).strict().parse(req.body);
     const scope=await activeScope(account,input.organizationId);
-    const {attempt,number}=await prisma.$transaction(async tx=>{
-      const invoice=await tx.invoice.findFirst({where:{id:req.params.id,quote:{customerId:scope.customerId}},include:{quote:{include:{depositRequest:true}}}});
-      deny(invoice && payable(invoice,scope.role),"Invoice is unavailable for payment.");
-      const due=invoice.totalCents-invoice.paidCents;
-      const deposit=invoice.quote.depositRequest;
-      if(input.deposit) deny(invoice.quote.status==="ACCEPTED" && !invoice.paidCents && deposit && deposit.dueOn>=new Date().toISOString().slice(0,10) && input.cents===deposit.amountCents && input.cents>=50 && input.cents<=due,"Deposit has changed.");
-      else deny(input.cents===due,"Invoice balance has changed.");
-      const pending=await tx.paymentAttempt.findFirst({where:{invoiceId:invoice.id,status:"PENDING"}});
-      deny(!pending || (pending.provider==="STRIPE" && pending.cents===input.cents),"Resume the existing checkout or wait for it to expire.");
-      const count=await tx.paymentAttempt.count({where:{invoiceId:invoice.id}});
-      const attempt=pending ?? await tx.paymentAttempt.create({data:{invoiceId:invoice.id,requestKey:"live-stripe-"+count+"-"+Date.now(),provider:"STRIPE",cents:input.cents}});
-      return {attempt,number:invoice.number};
-    });
-    if(!attempt.checkoutSessionId && Date.now()-Number(attempt.requestKey.split("-").pop())>23*3600000){
-      res.status(409).json({error:"Payment requires reconciliation."});return;
-    }
-    const session=await liveCheckout(config.key,attempt,number,scope.organizationId || "").catch(()=>null);
-    if(!session){res.status(503).json({error:"Refresh the invoice before retrying checkout."});return;}
-    const saved=await prisma.paymentAttempt.updateMany({where:{id:attempt.id,status:"PENDING",OR:[{checkoutSessionId:null},{checkoutSessionId:session.id}]},data:{checkoutSessionId:session.id}});
-    deny(saved.count===1,"Refresh the invoice before retrying checkout.");
+    const session=await startPayment(config.key,req.params.id,input,scope).catch(()=>null);
+    deny(session,"Reload your balance or resume the existing checkout.");
     res.set("Cache-Control","no-store").json({url:session.url});
   }));
 
@@ -791,6 +774,7 @@ export function registerPortal(
         const where={id:req.params.id,technicianId,version:input.version,status:from,technicianResponse:"ACCEPTED"};
         const job=await tx.job.findFirst({where});
         deny(job && await hasCurrentTechnicianGrant(tx,technicianId!,job),"Check your assignment, approvals and current step.");
+        deny(await paymentReady(tx,job.quoteId),"Payment confirmation required. Contact dispatch.");
         deny((await tx.job.updateMany({where,data:{status:to,version:{increment:1}}})).count===1,"Assignment changed.");
         await tx.jobEvent.create({data:{jobId:job.id,status:to,technicianId,actor:account.id}});
         await record(tx,"JOB_"+to,job.id,"technician:"+technicianId,input);
