@@ -1,5 +1,9 @@
 # Engineering status
 
+## Batch J · Payment review
+
+Management → Payment review (/admin?tab=payments) lists CAD invoices in issued, partially paid and paid states. Deposit coverage uses recorded invoice payments against the agreed deposit and UTC due date. Deposit totals are included in invoice balances. Discrepancies flag mismatched recorded amounts, status conflicts, duplicate pending sessions or pending sessions on settled invoices, and invalid deposit amounts. Negative payment entries are credits. The refunds filter includes credits or attempts with recorded refunds. Billing history shows queue creation, attempts and provider acceptance where recorded. Failed or skipped notices may have been superseded. This view reads local records only and never retries a payment or message.
+
 ## Batch I · Quote pipeline
 
 Open /admin?tab=pipeline for active requests with no linked quotation or consultation, quote expiry and accepted quotes without invoices. Intake older than 24 hours is highlighted. Verify manual amounts and customer associations first. Sent quotes expiring today through day seven use Toronto dates. Linked job status takes precedence over booking status when identifying finished work. CAD totals show face values before filters. Follow-up assignments share the executive Work Queue and never issue an invoice, accept a quote or notify a customer.

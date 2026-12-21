@@ -1,0 +1,40 @@
+.mg .pay-review .v-head {
+  flex-wrap: wrap;
+}
+.mg .pay-review .pay-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #502811;
+  color: #ffe6c5;
+  padding: 16px;
+  gap: 12px;
+  border-radius: 16px;
+}
+.mg .pay-review .pay-summary b {
+  display: block;
+  font-size: clamp(17px, 3vw, 25px);
+  color: white;
+}
+.mg .pay-review .v-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+@media (min-width: 840px) {
+  .mg .pay-review .v-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.mg .pay-review summary {
+  cursor: pointer;
+  min-height: 46px;
+  padding: 12px 0;
+  font-weight: 650;
+}
+.mg .pay-review details div {
+  border-top: 1px solid #ecdaca;
+  padding: 10px 0;
+  font-size: 14px;
+}
+.mg .pay-review article {
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -681,6 +681,46 @@ test("customer, organization, technician, AI and membership portal workflows enf
     await prisma.booking.delete({where:{id}});
   });
 
+  await t.test("payment review checks net entries, deposit boundaries and checkout conflicts",async()=>{
+    const {reviewBill}=await import("../server/payment-review.ts");
+    const today="2031-01-01";
+    const b={status:"PARTIALLY_PAID",totalCents:10000,paidCents:2500,payments:[{cents:3000},{cents:-500}],attempts:[],quote:{depositRequest:{amountCents:4000,dueOn:today}}};
+    const r=reviewBill(b,today);
+    assert.equal(r.net,2500);
+    assert.equal(r.refunds,500);
+    assert.equal(r.hasRefund,true);
+    assert.deepEqual(r.flags,[]);
+    assert.equal(r.deposit.remaining,1500);
+    assert.equal(r.deposit.late,false);
+    assert.equal(reviewBill(b,"2031-01-02").deposit.late,true);
+    assert.equal(reviewBill({...b,paidCents:5000},today).deposit.remaining,0);
+    const pending={status:"PENDING",refundedCents:0};
+    assert.deepEqual(reviewBill({...b,attempts:[pending,pending]},today).flags,["checkout"]);
+    assert.deepEqual(reviewBill({...b,status:"PAID",paidCents:2600},today).flags,["ledger","status"]);
+  });
+  await t.test("payment review restricts access and hides private provider and payment data",async()=>{
+    const url="/api/admin/payment-review";
+    assert.equal((await call(url)).status,401);
+    const read=async()=>{const result=await call(url,{staff:true});assert.equal(result.status,200);return result.data.rows};
+    const c=await businessRecord("review-pay","Review billing","Individual","payment-review@example.invalid");
+    const q=await addQuote("review-pay-q",c.id,null,"ACCEPTED","Synthetic");
+    const i=await prisma.invoice.create({data:{number:"INV-TEST-REVIEW",quoteId:q.id,customerName:c.name,description:"Private text",lines:"[]",subtotalCents:1000,taxLabel:"Test",taxCents:100,totalCents:1100,dueOn:"2099-01-01",createdBy:"test-staff"}});
+    assert.ok(!(await read()).some(r=>r.id===i.id));
+    await prisma.invoice.update({where:{id:i.id},data:{status:"ISSUED",issuedAt:new Date()}});
+    await prisma.quotationDeposit.create({data:{quoteId:q.id,amountCents:300,dueOn:"2001-01-01",agreedTermsReference:"PRIVATE-REFERENCE",createdBy:"test-staff"}});
+    await prisma.billingNotice.create({data:{id:"private-notice",invoiceId:i.id,kind:"Invoice",state:"failed",attempts:5}});
+    await prisma.paymentAttempt.create({data:{invoiceId:i.id,provider:"STRIPE",requestKey:"private-key",checkoutSessionId:"private-checkout",cents:300}});
+    const row=(await read()).find(r=>r.id===i.id);
+    assert.equal(row.deposit.late,true);
+    assert.equal(row.pending,1);
+    assert.equal(row.notices[0].state,"failed");
+    assert.equal(row.notices[0].attempts,5);
+    assert.doesNotMatch(JSON.stringify(row),/private|example.invalid|test-staff/i);
+    await prisma.billingNotice.delete({where:{id:"private-notice"}});
+    await prisma.paymentAttempt.deleteMany({where:{invoiceId:i.id}});
+    await prisma.quotationDeposit.delete({where:{quoteId:q.id}});
+    await prisma.invoice.delete({where:{id:i.id}});
+  });
   await t.test("pipeline dates include today and day seven but never expire accepted work",async()=>{
     const {quoteStage}=await import("../server/work-queue.ts");
     const today="2030-12-28";
