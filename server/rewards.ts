@@ -86,7 +86,7 @@ export async function progress(db: DB, id: string) {
   const jobs = await db.job.findMany({
     where: { status: "COMPLETED", quote: { customerId: { in: ids } } },
     select: {
-      id: true,
+      id: true, completedAt:true, createdAt:true,
       quote: {
         select: {
           customerId: true,
@@ -103,6 +103,7 @@ export async function progress(db: DB, id: string) {
     j => j.quote.booking?.status !== "CANCELLED" && qualifies(j.quote.invoice)
   );
   const count = paid.filter(j => j.quote.customerId === id).length;
+  const earnedDates:Date[]=[];
   const accepted: typeof candidates = [];
   for (const c of candidates) {
     if (identity(person, c) || accepted.some(r => identity(r, c))) continue;
@@ -112,7 +113,7 @@ export async function progress(db: DB, id: string) {
       first.quote.bookingId === c.id &&
       !identity(person, first.quote.customer)
     )
-      accepted.push(c);
+      {accepted.push(c);earnedDates.push(first.completedAt??first.createdAt);}
   }
   const plan = await db.planMembership.findUnique({ where: { slot: id } });
   const tier = tiers.find(t => t.id === plan?.tier);
@@ -131,7 +132,7 @@ export async function progress(db: DB, id: string) {
         orderBy: { createdAt: "desc" },
       })
     : [];
-  return { count, code, referred: accepted.length, member, bookings };
+  return { earnedDates,count, code, referred: accepted.length, member, bookings };
 }
 export async function history(db: DB, customer?: string) {
   const requests = await db.auditEvent.findMany({

@@ -1,3 +1,5 @@
+import {policy} from "./benefits";
+import {registerReceipts} from "./receipts";
 import { connectKey, transferMatches } from "./connect";
 import { stripe } from "./memberships";
 export function eligibleLabour(lines: string, subtotal: number) {
@@ -49,6 +51,7 @@ async function records(
   jobId?: string,
   technicianId?: string
 ) {
+  const {commission}=await policy(tx);
   const jobs = await tx.job.findMany({
     where: {
       id: jobId,
@@ -169,7 +172,7 @@ async function records(
         name: job.technician?.name,
         invoice: i.number,
         invoiceId: i.id,
-        cap,
+        cap,commission,projected:eligible&&cap>0?splitLabour(cap,commission):null,
         reconciled: !!settlement && !!approved,
         settledBy:
           settlement?.entityType === "BankSettlement"
@@ -223,6 +226,7 @@ export async function technicianStatement(id: string) {
 }
 
 export function registerEarnings(app: Express, auth: RequestHandler) {
+  registerReceipts(app,auth);
   const path = "/api/admin/earnings";
   app.get(path, auth, async (_req, res, next) => {
     try {
@@ -288,6 +292,24 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
       if (e.code === "P2002") return void res.sendStatus(409);
       next(e);
     }
+  });
+  app.post(path + "/match",auth,async(req,res)=>{
+    const key=connectKey();
+    const data=z.object({id:z.string().min(1).max(120),token:z.string().length(64)}).strict().safeParse(req.body);
+    if(!key||!req.is("application/json")||!data.success)return void res.sendStatus(400);
+    try{
+      const [row]=await records(prisma,data.data.id);
+      if(!row?.approved||row.token!==data.data.token||!row.payoutApproved||row.reconciled||row.review)throw Error();
+      const link=await prisma.auditEvent.findUniqueOrThrow({where:{id:"connect-"+row.technicianId}});
+      const account=JSON.parse(link.metadata).account;
+      if(!/^acct_[A-Za-z0-9]+$/.test(account))throw Error();
+      const destination=await stripe(key,"accounts/"+account);
+      if(destination.id!==account||destination.metadata?.technician!==row.technicianId||destination.capabilities?.transfers!=="active"||!destination.payouts_enabled)throw Error();
+      const list=await stripe(key,"transfers?limit=100&destination="+account);
+      const matches=list.data.filter((t:unknown)=>transferMatches(t,account,row.job,row.approved!.technician));
+      if(matches.length!==1)throw Error();
+      res.set("Cache-Control","no-store").json({transfer:matches[0].id});
+    }catch{res.sendStatus(409)}
   });
   app.post(path + "/reconcile", auth, async (req, res) => {
     const key = connectKey(),
@@ -417,7 +439,7 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
           row.review ||
           row.settledBy ||
           token !== row.token ||
-          labour > row.cap
+          percent < row.commission || labour > row.cap
         )
           return false;
         const split = splitLabour(labour, percent);

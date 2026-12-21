@@ -556,6 +556,20 @@ test("customer, organization, technician, AI and membership portal workflows enf
       const offerFor=async repairType=>(await call("/api/booking-offer",{method:"POST",body:{...info,repairType,requestScope:"Repair or service request"}})).data.rate;
       const defaultDoor=await offerFor("door-repair");
       assert.equal(defaultDoor.cents,15900);
+      const trial=await prisma.planMembership.create({data:{owner:individualA.id,slot:individualA.id,tier:"premium",cycle:"month",cents:3999,revision:"test",state:"active",renews:Math.floor(Date.now()/1000)+3600}});
+      const memberBooking={...info,email:customerEmail,requestScope:"Repair or service request"};
+      const previewMember=async cookie=>(await call("/api/booking-offer",{method:"POST",cookie,body:memberBooking})).data.rate;
+      assert.equal((await previewMember()).cents,15900);
+      const discounted=await previewMember(customerCookie);
+      assert.equal(discounted.cents,14310);
+      const memberToken="test-booking-private-member";
+      const booked=await prisma.booking.create({data:{...memberBooking,customerToken:memberToken,name:"Synthetic",address:"Synthetic street",phone:"5145550172",staffAssigned:"Richard"}});
+      const payMember=cookie=>call("/api/visit",{method:"POST",cookie,body:{token:memberToken,action:"buy",rate:discounted}});
+      assert.equal((await payMember()).status,409);
+      assert.equal((await payMember(customerCookie)).status,200);
+      assert.equal((await prisma.invoice.findFirstOrThrow({where:{quote:{bookingId:booked.id,customerId:individualA.id}}})).totalCents,14310);
+      assert.equal((await payMember(customerCookie)).status,409);
+      await prisma.planMembership.delete({where:{id:trial.id}});
       for(const [label,code] of [["Home repairs & installation","home-repairs"],["furniture-installation","furniture-assembly"],["Commercial service agreements","commercial-maintenance"],["Property maintenance","property-maintenance"]]){
         assert.deepEqual(await offerFor(label),published.find(r=>r.code===code));
       }
@@ -1134,6 +1148,22 @@ test("customer, organization, technician, AI and membership portal workflows enf
     for(let i=0;i<3;i++)await paid("loyal-"+i,individualA,i?null:self.id);
     const after=await read();
     assert.equal(after.referred,1);
+    assert.equal(after.available,1000);
+    const {applyQuote}=await import("../server/benefits.ts");
+    const priceQuote=async(id,notes="")=>{
+      await prisma.quotation.create({data:{id,customerId:individualA.id,expiresOn:"2099-01-01",notes,status:"SENT",description:"Synthetic service",taxLabel:"",taxCents:0,subtotalCents:17900,totalCents:17900,lines:{create:[{position:0,kind:"Labour",description:"Labour",quantity:3,unitCents:5300},{position:1,kind:"Material",description:"Parts",quantity:1,unitCents:2000}]}}});
+      await prisma.$transaction(tx=>applyQuote(tx,id));
+      const saved=await prisma.quotation.findUniqueOrThrow({where:{id},include:{lines:true}});
+      assert.equal(saved.lines.reduce((n,l)=>n+l.quantity*l.unitCents,0),saved.totalCents);
+      assert.equal(saved.lines.find(l=>l.kind==="Material").unitCents,2000);
+      return saved.totalCents;
+    };
+    assert.equal(await priceQuote("auto-referral"),16900);
+    assert.equal((await read()).available,0);
+    assert.equal(await priceQuote("auto-duplicate"),17900);
+    await prisma.quotation.update({where:{id:"auto-referral"},data:{status:"DECLINED"}});
+    assert.equal((await read()).available,1000);
+    assert.equal(await priceQuote("auto-referral-again"),16900);
     assert.equal(after.count,initial.count+3);
     assert.ok(!JSON.stringify(after).includes(friend.email));
     assert.equal((await claim("loyalty")).status,201);
@@ -1148,9 +1178,21 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal((await read()).claims.find(c=>c.id===loyalty).reply,"Review the door alignment.");
     await prisma.invoice.update({where:{id:invoice.id},data:{paidCents:0,status:"ISSUED"}});
     assert.equal((await read()).referred,0);
+    assert.equal((await read()).reversed,1000);
     assert.equal((await decide(claims.find(c=>c.kind==="referral").id,"approved")).status,409);
     const plan=await prisma.planMembership.create({data:{owner:individualA.id,slot:individualA.id,tier:"premium",cycle:"month",cents:3999,revision:"test",state:"active",renews:Math.floor(Date.now()/1000)+3600}});
     assert.equal((await read()).member.tier,"premium");
+    assert.equal(await priceQuote("auto-member"),16310);
+    assert.equal(await priceQuote("manual-member","[manual-discount]"),17900);
+    const route="/api/admin/earnings/benefits";
+    assert.equal((await call(route,{cookie:customerCookie})).status,401);
+    const rules=(await call(route,{staff:true})).data.rules;
+    assert.equal(rules.commission,20);
+    const update=body=>call(route,{staff:true,method:"POST",body});
+    assert.equal((await update({...rules,credit:-1})).status,400);
+    assert.equal((await update({...rules,credit:1500})).status,204);
+    assert.equal((await update(rules)).status,409);
+    assert.equal((await read()).reversed,1000);
     assert.equal((await claim("priority",b.id)).status,409);
     assert.equal((await claim("priority",self.id)).status,201);
     assert.equal((await claim("priority",self.id)).status,409);

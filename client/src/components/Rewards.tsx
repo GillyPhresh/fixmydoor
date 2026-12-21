@@ -19,7 +19,7 @@ type Claim = {
 type Data = {
   count: number;
   code: string;
-  referred: number;
+  referred: number; available:number; credit:number; limit:number; reversed:number;
   claims: Claim[];
   member: null | { tier: string; until: number; ends: boolean };
   bookings: { id: string; repairType: string }[];
@@ -178,6 +178,9 @@ export function Rewards({
             <article>
               <Users />
               <h3>{titles.referral}</h3>
+              <p><b>{money(data.available)} {t("credit available","de crédit disponible")}</b></p>
+              <p>{t("Earn "+money(data.credit)+" per qualified referral. Sign in with your account email to save up to "+money(data.limit)+" per eligible repair, limited to 20% of labour. The larger of your member discount and credit applies.","Gagnez "+money(data.credit)+" par parrainage admissible. Connectez-vous avec votre courriel pour économiser jusqu’à "+money(data.limit)+" par réparation, maximum 20 % de la main-d’œuvre. La meilleure réduction s’applique.")}</p>
+              {data.reversed>0&&<p>{t("Future credits offset previous reversals","Les crédits futurs compensent les annulations")} · {money(data.reversed)}</p>}
               <strong>
                 {data.referred} {t("qualified", "admissibles")}
               </strong>

@@ -592,15 +592,15 @@ export function MemberQuote({
       <b>{tiers.find(r => r.id === tier)?.name}</b>
       <p>
         {t(
-          "Deduct from original labour before tax",
-          "À déduire de la main-d’œuvre initiale avant taxes"
+          "Estimated labour savings",
+          "Économies estimées sur la main-d’œuvre"
         )}{" "}
         · {money(memberSavings(tier, labour, 0))}
       </p>
       <small>
         {t(
-          "Adjust labour lines once and record the saving in notes. Do not combine offers.",
-          "Ajustez la main-d’œuvre une seule fois et notez la réduction. Offres non cumulables."
+          "Enter full labour. Eligible tax-free quotes receive the best saving when sent. For manual discounts add [manual-discount] in notes.",
+          "Saisissez le plein tarif. La meilleure réduction est appliquée à l’envoi du devis admissible sans taxe. Pour une remise manuelle, ajoutez [manual-discount] aux notes."
         )}
       </small>
     </aside>

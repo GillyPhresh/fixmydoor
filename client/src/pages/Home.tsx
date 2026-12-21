@@ -1067,7 +1067,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     let active=true;
     const b=form.getValues();
     checkPrice(true);
-    axios.post("/api/booking-offer",{requestScope:b.visitMode==="REMOTE"?"Repair or service request":b.requestScope,visitMode:b.visitMode,repairType:b.repairType,country:b.country?.trim()||"",city:b.city?.trim()||"",serviceProvince:b.serviceProvince||"",serviceFsa:b.serviceFsa?.trim().toUpperCase()||"",currency:b.currency||"",message:b.message||""},{timeout:8000})
+    axios.post("/api/booking-offer",{email:b.email,requestScope:b.visitMode==="REMOTE"?"Repair or service request":b.requestScope,visitMode:b.visitMode,repairType:b.repairType,country:b.country?.trim()||"",city:b.city?.trim()||"",serviceProvince:b.serviceProvince||"",serviceFsa:b.serviceFsa?.trim().toUpperCase()||"",currency:b.currency||"",message:b.message||""},{timeout:8000})
     .then(r=>{if(active)setOffer(r.data.rate||undefined)}).catch(()=>{}).finally(()=>{if(active)checkPrice(false)});
     return ()=>{active=false};
   },[step,bookingOnly,isQuote,form]);
@@ -2509,6 +2509,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 {bookingOnly&&<div className="sm:col-span-2 rounded-xl border p-4 space-y-3" aria-live="polite">
                   <h3>{local("Payment","Paiement")}</h3>
                   {checkingPrice?local("Checking price…","Vérification du prix…"):offer?<><p>{offer.code==="advance"?local("Inspection deposit credited to your final invoice. You’ll approve the full quote before work begins.","Acompte d’inspection déduit de votre facture. Vous approuverez le devis avant les travaux."):localizedScope(offer.scope,language==="fr")}</p>
+                  {offer.saving&&<strong>{offer.saving.kind==="ReferralUse"?local("Referral credit","Crédit de parrainage"):local("Member savings","Économie membre")} −{moneyCAD({...offer,cents:offer.saving.cents})}</strong>}
                   {offer.code!=="remote"&&offer.code!=="advance"&&<p>{local("Fixed labour package including local visit. Parts, materials and extra work require separate approval.","Forfait de main-d’œuvre incluant le déplacement local. Pièces, matériaux et travaux supplémentaires sur autorisation.")}</p>}
                   <p>{local("Appointment confirmed separately. Refunds require review.","Rendez-vous confirmé séparément. Remboursements sur demande.")}</p>
                   <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Please wait…","Patientez…"):(offer.code==="advance"?local("Pay deposit CA$","Verser l’acompte de "):local("Pay in full CA$","Payer en totalité "))+(offer.cents/100).toFixed(2)+local(" with Stripe"," $ CA avec Stripe")}</Button></>:local("Request a quote now. Pay the full agreed price before dispatch.","Demandez un devis. Réglez le prix convenu avant l’affectation.")}</div>}

@@ -1,5 +1,6 @@
 import {acceptFullQuote} from "./full-quote";
-import {progress,history as rewardHistory,request as claimBenefit,decide,requestBenefit,decideBenefit} from "./rewards";
+import {wallet} from "./benefits";
+import {history as rewardHistory,request as claimBenefit,decide,requestBenefit,decideBenefit} from "./rewards";
 import {registerClient} from "./client-alerts";
 import {retryClientEmail,live,validEndpoint} from "./booking-alerts";
 import {defaultStaff} from "./montreal";
@@ -548,7 +549,7 @@ export function registerPortal(
   portal.get("/rewards",safeRoute(async(req,res)=>{
     const {owner,role}=await planScope(req,z.string().max(100).optional().parse(req.query.org));
     deny(role!=="BILLING","Customer or organization administrator required.");
-    const benefits=await progress(prisma,owner);
+    const benefits=await wallet(prisma,owner);
     const claims=(await rewardHistory(prisma,owner)).map(({customer,...r})=>r);
     res.json({...benefits,claims});
   }));

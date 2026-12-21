@@ -1,3 +1,4 @@
+import {applyQuote} from "./benefits";
 import {payPath,registerPayments,cleared} from "./service-pay";
 import {liveStripe} from "./stripe-test-config";
 import {billingConfig} from "./memberships";
@@ -1174,7 +1175,8 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         const draft=await prisma.quotation.findUniqueOrThrow({where:{id:req.params.id}});
         checkSupplierTax(draft.taxCents,draft.taxLabel);
       }
-      const result = await prisma.quotation.updateMany({
+      const result = await prisma.$transaction(async tx=>{
+        const changed = await tx.quotation.updateMany({
         where: {
           id: req.params.id,
           status: status === "SENT" ? "DRAFT" : "SENT",
@@ -1182,6 +1184,9 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
           version,
         },
         data: { status, version: { increment: 1 } },
+      });
+      if(changed.count&&status==="SENT")await applyQuote(tx,req.params.id);
+      return changed;
       });
       if (!result.count)
         throw new Conflict(

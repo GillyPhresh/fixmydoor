@@ -1,3 +1,5 @@
+import {syncFees} from "./receipts";
+import {wallet,best,label,reserve} from "./benefits";
 import {serviceCodes as services, standardRate, priceCode} from "../shared/service-prices";
 import { fullQuote, acceptFullQuote } from "./full-quote";
 import {defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
@@ -60,7 +62,7 @@ async function covered(tx: Tx, b: Booking, until: Date) {
   );
 }
 const offerSchema=item;
-const preview=z.object({
+const preview=z.object({email:z.string().max(320).optional(),
  visitMode:z.enum(["REMOTE","ONSITE"]),repairType:z.string().min(1).max(160),
  city:z.string().max(150),country:z.string().max(100),serviceProvince:z.string().max(4),serviceFsa:z.string().max(4),currency:z.string().max(12),
  requestScope:z.string().max(120).optional(),message:z.string().max(4000)
@@ -78,16 +80,28 @@ export async function bookingOffer(tx:Tx,b:Pick<Booking,"repairType"> & Partial<
  const code=b.requestScope==="On-site inspection"?"advance":priceCode(b.repairType);
  return rates.find(r=>r.code===code&&r.enabled);
 }
-async function fixed(tx:Tx,b:Booking){
+type Login={portalAccountId?:string;portalCredentialVersion?:number};
+async function owner(tx:Tx,email:string|undefined,login?:Login){
+ if(!email||!login?.portalAccountId||login.portalCredentialVersion===undefined)return;
+ const a=await tx.portalAccount.findFirst({where:{id:login.portalAccountId,status:"ACTIVE",kind:"CUSTOMER",credentialVersion:login.portalCredentialVersion},select:{email:true,customerId:true,customer:{select:{email:true}}}});
+ const address=email.trim().toLowerCase();
+ if(a?.customerId&&a.email.trim().toLowerCase()===address&&a.customer?.email.trim().toLowerCase()===address)return a.customerId;
+}
+async function reduced(tx:Tx,rate:z.infer<typeof item>|undefined,id?:string|null){
+ if(!rate||!id||rate.code==="advance"||rate.code==="remote")return rate;
+ const saving=best(rate.cents,await wallet(tx,id));
+ return saving.cents&&rate.cents-saving.cents>=500?{...rate,cents:rate.cents-saving.cents,saving}:rate;
+}
+async function fixed(tx:Tx,b:Booking,login?:Login){
  if(!["PENDING","CONFIRMED"].includes(b.status)||b.requestScope==="Quotation request"||b.quoteAmount||b.paymentStatus||b.invoiceStatus||
  (b.status==="CONFIRMED"&&(!b.appointmentTime||Date.parse(b.appointmentTime)<=Date.now()))||
  (b.status==="PENDING"&&b.createdAt.getTime()<Date.now()-7*day)||
  await tx.quotation.count({where:{bookingId:b.id}}))return;
  if(b.customerId&&(!b.requestedByPortalAccountId||!await tx.portalAccount.count({where:{id:b.requestedByPortalAccountId,kind:"CUSTOMER",customerId:b.customerId,status:"ACTIVE"}})))return;
- return bookingOffer(tx,b);
+ return reduced(tx,await bookingOffer(tx,b),b.customerId||await owner(tx,b.email,login));
 }
-export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSchema>) {
-  const current = await fixed(tx, b);
+export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSchema>,login?:Login) {
+  const current = await fixed(tx, b,login);
   if (
     !current ||
     !rate.enabled ||
@@ -96,7 +110,8 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSch
     current.code !== rate.code
   )
     throw Error();
-  const customer = b.customerId?{id:b.customerId}:await tx.customer.create({
+  const linked=b.customerId||await owner(tx,b.email,login);
+  const customer = linked?{id:linked}:await tx.customer.create({
     data: {
       name: b.name,
       email: b.email,
@@ -111,14 +126,14 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSch
     !(
       await tx.booking.updateMany({
         where: { id: b.id, customerId: b.customerId, status: b.status },
-        data: { customerId },
+        data: { customerId,...(!b.customerId&&linked?{requestedByPortalAccountId:login!.portalAccountId}:{}) },
       })
     ).count
   )
     throw Error();
   const line = {
     kind: "Labour",
-    description: current.scope,
+    description: current.scope+("saving" in current?" · "+label(current.saving as ReturnType<typeof best>):""),
     quantity: 1,
     unitCents: current.cents,
   };
@@ -141,6 +156,7 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSch
       lines: { create: { ...line, position: 0 } },
     },
   });
+  if("saving" in current)await reserve(tx,customerId,quote.id,current.saving as ReturnType<typeof best>);
   const i = await tx.invoice.create({
     data: {
       ...totals,
@@ -190,7 +206,7 @@ const input = z
     message: z.string().trim().max(500).optional(),
   })
   .strict();
-export async function visit(tx: Tx, data: z.infer<typeof input>) {
+export async function visit(tx: Tx, data: z.infer<typeof input>,login?:Login) {
   const b = await tx.booking.findUniqueOrThrow({
     where: { customerToken: data.token },
   });
@@ -201,7 +217,7 @@ export async function visit(tx: Tx, data: z.infer<typeof input>) {
   }
   if (data.action === "buy" && !data.rate) throw Error();
   if (data.action === "buy" && data.rate)
-    return { pay: await purchase(tx, b, data.rate) };
+    return { pay: await purchase(tx, b, data.rate,login) };
   const where = { entityType: "VisitThread", entityId: b.id };
   if (["cancel", "refund", "message"].includes(data.action)) {
     if (
@@ -372,7 +388,7 @@ export async function visit(tx: Tx, data: z.infer<typeof input>) {
     eta: eta?.metadata,
     messages,
     quote: invoice?undefined:await fullQuote(tx,b),
-    rate: await fixed(tx, b),
+    rate: await fixed(tx, b,login),
     pay: invoice && authorized && b.status !== "CANCELLED" ? payPath(invoice.id) : undefined,
   };
 }
@@ -596,7 +612,7 @@ export function registerDesk(app: Express, auth: RequestHandler) {
     if(!result.success||!req.is("application/json"))return void res.sendStatus(400);
     try{
       const b=result.data;
-      const rate=await bookingOffer(prisma,b);
+      const rate=await reduced(prisma,await bookingOffer(prisma,b),await owner(prisma,b.email,req.session));
       res.json({rate:rate||null});
     }catch{res.sendStatus(503)}
   });
@@ -606,7 +622,7 @@ export function registerDesk(app: Express, auth: RequestHandler) {
     if (!parsed.success || !req.is("application/json"))
       return void res.sendStatus(400);
     try {
-      res.json(await prisma.$transaction(tx => visit(tx, parsed.data)));
+      res.json(await prisma.$transaction(tx => visit(tx, parsed.data,req.session)));
     } catch {
       res.sendStatus(409);
     }
@@ -746,6 +762,7 @@ export function registerDesk(app: Express, auth: RequestHandler) {
       try {
         await reconcile(stripe.key);
         await reminders();
+        await syncFees();
       } catch {
         console.warn("Payment checks deferred");
       } finally {

@@ -1,3 +1,4 @@
+import {BenefitPanel} from "./BenefitPanel";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { useDesignLanguage } from "@/components/language";
@@ -36,6 +37,7 @@ export default function Payouts() {
         </button>
         <button onClick={reload}>{t("Refresh", "Actualiser")}</button>
       </div>
+      <BenefitPanel fr={language==="fr"} reload={reload} rev={rev} />
       <p>
         {t(
           "Completed jobs with paid CAD invoices. Approval and record keeping never send money.",
@@ -69,7 +71,7 @@ export default function Payouts() {
 function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
   const { local: t } = useDesignLanguage();
   const [amount, setAmount] = useState((r.cap / 100).toFixed(2)),
-    [rate, setRate] = useState("20"),
+    [rate, setRate] = useState(String(r.commission)),
     [busy, lock] = useState(false),
     [error, fail] = useState(false),
     [stripe, method] = useState(false);
@@ -84,7 +86,7 @@ function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
     labour > 0 &&
     labour <= r.cap &&
     /^\d+$/.test(rate) &&
-    percent <= 100;
+    percent >= r.commission && percent <= 100;
   const cad = (v: number) => (v / 100).toFixed(2) + " CAD";
   return (
     <>
@@ -154,7 +156,7 @@ function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
                 <input
                   required
                   type="number"
-                  min="0"
+                  min={r.commission}
                   max="100"
                   value={rate}
                   onChange={e => setRate(e.target.value)}
@@ -191,6 +193,13 @@ function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
                   </select>
                 </label>
               )}
+              {stripe&&<button type="button" disabled={busy} onClick={async e=>{
+                const input=e.currentTarget.form?.elements.namedItem("reference") as HTMLInputElement;
+                if(!input)return;
+                lock(true);fail(false);input.value="";
+                try{const {data}=await axios.post(url+"/match",{id:r.id,token:r.token});input.value=data.transfer}
+                catch{fail(true)}finally{lock(false)}
+              }}>{t("Find existing Stripe transfer","Rechercher un transfert Stripe existant")}</button>}
               <label>
                 {stripe
                   ? "Stripe ID (tr_…)"

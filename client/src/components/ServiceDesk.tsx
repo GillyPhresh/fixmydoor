@@ -18,7 +18,7 @@ export async function openPayment(data:{pay:string},cents:number,fr:boolean){
    window.location.assign(url.href);
  }catch{window.location.assign(data.pay)}
 }
-export type Rate = { code: string; scope: string; cents: number; enabled: boolean };
+export type Rate = { saving?:{kind:string;cents:number}; code: string; scope: string; cents: number; enabled: boolean };
 type Visit = {
   zone: string;
   pay?: string;
@@ -107,7 +107,7 @@ export function VisitTools({
       {v.rate && (
         <article>
           <small>{v.rate.code==="advance"?t("Inspection deposit","Acompte d’inspection"):t("Full payment", "Paiement intégral")}</small>
-          <h3>{localizedScope(v.rate.scope,fr)}</h3>
+          <h3>{localizedScope(v.rate.scope,fr)}</h3>{v.rate.saving&&<strong>{t("Savings applied","Réduction appliquée")} · {cad(v.rate.saving.cents)}</strong>}
           {v.rate.code!=="advance"&&v.rate.code!=="remote"&&<p>{t("Local visit and labour only. Parts and extra work require approval.","Visite locale et main-d’œuvre seulement. Pièces et travaux supplémentaires sur autorisation.")}</p>}
           <p>
             {v.rate.code==="advance"?t("Approve the full quote before work begins. Refunds require review.","Approuvez le devis avant les travaux. Remboursements sur demande."):t(
