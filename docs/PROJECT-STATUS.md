@@ -285,3 +285,11 @@ Use Management → Booking alerts on each device. Reconnect re-registers the sub
 - /admin?tab=queue is available to both executive accounts. Search within collections, technician checks or commercial follow-ups. Assign a CEO or CTO and a due date. Complete or reopen follow-ups from the queue. The Business centre uses the same tasks. Version checks reject stale changes and the audit history records assignments and completions.
 - Outstanding CAD sums positive balances on issued and partially paid invoices. Overdue excludes invoices due today. Quotes, drafts and paid invoices are excluded from totals. Marking a follow-up complete never changes a payment, quote, agreement or technician status. Source changes can remove a row from this queue. Previously assigned tasks remain available in the Business centre.
 - Readiness flags identify applications and profile gaps for review. Dispatch still runs the separate scope, qualification and availability checks. Agreement and credential renewal warnings use 30 calendar days, with Toronto as the operational date boundary. External messaging integrations remain paused.
+
+## Guest Stripe booking handoff
+
+Eligible Canadian on-site requests offer a voluntary CAD 49 advance when there is no enabled fixed rate. Remote assessments use the published rate. Quotes, unconfirmed coverage and restricted work require review. Booking confirmation alone does not prove payment. Live configuration is required, and staging must keep live checkout disabled.
+
+Create the final accepted quotation for the full price on the **same booking and customer**. Creating the invoice asks management to confirm the deposit credit and remaining balance before updating the original invoice and notifying the client. The original quotation, payment ledger and audit event remain available. Review pending attempts, void unpaid deposits as appropriate, and resolve refunds before billing. Never dispatch the deposit as a job.
+
+Synthetic verification covers guest pricing, amount checks, duplicate requests, simulated Checkout, settlement, balance recovery and cancellation. No live card action is part of these tests.

@@ -368,6 +368,7 @@ export function deliveryRoutes() {
         );
         if(liveStripe() && quote.totalCents>0){
           const invoice=await tx.invoice.findUnique({where:{quoteId:quote.id}});
+          requireCondition(invoice?.createdBy!=="booking-advance","Create a final quote for this booking before dispatch.");
           requireCondition(invoice && ["ISSUED","PARTIALLY_PAID","PAID"].includes(invoice.status),"Issue an invoice before dispatch.");
         }
         requireCondition(await paymentReady(tx,quote.id),"Wait for payment before assigning this job.");

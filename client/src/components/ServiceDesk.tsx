@@ -2,7 +2,19 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import "./desk.css";
 const cad = (n: number) => "CA$" + (n / 100).toFixed(2);
-type Rate = { code: string; scope: string; cents: number; enabled: boolean };
+export async function buyNow(token:string,rate:Rate,fr:boolean){
+ const {data}=await axios.post("/api/visit",{token,action:"buy",rate},{timeout:18000});
+ if(typeof data.pay!=="string"||!data.pay.startsWith("/api/pay-service#"))throw Error();
+ const invoiceToken=data.pay.split("#")[1];
+ try{
+   const session=await axios.post("/api/pay-service",{token:invoiceToken,pay:{cents:rate.cents,deposit:false}},{timeout:18000});
+   const url=new URL(session.data.url);
+   if(url.origin!=="https://checkout.stripe.com"||url.username||url.password||!session.data.attempt)throw Error();
+   try{sessionStorage.setItem("fmd-pay-"+session.data.attempt,invoiceToken);sessionStorage.setItem("fmd-fr",String(fr))}catch{}
+   window.location.assign(url.href);
+ }catch{window.location.assign(data.pay)}
+}
+export type Rate = { code: string; scope: string; cents: number; enabled: boolean };
 type Visit = {
   zone: string;
   pay?: string;
@@ -48,6 +60,7 @@ export function VisitTools({
     lock(true);
     say("");
     try {
+      if(action==="buy"&&v?.rate)return await buyNow(token,v.rate,fr);
       const r = await axios.post("/api/visit", { token, action, ...more });
       if (r.data.pay) {
         location.assign(r.data.pay);
@@ -60,6 +73,7 @@ export function VisitTools({
       );
       await refresh();
     } catch {
+      await refresh().catch(()=>{});
       say(
         t(
           "Check the details and refresh before retrying.",
@@ -71,7 +85,7 @@ export function VisitTools({
     }
   }
   if (!v) return <p role="status">{note}</p>;
-  if (short && !v.pay && !v.rate) return null;
+  if (short && !v.pay && !v.rate) return <p>{t("Nothing due now. We’ll review your request and send the price before work begins.","Rien à payer maintenant. Nous vous communiquerons le prix avant les travaux.")}</p>;
   const fmt = (s: string) =>
     new Date(s).toLocaleString(fr ? "fr-CA" : "en-CA", {
       timeZone: v.zone,
@@ -83,22 +97,22 @@ export function VisitTools({
     <section className="desk">
       {v.rate && (
         <article>
-          <small>{t("Fixed price · Optional", "Prix fixe · Facultatif")}</small>
+          <small>{v.rate.code==="advance"?t("Optional deposit","Acompte facultatif"):t("Fixed price · Optional", "Prix fixe · Facultatif")}</small>
           <h3>{v.rate.scope}</h3>
           <p>
-            {t(
+            {v.rate.code==="advance"?t("Approve the full quote before work begins. Refunds require review.","Approuvez le devis avant les travaux. Remboursements sur demande."):t(
               "Only the work listed above is included. We confirm the appointment separately. Cancellations and refunds require review.",
               "Seul le service décrit est inclus. Rendez-vous confirmé séparément. Annulations et remboursements sur demande."
             )}
           </p>
           <button disabled={busy} onClick={() => run("buy", { rate: v.rate })}>
-            {t("Accept & continue", "Accepter et continuer")} ·{" "}
+            {t("Pay with Stripe", "Payer avec Stripe")} ·{" "}
             {cad(v.rate.cents)}
           </button>
         </article>
       )}
       {v.pay && (
-        <a href={v.pay}>{t("View payment or receipt", "Paiement ou reçu")}</a>
+        <a href={v.pay}>{t("Pay balance or view receipt", "Paiement ou reçu")}</a>
       )}
       {!short && (
         <>

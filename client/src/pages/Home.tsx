@@ -1,6 +1,6 @@
 import {ClientBell} from "../components/ClientBell";
 
-import {VisitTools,Openings} from "../components/ServiceDesk";
+import {VisitTools,Openings,buyNow,type Rate} from "../components/ServiceDesk";
 import { PaymentNotice } from "./Policies";
 import "@/components/service-ui.scss";
 import { areas } from "@shared/service-divisions";
@@ -1048,7 +1048,22 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     };
   }, [notifyVisitor]);
 
-  const onSubmit = async (data: BookingFormData) => {
+  const [offer,setOffer]=useState<Rate>();
+  const [checkingPrice,checkPrice]=useState(false);
+  const submitting=useRef(false);
+  useEffect(()=>{
+    setOffer(undefined);
+    if(!bookingOnly||step!==5||isQuote||form.getValues("requestScope")==="Quotation request")return;
+    let active=true;
+    const b=form.getValues();
+    checkPrice(true);
+    axios.post("/api/booking-offer",{visitMode:b.visitMode,repairType:b.repairType,country:b.country?.trim()||"",city:b.city?.trim()||"",serviceProvince:b.serviceProvince||"",serviceFsa:b.serviceFsa?.trim().toUpperCase()||"",currency:b.currency||"",message:b.message||""},{timeout:8000})
+    .then(r=>{if(active)setOffer(r.data.rate||undefined)}).catch(()=>{}).finally(()=>{if(active)checkPrice(false)});
+    return ()=>{active=false};
+  },[step,bookingOnly,isQuote,form]);
+  const onSubmit = async (data: BookingFormData,event?:React.BaseSyntheticEvent) => {
+    if(submitting.current)return;
+    const purchase=offer&&(event?.nativeEvent as SubmitEvent)?.submitter?.getAttribute("value")==="pay";
     if (photoUploadPendingRef.current || photoUploadError) {
       toast.error("Wait for photos to finish uploading, or clear the photo selection and try again.");
       return;
@@ -1086,10 +1101,16 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     };
 
     try {
+      submitting.current=true;
       const response = await axios.post<{ success: boolean; coverage?:string; trackingUrl?: string; email?: { customer?: boolean; admin?: boolean; queued?: boolean } }>("/api/bookings", payload);
       const emailStatus = response.data.email;
       const trackingUrl = response.data.trackingUrl;
       try{sessionStorage.removeItem("fmd-preference")}catch{}
+      if(purchase&&offer&&trackingUrl){
+        try{await buyNow(trackingUrl.split("/").pop()!,offer,language==="fr");return}
+        catch{toast.error(local("Request saved. Use your tracking link to check payment.","Demande enregistrée. Vérifiez le paiement via votre lien de suivi."))}
+      }
+      submitting.current=false;
       if (bookingOnly) setConfirmation({tracking: trackingUrl,enquiry:response.data.coverage==="ENQUIRY"});
       const toastOptions = trackingUrl
         ? {
@@ -1115,6 +1136,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       setPhotoDisplayUrls([]);
       formReadyAtRef.current = Date.now();
     } catch (error) {
+      submitting.current=false;
       toast.error("Unable to submit booking at this time. Please try again later.");
       console.error("Booking submission failed", axios.isAxiosError(error) ? error.response?.status : "unknown");
     }
@@ -2132,7 +2154,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
               <li><CheckCircle2 aria-hidden="true" /> Confirm next steps</li>
             </ol>}
             {resume&&step===0&&<div className="desk"><button type="button" onClick={()=>{try{const d=JSON.parse(sessionStorage.getItem("fmd-preference")||"null");if(d?.until>Date.now()){form.setValue("repairType",d.service);form.setValue("visitMode",d.mode);if(d.date)form.setValue("preferredDate",d.date)}}catch{}showResume(false)}}>{local("Restore previous service and date","Rétablir le service et la date")}</button><button type="button" className="light" onClick={()=>{showResume(false);try{sessionStorage.removeItem("fmd-preference")}catch{}}}>{local("Discard","Effacer")}</button></div>}
-            {bookingOnly && (step===0||step===5) && <><div className="rounded-xl border border-orange-200 bg-orange-50 p-4 my-3"><strong>{local("Book as a guest","Réserver sans compte")}</strong><p>{local("No account needed. Request your service now, approve the quote, then pay by private Stripe link.","Aucun compte requis. Envoyez votre demande, approuvez le devis et payez par lien privé Stripe.")}</p></div><PaymentNotice/></>}
+            {bookingOnly && (step===0||step===5) && <><div className="rounded-xl border border-orange-200 bg-orange-50 p-4 my-3"><strong>{local("Book as a guest","Réserver sans compte")}</strong><p>{local("No account needed. Pay with Stripe at review for eligible services or request a quote first.","Sans compte. Payez avec Stripe à la dernière étape pour les services admissibles ou demandez un devis.")}</p></div><PaymentNotice/></>}
             <Form {...form}>
               <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
                 {bookingOnly && step === 0 && (!selectedArea || selectedTypes) && <div className="fd-book-choices">
@@ -2456,7 +2478,12 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     </div>
                   </FormItem>
                 )} />
-                <Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? local("Sending…","Envoi…") : local("Send Request","Envoyer la demande")}</Button>
+                {bookingOnly&&<div className="sm:col-span-2 rounded-xl border p-4 space-y-3" aria-live="polite">
+                  <h3>{local("Payment","Paiement")}</h3>
+                  {checkingPrice?local("Checking price…","Vérification du prix…"):offer?<><p>{offer.code==="advance"?local("Optional deposit credited to your final invoice. You’ll approve the full quote before work begins.","Acompte facultatif déduit de votre facture. Vous approuverez le devis avant les travaux."):offer.scope}</p>
+                  <p>{local("Appointment confirmed separately. Refunds require review.","Rendez-vous confirmé séparément. Remboursements sur demande.")}</p>
+                  <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Please wait…","Patientez…"):local("Pay CA$","Payer ")+(offer.cents/100).toFixed(2)+local(" with Stripe"," $ CA avec Stripe")}</Button></>:local("No payment due now. We’ll confirm pricing before work begins.","Rien à payer maintenant. Nous confirmerons le prix avant les travaux.")}</div>}
+                <Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={(bookingOnly&&checkingPrice)||form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? local("Sending…","Envoi…") : offer?local("Send request without paying","Envoyer sans payer"):local("Send Request","Envoyer la demande")}</Button>
                 </>}
                 {bookingOnly && step < 5 && <Button className="btn-primary sm:col-span-2" type="button" disabled={photoUploading || photoUploadError} onClick={() => void advance()}>{local("Continue to","Continuer vers")} {steps[step + 1]}</Button>}
                 {bookingOnly && step > 0 && <button type="button" onClick={() => moveStep(step - 1)}>{local("Back to","Retour à")} {steps[step - 1]}</button>}
@@ -2467,7 +2494,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   if (bookingOnly) {
     const request = <>
 
-    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("No payment is taken when you request a service. Choose a fixed price if offered or review your quote first. Once you accept, pay the agreed deposit or invoice balance through Stripe using your private payment link or customer account. We’ll confirm your appointment separately.","Aucun paiement à cette étape. Choisissez un forfait disponible ou acceptez le devis, puis réglez l’acompte convenu ou le solde via Stripe avec votre lien privé ou votre compte. Nous confirmerons votre rendez-vous séparément.")}</p>{confirmation.tracking&&<ClientBell token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/>}{confirmation.tracking&&<VisitTools short token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/>}{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
+    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Your booking link lets you check payment and appointment details without an account.","Consultez le paiement et le rendez-vous avec votre lien privé, sans compte.")}</p>{confirmation.tracking&&<ClientBell token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/>}{confirmation.tracking&&<VisitTools short token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/>}{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
     <div className="fd-wizard fd-bound">
       {!selectedArea && <aside className="booking-reasons">
         <h2>{local("Why book with FixMyDoor?","Pourquoi choisir FixMyDoor?")}</h2>

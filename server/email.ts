@@ -751,8 +751,8 @@ class EmailService {
           <p><strong>Status:</strong> ${booking.status}</p>
         </div>
 
-        ${trackingUrl ? `<p style="font-size:16px; line-height:1.6; color:#3a281f;">You can check your request status here:</p>
-        <p><a href="${escapeHtml(trackingUrl)}" style="display:inline-block; background:#b46532; color:#ffffff; padding:12px 18px; border-radius:12px; text-decoration:none; font-weight:700;">Track Your Request</a></p>` : ""}
+        ${trackingUrl ? `<p style="font-size:16px; line-height:1.6; color:#3a281f;">Check your appointment and pay eligible charges securely with Stripe. A booking confirmation is not a receipt.</p>
+        <p><a href="${escapeHtml(trackingUrl)}" style="display:inline-block; background:#b46532; color:#ffffff; padding:12px 18px; border-radius:12px; text-decoration:none; font-weight:700;">Track Request &amp; Pay / Suivre et payer</a></p>` : ""}
 
         <p style="font-size:16px; line-height:1.6; color:#3a281f;">You can reach us here if you need to add anything:</p>
         <p style="font-size:15px; color:#3a281f;"><strong>Phone:</strong> +1 (438) 347-1823</p>
@@ -778,7 +778,7 @@ class EmailService {
         `Phone: ${booking.phone}`,
         `Preferred Date: ${booking.preferredDate || "To be scheduled"}`,
         `Message: ${booking.message || "None"}`,
-        trackingUrl ? `Track your request: ${trackingUrl}` : "",
+        trackingUrl ? `Track request and check payment options: ${trackingUrl}` : "",
         "",
         "Phone: +1 (438) 347-1823",
         `Email: ${businessEmail}`,
@@ -998,7 +998,7 @@ class EmailService {
             ${formatOptionalRow("Payment Status", booking.paymentStatus)}
             ${formatOptionalRow("Staff Assigned", booking.staffAssigned)}
           </div>
-          ${trackingUrl ? `<p><a href="${escapeHtml(trackingUrl)}" style="display:inline-block; background:#b46532; color:#ffffff; padding:12px 18px; border-radius:12px; text-decoration:none; font-weight:700;">View Request Status</a></p>` : ""}
+          ${trackingUrl ? `<p><a href="${escapeHtml(trackingUrl)}" style="display:inline-block; background:#b46532; color:#ffffff; padding:12px 18px; border-radius:12px; text-decoration:none; font-weight:700;">Track Request &amp; Pay / Suivre et payer</a></p>` : ""}
           <p>You can reach us at <a href="mailto:${escapeHtml(businessEmail)}" style="color:#b46532;">${escapeHtml(businessEmail)}</a> or +1 (438) 347-1823.</p>
           <p>Best regards,<br><strong>FixMyDoor Services</strong></p>
         </div>

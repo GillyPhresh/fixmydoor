@@ -19,6 +19,16 @@ import { Input } from "@/components/ui/input";
 import "./commercial.css";
 
 const api = axios.create({ baseURL: "/api/admin/commercial" });
+async function createServiceInvoice(quoteId:string,dueOn:unknown){
+  try{return await api.post("/invoices",{quoteId,dueOn})}
+  catch(e){
+    const m=axios.isAxiosError(e)&&/^APPLY_ADVANCE ([a-zA-Z0-9_-]+) (\d+) (\d+)$/.exec(e.response?.data?.error??"");
+    if(!m)throw e;
+    const paid="CA$"+(Number(m[2])/100).toFixed(2), due="CA$"+(Number(m[3])/100).toFixed(2);
+    if(!window.confirm("Finalize the deposit invoice? Credit "+paid+" paid and leave "+due+" due.\nFinaliser la facture en déduisant "+paid+" déjà versés ? Solde de "+due+"."))throw Error("Cancelled / Annulé");
+    return api.post("/invoices",{quoteId,dueOn,applyAdvance:m.slice(1).join("-")});
+  }
+}
 type BookingSummary = Pick<
   Booking,
   | "id"
@@ -767,7 +777,7 @@ export default function Commercial() {
           <form key={o.id} onSubmit={e=>{
             e.preventDefault();
             const dueOn=new FormData(e.currentTarget).get("dueOn");
-            void save(async()=>{const r=await api.post("/invoices",{quoteId:o.id,dueOn});go("invoice",r.data.id)})
+            void save(async()=>{const r=await createServiceInvoice(o.id,dueOn);go("invoice",r.data.id)})
           }}>
             <div><strong>{o.customer.name} · {money(o.totalCents)}</strong><p>{o.description}</p><small>{new Date(o.createdAt).toLocaleDateString()} · <a href={"#quote/"+o.id}>{t("Review quote","Voir le devis")}</a></small></div>
             <Field label={t("Due date","Échéance")}><Input type="date" required name="dueOn" defaultValue={new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}/></Field>
@@ -1761,10 +1771,7 @@ export default function Commercial() {
                       "dueOn"
                     );
                     void save(async () => {
-                      const r = await api.post("/invoices", {
-                        quoteId: est.id,
-                        dueOn,
-                      });
+                      const r = await createServiceInvoice(est.id,dueOn);
                       go("invoice", r.data.id);
                     });
                   }}

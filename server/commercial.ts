@@ -693,13 +693,13 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         res.sendStatus(403);
         return;
       }
-      res.json(
-        await prisma.invoice.findFirstOrThrow({
+      const viewed=await prisma.invoice.findFirstOrThrow({
           where: {
             id: invoiceId,
             status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] },
           },
           select: {
+            quote:{select:{status:true,customer:{select:{category:true,organization:{select:{id:true}}}}}},
             number: true,
             customerName: true,
             description: true,
@@ -717,8 +717,9 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
             paidCents: true,
             dueOn: true,
           },
-        })
-      );
+        });
+      const {quote:approval,...publicInvoice}=viewed;
+      res.json({...publicInvoice,pay:approval.status==="ACCEPTED"&&approval.customer.category==="Individual"&&!approval.customer.organization&&liveStripe()&&viewed.totalCents>viewed.paidCents?payPath(invoiceId):undefined});
     })
   );
   app.get("/api/invoice-view", (_req, res) => {
@@ -738,7 +739,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
     document.getElementById("print").onclick=()=>window.print();
     function line(text){const p=document.createElement("p");p.textContent=text;document.getElementById("details").append(p)}
     const cad=cents=>new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(cents/100);
-    fetch(location.pathname,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})}).then(async r=>{if(!r.ok)throw Error();const v=await r.json();line(v.number);line(v.customerName);line("Issued / Émise "+v.issuedAt.slice(0,10));if(v.gstRegistration)line("GST / TPS "+v.gstRegistration+" "+cad(v.gstCents));if(v.qstRegistration)line("QST / TVQ "+v.qstRegistration+" "+cad(v.qstCents));line(v.description);line("Due / Échéance "+v.dueOn);for(const x of JSON.parse(v.lines))line(x.description+" · "+x.quantity+" × "+cad(x.unitCents));line("Subtotal / Sous-total "+cad(v.subtotalCents));line((v.taxLabel||"Tax / Taxe")+" "+cad(v.taxCents));line("Total CAD "+cad(v.totalCents));line("Paid / Payé "+cad(v.paidCents));line("Balance / Solde "+cad(v.totalCents-v.paidCents));if(v.totalCents>v.paidCents){const a=document.createElement("a");a.href="/portal#portal-invoices";a.textContent="View payment options in your account / Consulter les options de paiement";document.body.append(a)}}).catch(()=>line("Link unavailable / Lien indisponible"));
+    fetch(location.pathname,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})}).then(async r=>{if(!r.ok)throw Error();const v=await r.json();line(v.number);line(v.customerName);line("Issued / Émise "+v.issuedAt.slice(0,10));if(v.gstRegistration)line("GST / TPS "+v.gstRegistration+" "+cad(v.gstCents));if(v.qstRegistration)line("QST / TVQ "+v.qstRegistration+" "+cad(v.qstCents));line(v.description);line("Due / Échéance "+v.dueOn);for(const x of JSON.parse(v.lines))line(x.description+" · "+x.quantity+" × "+cad(x.unitCents));line("Subtotal / Sous-total "+cad(v.subtotalCents));line((v.taxLabel||"Tax / Taxe")+" "+cad(v.taxCents));line("Total CAD "+cad(v.totalCents));line("Paid / Payé "+cad(v.paidCents));line("Balance / Solde "+cad(v.totalCents-v.paidCents));if(v.totalCents>v.paidCents){const a=document.createElement("a");a.href=v.pay||"/portal#portal-invoices";a.textContent=v.pay?"Pay with Stripe / Payer avec Stripe":"View payment options in your account / Consulter les options de paiement";document.body.append(a)}}).catch(()=>line("Link unavailable / Lien indisponible"));
     </script></html>`);
   });
   r.get("/invoice-options",route(async(req,res)=>{
@@ -763,8 +764,8 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
   r.post(
     "/invoices",
     route(async (req, res) => {
-      const { quoteId, dueOn } = z
-        .object({ quoteId: id, dueOn: z.iso.date() })
+      const { quoteId, dueOn,applyAdvance } = z
+        .object({ quoteId: id, dueOn: z.iso.date(),applyAdvance:z.string().max(120).optional() })
         .strict()
         .parse(req.body);
       const invoice = await prisma.$transaction(async tx => {
@@ -778,6 +779,25 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         if (quote.status !== "ACCEPTED")
           throw new Conflict("Accept the quotation before billing.");
         checkSupplierTax(quote.taxCents,quote.taxLabel);
+        const existing=await tx.invoice.findUnique({where:{quoteId}});
+        if(existing)return existing;
+        if(quote.bookingId){
+          const prior=await tx.invoice.findFirst({where:{createdBy:"booking-advance",quote:{bookingId:quote.bookingId},status:{not:"VOIDED"}},include:{attempts:true,payments:true,quote:true}});
+          if(prior){
+            if(quote.totalCents>99999999||await tx.booking.count({where:{id:quote.bookingId,status:"CANCELLED"}}))throw new Conflict("Review the service status and invoice total before applying payment.");
+            if(prior.quote.customerId!==quote.customerId||prior.quoteId===quoteId||prior.currency!==quote.currency||prior.quote.bookingId!==quote.bookingId||prior.attempts.some(a=>a.status==="PENDING"))throw new Conflict("Review the booking deposit and any pending Stripe payment before billing.");
+            if(prior.status!=="PAID"||prior.paidCents!==prior.totalCents||prior.payments.some(p=>p.cents<0)||prior.payments.reduce((sum,p)=>sum+p.cents,0)!==prior.paidCents)throw new Conflict("Review or void the unpaid booking deposit before billing.");
+            const balance=quote.totalCents-prior.paidCents;
+            if(balance<0||balance>0&&balance<50)throw new Conflict("Review the deposit and refund or adjust the quote before billing.");
+            if(applyAdvance!==[prior.id,prior.paidCents,balance].join("-"))throw new Conflict("APPLY_ADVANCE "+prior.id+" "+prior.paidCents+" "+balance);
+            const updated=await tx.invoice.update({where:{id:prior.id},data:{quoteId,createdBy:"booking-balance",description:quote.description,lines:JSON.stringify(quote.lines.map(({kind,description,quantity,unitCents})=>({kind,description,quantity,unitCents}))),subtotalCents:quote.subtotalCents,taxLabel:quote.taxLabel,taxCents:quote.taxCents,totalCents:quote.totalCents,dueOn,status:balance?"PARTIALLY_PAID":"PAID"}});
+            await tx.auditEvent.create({data:{id:"apply-"+prior.id,actorType:"ADMIN",actorId:String(req.session.adminId),entityType:"Invoice",entityId:prior.id,action:"BOOKING_DEPOSIT_APPLIED",metadata:JSON.stringify({originalQuote:prior.quoteId,originalCents:prior.totalCents,quoteId,total:quote.totalCents})}});
+            await tx.auditEvent.create({data:{id:"prepay-"+quoteId,actorType:"ADMIN",actorId:String(req.session.adminId),entityType:"Invoice",entityId:prior.id,action:"PREPAYMENT_REQUIRED"}});
+            if(balance)await tx.billingNotice.create({data:{id:"balance-"+prior.id,invoiceId:prior.id,kind:"Invoice"}});
+            return updated;
+          }
+          if(await tx.auditEvent.findFirst({where:{id:"prepay-"+quote.id,action:"PREPAYMENT_REQUIRED"}})||await tx.invoice.count({where:{createdBy:"booking-balance",quote:{bookingId:quote.bookingId}}}))throw new Conflict("This booking already has a deposit invoice. Review its payment record.");
+        }
         return tx.invoice.upsert({
           where: { quoteId },
           update: {},

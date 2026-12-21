@@ -548,6 +548,48 @@ test("customer, organization, technician, AI and membership portal workflows enf
       assert.equal((await prisma.invoice.findUnique({where:{id:i.id}})).paidCents,0);
       await reconcile(key,mock(4900));
       assert.equal((await prisma.invoice.findUnique({where:{id:i.id}})).paidCents,4900);
+      const info={city:"Montréal",country:"Canada",serviceProvince:"QC",serviceFsa:"H2X",currency:"CAD",repairType:"door-repair",visitMode:"ONSITE",message:"Align a door"};
+      const guest="test-onsite-guest-token";
+      const visit=await prisma.booking.create({data:{...info,customerToken:guest,name:"Test Client",phone:"5145550163",email:"testclient@example.invalid",address:"Synthetic address",staffAssigned:"Richard"}});
+      const preview=await call("/api/booking-offer",{method:"POST",body:info});
+      assert.equal(preview.data.rate?.code,"advance");
+      for(const patch of [{message:"Repair a deadbolt"},{country:"US"},{currency:"USD"}]){
+        assert.equal((await call("/api/booking-offer",{method:"POST",body:{...info,...patch}})).data.rate,null);
+      }
+      await prisma.booking.update({where:{id:visit.id},data:{status:"CONFIRMED",appointmentTime:"2098-07-10T17:00:00Z"}});
+      const advance=(await request("view",{token:guest})).data.rate;
+      assert.deepEqual(advance,preview.data.rate);
+      assert.equal(advance.cents,4900);
+      assert.equal((await request("buy",{token:guest,rate:{...advance,cents:1000}})).status,409);
+      const path=(await request("buy",{token:guest,rate:advance})).data.pay;
+      assert.match(path,/^\/api\/pay-service#/);
+      assert.equal((await request("buy",{token:guest,rate:advance})).status,409);
+      const checkout=(pay)=>call("/api/pay-service",{method:"POST",body:{token:path.split("#")[1],pay}});
+      assert.equal((await checkout()).data.canPay,true);
+      const original=global.fetch;
+      let ref;
+      try{
+        global.fetch=async(url,init)=>{
+          if(!String(url).startsWith("https://api.stripe.com/"))return original(url,init);
+          ref=init.body.get("client_reference_id");
+          assert.equal(init.body.get("line_items[0][price_data][unit_amount]"),"4900");
+          return Response.json({id:"cs_live_Advance",livemode:true,status:"open",payment_status:"unpaid",currency:"cad",client_reference_id:ref,amount_total:4900,url:"https://checkout.stripe.com/c/pay/cs_live_Advance"});
+        };
+        assert.equal((await checkout({cents:4900,deposit:false})).data.attempt,ref);
+        assert.ok(ref);
+      }finally{global.fetch=original}
+      await reconcile(key,async()=>Response.json({id:"cs_live_Advance",amount_total:4900,currency:"cad",metadata:{fixmydoor:ref},client_reference_id:ref,livemode:true,status:"complete",payment_status:"paid",payment_intent:"pi_advance"}));
+      const first=await prisma.invoice.findFirstOrThrow({where:{quote:{bookingId:visit.id}},include:{quote:true}});
+      assert.equal(first.paidCents,4900);
+      const final=await addQuote("final-onsite",first.quote.customerId,visit.id,"ACCEPTED","Full repair");
+      await prisma.quotation.update({where:{id:final.id},data:{taxLabel:"",taxCents:0,totalCents:15000,subtotalCents:15000,lines:{updateMany:{where:{},data:{unitCents:15000}}}}});
+      const issue=applyAdvance=>call("/api/admin/commercial/invoices",{method:"POST",staff:true,body:{quoteId:final.id,dueOn:"2099-01-01",applyAdvance}});
+      assert.equal((await issue()).status,409);
+      assert.equal((await issue(first.id+"-4900-10100")).data.id,first.id);
+      assert.equal((await checkout()).data.due,10100);
+      assert.ok((await request("view",{token:guest})).data.pay);
+      await prisma.booking.update({where:{id:visit.id},data:{status:"CANCELLED"}});
+      assert.equal((await checkout()).data.canPay,false);
     }finally{for(const k in env)if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k]}
   });
   await t.test("client notifications isolate guest links and customer accounts and deduplicate retries",async()=>{

@@ -1,6 +1,6 @@
 import {queueClient} from "./client-alerts";
 import {assignOpen,defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
-import {registerDesk} from "./service-desk";
+import {registerDesk,bookingOffer} from "./service-desk";
 import {billingAdmin,billingWebhook} from "./memberships";
 import {registerCommand} from "./command";
 import {registerFactor,secondFactor} from "./executive-security";
@@ -2231,7 +2231,7 @@ async function startServer() {
       return res.status(201).json({
         success: true,
         trackingUrl,
-        coverage,
+        coverage:coverage==="ENQUIRY"&&await bookingOffer(prisma,savedBooking).catch(()=>undefined)?"AVAILABLE":coverage,
         email: emailStatus,
       });
     } catch (error) {

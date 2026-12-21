@@ -1,3 +1,5 @@
+import {defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
+import {restricted} from "./compliance";
 import type { Express, RequestHandler } from "express";
 import type { Prisma, Booking } from "@prisma/client";
 import { z } from "zod";
@@ -65,26 +67,35 @@ async function covered(tx: Tx, b: Booking, until: Date) {
     until
   );
 }
-async function fixed(tx: Tx, b: Booking) {
-  if (
-    b.status !== "PENDING" ||
-    b.customerId ||
-    b.createdAt.getTime() < Date.now() - day ||
-    !billingConfig()?.smallSupplier ||
-    (await tx.quotation.count({ where: { bookingId: b.id } }))
-  )
-    return;
-  const code = b.visitMode === "REMOTE" ? "remote" : b.repairType;
-  if (code === "remote" && b.visitMode !== "REMOTE") return;
-  if (
-    code !== "remote" &&
-    (!["CA", "CANADA"].includes(b.country?.toUpperCase() || "") ||
-      !(await covered(tx, b, new Date())).length)
-  )
-    return;
-  return (await catalogue(tx)).find(x => x.code === code && x.enabled);
+const offerSchema=item.extend({code:z.enum([...services,"advance"])});
+const preview=z.object({
+ visitMode:z.enum(["REMOTE","ONSITE"]),repairType:z.string().min(1).max(160),
+ city:z.string().max(150),country:z.string().max(100),serviceProvince:z.string().max(4),serviceFsa:z.string().max(4),currency:z.string().max(12),
+ message:z.string().max(4000)
+}).strict();
+export async function bookingOffer(tx:Tx,b:Pick<Booking,"repairType"> & Partial<Pick<Booking,"visitMode"|"country"|"serviceProvince"|"serviceFsa"|"city"|"currency"|"message"|"id"|"staffAssigned"|"appointmentTime">>){
+ if(!billingConfig()?.smallSupplier||b.currency&&b.currency!=="CAD")return;
+ const rates=await catalogue(tx);
+ if(b.visitMode==="REMOTE")return rates.find(r=>r.code==="remote"&&r.enabled);
+ if(!["CA","CANADA"].includes((b.country||"").trim().toUpperCase())||!bookingCategory(b.repairType)||restricted.test(b.repairType+" "+(b.message||"")))return;
+ const assigned=b.staffAssigned||defaultStaff(b);
+ const owner=assigned==="Richard"&&(defaultStaff(b)||nearbyOwnerArea(b))&&
+  !(await ownerSlotProblem(tx,b,b.appointmentTime?new Date(b.appointmentTime):new Date(),!!b.appointmentTime));
+ if(assigned==="Richard"&&!owner)return;
+ if(!owner&&!(await regionalTechnicians(tx,{province:b.serviceProvince||"",city:b.city||"",fsa:b.serviceFsa||"",category:bookingCategory(b.repairType)},new Date())).length)return;
+ return rates.find(r=>r.code!=="remote"&&r.code===b.repairType&&r.enabled)??{
+ code:"advance" as const,enabled:true,cents:4900,scope:"Booking deposit · credited to the final invoice / Acompte déduit de la facture finale"
+ };
 }
-export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof item>) {
+async function fixed(tx:Tx,b:Booking){
+ if(!["PENDING","CONFIRMED"].includes(b.status)||b.requestScope==="Quotation request"||b.quoteAmount||b.paymentStatus||b.invoiceStatus||
+ (b.status==="CONFIRMED"&&(!b.appointmentTime||Date.parse(b.appointmentTime)<=Date.now()))||
+ (b.status==="PENDING"&&b.createdAt.getTime()<Date.now()-7*day)||
+ await tx.quotation.count({where:{bookingId:b.id}}))return;
+ if(b.customerId&&(!b.requestedByPortalAccountId||!await tx.portalAccount.count({where:{id:b.requestedByPortalAccountId,kind:"CUSTOMER",customerId:b.customerId,status:"ACTIVE"}})))return;
+ return bookingOffer(tx,b);
+}
+export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSchema>) {
   const current = await fixed(tx, b);
   if (
     !current ||
@@ -94,7 +105,7 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof item>) {
     current.code !== rate.code
   )
     throw Error();
-  const customer = await tx.customer.create({
+  const customer = b.customerId?{id:b.customerId}:await tx.customer.create({
     data: {
       name: b.name,
       email: b.email,
@@ -108,7 +119,7 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof item>) {
   if (
     !(
       await tx.booking.updateMany({
-        where: { id: b.id, customerId: null, status: "PENDING" },
+        where: { id: b.id, customerId: b.customerId, status: b.status },
         data: { customerId },
       })
     ).count
@@ -133,7 +144,7 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof item>) {
       ...totals,
       customerId,
       bookingId: b.id,
-      notes: "Fixed service accepted online",
+      notes: current.code==="advance"?"Booking deposit only · prepare final quote for full price":"Fixed service accepted online",
       status: "ACCEPTED",
       expiresOn: dueOn,
       lines: { create: { ...line, position: 0 } },
@@ -149,7 +160,7 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof item>) {
       status: "ISSUED",
       issuedAt: new Date(),
       dueOn,
-      createdBy: "fixed-service",
+      createdBy: current.code==="advance"?"booking-advance":"fixed-service",
     },
   });
   const audit = {
@@ -183,7 +194,7 @@ const input = z
     date: z.iso.date().optional(),
     start: z.iso.datetime().optional(),
     previous: z.iso.datetime().optional(),
-    rate: item.optional(),
+    rate: offerSchema.optional(),
     message: z.string().trim().max(500).optional(),
   })
   .strict();
@@ -340,12 +351,14 @@ export async function visit(tx: Tx, data: z.infer<typeof input>) {
   }
   if (data.action !== "view") throw Error();
   const invoice = await tx.invoice.findFirst({
+    orderBy:{issuedAt:"desc"},
     where: {
-      createdBy: "fixed-service",
-      quote: { bookingId: b.id },
+      OR:[{createdBy:{in:["fixed-service","booking-advance","booking-balance"]}},{quote:{customer:{category:"Individual",organization:null,email:b.email},booking:{email:b.email}}}],
+      quote: { bookingId: b.id,customerId:b.customerId||"",status:"ACCEPTED" },
       status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] },
     },
   });
+  const authorized=invoice && (["fixed-service","booking-advance","booking-balance"].includes(invoice.createdBy)||await tx.auditEvent.findFirst({where:{id:"guest-pay-"+invoice.id,entityId:invoice.id,action:"GUEST_PAYMENT_EMAIL_APPROVED",metadata:JSON.stringify({addressHash:createHmac("sha256",process.env.SESSION_SECRET!).update(b.email.trim().toLowerCase()).digest("hex")})}}));
   const eta =
     job?.status === "EN_ROUTE"
       ? await tx.auditEvent.findFirst({
@@ -362,7 +375,7 @@ export async function visit(tx: Tx, data: z.infer<typeof input>) {
     eta: eta?.metadata,
     messages,
     rate: await fixed(tx, b),
-    pay: invoice && b.status !== "CANCELLED" ? payPath(invoice.id) : undefined,
+    pay: invoice && authorized && b.status !== "CANCELLED" ? payPath(invoice.id) : undefined,
   };
 }
 
@@ -435,6 +448,7 @@ export async function reminders(now = new Date()) {
   });
   const rows = await prisma.invoice.findMany({
     where: {
+      createdBy:{not:"booking-advance"},
       status: { in: ["ISSUED", "PARTIALLY_PAID"] },
       issuedAt: {
         gte: new Date(Math.max(+activation.createdAt, +now - 30 * day)),
@@ -572,6 +586,16 @@ export function registerDesk(app: Express, auth: RequestHandler) {
     } catch {
       res.sendStatus(503);
     }
+  });
+  app.post("/api/booking-offer",limit,async(req,res)=>{
+    res.set("Cache-Control","private,no-store");
+    const result=preview.safeParse(req.body);
+    if(!result.success||!req.is("application/json"))return void res.sendStatus(400);
+    try{
+      const b=result.data;
+      const rate=await bookingOffer(prisma,b);
+      res.json({rate:rate||null});
+    }catch{res.sendStatus(503)}
   });
   app.post("/api/visit", limit, async (req, res) => {
     res.set("Cache-Control", "private,no-store");

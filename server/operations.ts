@@ -87,7 +87,7 @@ export async function processBilling(
     select: { id: true },
   });
   const approval =
-    (job.id==="issue-"+invoice.id || job.id.startsWith("auto-") || invoice.createdBy==="fixed-service") &&
+    (job.id==="issue-"+invoice.id || job.id.startsWith("auto-") || ["fixed-service","booking-advance","booking-balance"].includes(invoice.createdBy)) &&
     await prisma.auditEvent.findFirst({where:{id:"guest-pay-"+invoice.id,entityId:invoice.id,action:"GUEST_PAYMENT_EMAIL_APPROVED"}});
   const approvedAddress=!!approval && !!process.env.SESSION_SECRET && approval.metadata===JSON.stringify({
     addressHash:createHmac("sha256",process.env.SESSION_SECRET).update(address).digest("hex")

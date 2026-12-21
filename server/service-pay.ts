@@ -67,9 +67,9 @@ export async function ready(tx: Prisma.TransactionClient, quoteId: string) {
   if (!rule) return true;
   const invoice = await tx.invoice.findUnique({
     where: { quoteId },
-    include: { quote: { include: { depositRequest: true } } },
+    include: { quote: { include: { depositRequest: true,booking:{select:{status:true}} } } },
   });
-  return !!invoice && cleared(invoice);
+  return !!invoice && invoice.createdBy!=="booking-advance" && cleared(invoice);
 }
 
 export async function startPayment(
@@ -84,11 +84,11 @@ export async function startPayment(
         id,
         ...(scope ? { quote: { customerId: scope.customerId } } : {}),
       },
-      include: { quote: { include: { depositRequest: true } } },
+      include: { quote: { include: { depositRequest: true,booking:{select:{status:true}} } } },
     });
     if (
       !i ||
-      !payable(i, scope ? scope.role : "CUSTOMER") ||
+      i.quote.booking?.status==="CANCELLED" || !payable(i, scope ? scope.role : "CUSTOMER") ||
       i.quote.status !== "ACCEPTED"
     )
       return null;
@@ -189,7 +189,7 @@ export function registerPayments(app: Express) {
       const i = await prisma.invoice.findFirst({
         where: { id, status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] } },
         include: {
-          quote: { include: { depositRequest: true } },
+          quote: { include: { depositRequest: true,booking:{select:{status:true}} } },
           attempts: {
             where: { status: "PENDING" },
             select: { cents: true },
@@ -204,6 +204,7 @@ export function registerPayments(app: Express) {
       });
       res.json({
         number: i.number,
+        advance:i.createdBy==="booking-advance",
         total: i.totalCents,
         paid: i.paidCents,
         due,
@@ -212,7 +213,7 @@ export function registerPayments(app: Express) {
         prepay: !!rule,
         cleared: cleared(i),
         canPay:
-          !!config && payable(i, "CUSTOMER") && i.quote.status === "ACCEPTED",
+          !!config && i.quote.booking?.status!=="CANCELLED" && payable(i, "CUSTOMER") && i.quote.status === "ACCEPTED",
       });
     } catch {
       res.sendStatus(503);

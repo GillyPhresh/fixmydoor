@@ -77,7 +77,7 @@ export async function ownerSlotProblem(
     repairType: string;
     message?: string | null;
   },
-  date: Date
+  date: Date, checkSchedule=true
 ) {
   const category = bookingCategory(b.repairType);
   const parsed = regionInput.safeParse({
@@ -119,6 +119,7 @@ export async function ownerSlotProblem(
     })
   )
     return "Service is suspended in this area. Review coverage before confirming.";
+  if(!checkSchedule)return null;
   const bookings = await tx.booking.findMany({
     where: {
       staffAssigned: "Richard",
