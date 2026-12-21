@@ -299,3 +299,7 @@ Synthetic verification covers guest pricing, amount checks, duplicate requests, 
 ## National labour rates
 
 See [Canadian service prices](CANADIAN-SERVICE-PRICES.md) for the launch amounts, cost assumptions and sources. The Service Desk overrides take priority. A customer requesting an inspection explicitly books an assessment instead of the repair. The inspection amount is a credit against the final bill.
+
+## One-time Stripe Checkout
+
+Guest and portal invoice Checkout now share the card selection parameter and pinned Stripe version with the test checkout. Retry unpaid invoices through the existing tracking link. Preserve the payment attempt and idempotency key. Verify the hosted amount and unpaid state separately from settlement. Subscription billing retains its own version.

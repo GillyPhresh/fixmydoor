@@ -1,3 +1,4 @@
+import { cardOnly, checkoutVersion } from "./stripe-checkout-contract";
 import { z } from "zod";
 
 const checkoutResponse = z.object({
@@ -33,7 +34,7 @@ export function createStripeTestCheckout(secret: string, request: typeof fetch =
       success_url: returnUrl.href,
       cancel_url: returnUrl.href,
       client_reference_id: attemptId,
-      "allowed_payment_method_types[0]": "card",
+      ...cardOnly,
       "line_items[0][quantity]": "1",
       "line_items[0][price_data][currency]": "cad",
       "line_items[0][price_data][unit_amount]": String(cents),
@@ -45,7 +46,7 @@ export function createStripeTestCheckout(secret: string, request: typeof fetch =
       signal: AbortSignal.timeout(10_000),
       headers: {
         Authorization: "Bearer " + secret,
-        "Stripe-Version": "2026-11-18.endive",
+        "Stripe-Version": checkoutVersion,
         "Idempotency-Key": "fixmydoor-deposit-" + attemptId,
       },
       body: form,

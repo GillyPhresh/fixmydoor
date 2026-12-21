@@ -18,6 +18,22 @@ test("only issued CAD balances and billing roles qualify",()=>{
 });
 const attempt={id:"a1",cents:150,checkoutSessionId:null};
 const session={object:"checkout.session",id:"cs_live_abc",client_reference_id:"a1",amount_total:150,livemode:true,currency:"cad",url:"https://checkout.stripe.com/c/pay/abc",payment_status:"unpaid",status:"open"};
+test("live guest and portal invoices use Endive card parameters for the full CA$159",async()=>{
+ for(const guest of [true,false]){
+  const result=await liveCheckout(key,{...attempt,cents:15900},"INV-TEST","",async(url,{method,headers,body})=>{
+   assert.equal(url,"https://api.stripe.com/v1/checkout/sessions");
+   assert.equal(method,"POST");
+   assert.equal(body.has("payment_method_types[0]"),false);
+   assert.equal(body.get("allowed_payment_method_types[0]"),"card");
+   assert.equal(headers["Stripe-Version"],"2026-11-18.endive");
+   assert.equal(body.get("line_items[0][price_data][unit_amount]"),"15900");
+   assert.equal(body.get("line_items[0][price_data][currency]"),"cad");
+   assert.equal(body.get("line_items[0][quantity]"),"1");
+   return Response.json({...session,amount_total:15900});
+  },guest);
+  assert.equal(result.payment_status,"unpaid");
+ }
+});
 test("invoice creates one idempotent session and resumes it without another POST",async()=>{
  const run=(a,request)=>liveCheckout(key,a,"INV1","",request);
  await run(attempt,async(_,opts)=>{assert.equal(opts.headers["Idempotency-Key"],"fmd-invoice-a1");assert.equal(opts.body.get("line_items[0][price_data][unit_amount]"),"150");return Response.json(session)});
