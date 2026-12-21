@@ -550,7 +550,16 @@ test("customer, organization, technician, AI and membership portal workflows enf
       const info={city:"Montréal",country:"Canada",serviceProvince:"QC",serviceFsa:"H2X",currency:"CAD",repairType:"door-repair",visitMode:"ONSITE",message:"Align a door",requestScope:"On-site inspection"};
       const guest="test-onsite-guest-token";
       const visit=await prisma.booking.create({data:{...info,customerToken:guest,name:"Test Client",phone:"5145550163",email:"testclient@example.invalid",address:"Synthetic address",staffAssigned:"Richard"}});
-      assert.equal((await call("/api/booking-offer",{method:"POST",body:{...info,requestScope:"Repair or service request"}})).data.rate,null);
+      const published=(await call("/api/service-prices")).data.prices;
+      assert.equal(published.length,14);
+      assert.ok(published.every(r=>r.enabled&&r.cents>=4900&&r.scope.length<=180&&r.scope.includes(" / ")));
+      const offerFor=async repairType=>(await call("/api/booking-offer",{method:"POST",body:{...info,repairType,requestScope:"Repair or service request"}})).data.rate;
+      const defaultDoor=await offerFor("door-repair");
+      assert.equal(defaultDoor.cents,15900);
+      for(const [label,code] of [["Home repairs & installation","home-repairs"],["furniture-installation","furniture-assembly"],["Commercial service agreements","commercial-maintenance"],["Property maintenance","property-maintenance"]]){
+        assert.deepEqual(await offerFor(label),published.find(r=>r.code===code));
+      }
+      assert.equal(await offerFor("door-purchase"),null);
       const preview=await call("/api/booking-offer",{method:"POST",body:info});
       assert.equal(preview.data.rate?.code,"advance");
       for(const patch of [{message:"Repair a deadbolt"},{country:"US"},{currency:"USD"}]){
@@ -615,11 +624,18 @@ test("customer, organization, technician, AI and membership portal workflows enf
       assert.equal(decision.data.cents,1000);
       assert.match(decision.data.pay,/^\/api\/pay-service#/);
       const price={code:"door-repair",scope:"Adjust door hinges / Ajuster les charnières",cents:12500,enabled:true};
-      await prisma.auditEvent.create({data:{id:"published-rate",entityType:"ServiceRate",entityId:price.code,actorType:"ADMIN",actorId:"test",action:"price",metadata:JSON.stringify(price)}});
-      for(const body of [info,regular])assert.deepEqual((await call("/api/booking-offer",{method:"POST",body})).data.rate,price);
+      const change=(rate,staff=true)=>call(desk,{staff,method:"POST",body:{action:"price",rate}});
+      assert.equal((await change(price,false)).status,401);
+      assert.notEqual((await change({...price,cents:1})).status,204);
+      assert.equal((await change({...price,enabled:false})).status,204);
+      assert.equal(await offerFor("door-repair"),null);
+      assert.equal((await change(price)).status,204);
+      assert.deepEqual(await offerFor("door-repair"),price);
+      assert.deepEqual((await call("/api/booking-offer",{method:"POST",body:info})).data.rate,advance);
       const fixedToken="fixed-door-guest-123456";
       await prisma.booking.create({data:{...regular,...client,customerToken:fixedToken}});
       assert.equal((await request("buy",{token:fixedToken,rate:advance})).status,409);
+      assert.equal((await request("buy",{token:fixedToken,rate:defaultDoor})).status,409);
       const fixedPath=(await request("buy",{token:fixedToken,rate:price})).data.pay;
       const balance=(await call("/api/pay-service",{method:"POST",body:{token:fixedPath.split("#")[1]}})).data;
       assert.equal(balance.due,12500);

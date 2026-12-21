@@ -1,3 +1,4 @@
+import {serviceCodes as services, standardRate, priceCode} from "../shared/service-prices";
 import { fullQuote, acceptFullQuote } from "./full-quote";
 import {defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
 import {restricted} from "./compliance";
@@ -16,7 +17,7 @@ import { instant, zoneFor, local } from "../shared/appointment";
 import { settleVerifiedStripeCheckout } from "./stripe-test-settlement";
 type Tx = Prisma.TransactionClient;
 const day = 86400000;
-const services = ["remote", "door-alignment", "furniture-assembly","door-repair","door-installation","entry-door-installation","door-replacement","furniture-repair","home-repairs","property-maintenance","commercial-maintenance"] as const;
+
 const item = z.object({
   code: z.enum(services),
   cents: z.number().int().min(500).max(500000),
@@ -24,25 +25,15 @@ const item = z.object({
   enabled: z.boolean(),
 });
 export async function catalogue(tx: Tx) {
-  return Promise.all(
-    services.map(async code => {
-      const last = await tx.auditEvent.findFirst({
-        where: { entityType: "ServiceRate", entityId: code },
-        orderBy: { createdAt: "desc" },
-      });
-      return last
-        ? item.parse(JSON.parse(last.metadata))
-        : {
-            code,
-            cents: code === "remote" ? 4900 : 9900,
-            enabled: code === "remote",
-            scope:
-              code === "remote"
-                ? "20-minute remote assessment / Évaluation à distance de 20 minutes"
-                : "",
-          };
-    })
-  );
+  const saved = await tx.auditEvent.findMany({
+    where:{entityType:"ServiceRate",entityId:{in:[...services]}},
+    orderBy:[{createdAt:"desc"},{id:"desc"}],
+    select:{entityId:true,metadata:true}
+  });
+  return services.map(code=>{
+    const last=saved.find(row=>row.entityId===code);
+    return last?item.parse(JSON.parse(last.metadata)):standardRate(code);
+  });
 }
 export function canMove(start: Date, now = Date.now()) {
   return start.getTime() >= now + day;
@@ -68,7 +59,7 @@ async function covered(tx: Tx, b: Booking, until: Date) {
     until
   );
 }
-const offerSchema=item.extend({code:z.enum([...services,"advance"])});
+const offerSchema=item;
 const preview=z.object({
  visitMode:z.enum(["REMOTE","ONSITE"]),repairType:z.string().min(1).max(160),
  city:z.string().max(150),country:z.string().max(100),serviceProvince:z.string().max(4),serviceFsa:z.string().max(4),currency:z.string().max(12),
@@ -84,13 +75,8 @@ export async function bookingOffer(tx:Tx,b:Pick<Booking,"repairType"> & Partial<
   !(await ownerSlotProblem(tx,b,b.appointmentTime?new Date(b.appointmentTime):new Date(),!!b.appointmentTime));
  if(assigned==="Richard"&&!owner)return;
  if(!owner&&!(await regionalTechnicians(tx,{province:b.serviceProvince||"",city:b.city||"",fsa:b.serviceFsa||"",category:bookingCategory(b.repairType)},new Date())).length)return;
- const service=b.repairType.trim().toLowerCase().replace(/\s+/g,"-");
- const code=service==="furniture-installation"?"furniture-assembly":service;
- const priced=rates.find(r=>r.code!=="remote"&&r.code===code&&r.enabled);
- if(priced||b.requestScope!=="On-site inspection")return priced;
- return {
- code:"advance" as const,enabled:true,cents:4900,scope:"On-site inspection · credited to final invoice / Inspection sur place · acompte déduit de la facture finale"
- };
+ const code=b.requestScope==="On-site inspection"?"advance":priceCode(b.repairType);
+ return rates.find(r=>r.code===code&&r.enabled);
 }
 async function fixed(tx:Tx,b:Booking){
  if(!["PENDING","CONFIRMED"].includes(b.status)||b.requestScope==="Quotation request"||b.quoteAmount||b.paymentStatus||b.invoiceStatus||
@@ -598,6 +584,11 @@ export function registerDesk(app: Express, auth: RequestHandler) {
     } catch {
       res.sendStatus(503);
     }
+  });
+  app.get("/api/service-prices",async(_req,res)=>{
+    res.set("Cache-Control","no-store");
+    try{res.json({prices:(await catalogue(prisma)).filter(r=>r.enabled)})}
+    catch{res.sendStatus(503)}
   });
   app.post("/api/booking-offer",limit,async(req,res)=>{
     res.set("Cache-Control","private,no-store");

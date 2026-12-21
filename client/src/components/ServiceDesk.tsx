@@ -1,3 +1,4 @@
+import {rateName,localizedScope} from "@shared/service-prices";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import "./desk.css";
@@ -106,7 +107,8 @@ export function VisitTools({
       {v.rate && (
         <article>
           <small>{v.rate.code==="advance"?t("Inspection deposit","Acompte d’inspection"):t("Full payment", "Paiement intégral")}</small>
-          <h3>{v.rate.scope}</h3>
+          <h3>{localizedScope(v.rate.scope,fr)}</h3>
+          {v.rate.code!=="advance"&&v.rate.code!=="remote"&&<p>{t("Local visit and labour only. Parts and extra work require approval.","Visite locale et main-d’œuvre seulement. Pièces et travaux supplémentaires sur autorisation.")}</p>}
           <p>
             {v.rate.code==="advance"?t("Approve the full quote before work begins. Refunds require review.","Approuvez le devis avant les travaux. Remboursements sur demande."):t(
               "Only the work listed above is included. We confirm the appointment separately. Cancellations and refunds require review.",
@@ -280,7 +282,13 @@ type Report = {
   }[];
   events: { id: string; entityId: string; action: string }[];
 };
+function Margin({cents}:{cents:number}){
+ const fee=Math.round(cents*29/1000)+30;
+ const share=Math.round(cents*.20);
+ return Number.isFinite(cents)&&cents>=500?<small>Estimate at 20% · Technician {cad(cents-share)} · Card fee {cad(fee)} · Company before overhead {cad(share-fee)}</small>:null;
+}
 export function Desk() {
+  const [drafts,setDrafts]=useState<Record<string,number>>({});
   const [data, set] = useState<Report>(),
     [tab, pick] = useState("Inbox"),
     [note, say] = useState(""),
@@ -332,7 +340,7 @@ export function Desk() {
         tab === "Prices" &&
         data.prices.map(r => (
           <article key={JSON.stringify(r)}>
-            <h3>{r.code}</h3>
+            <h3>{rateName(r.code)} · {cad(r.cents)}</h3>
             <form
               onSubmit={e => {
                 e.preventDefault();
@@ -364,12 +372,15 @@ export function Desk() {
                   required
                   type="number"
                   name="price"
+                  onChange={e=>{const cents=Math.round(Number(e.target.value)*100);setDrafts(old=>({...old,[r.code]:cents}))}}
                   min="5"
                   max="5000"
                   step=".01"
                   defaultValue={r.cents / 100}
                 />
               </label>
+              {r.code==="advance"?<small>Credited toward the final invoice. This is not extra revenue.</small>:<Margin cents={drafts[r.code]??r.cents}/>}
+              <small>Canada-wide · new checkouts only. Domestic card estimate 2.9% + CA$0.30. Payout terms are managed separately.</small>
               <label>
                 <input
                   name="enabled"

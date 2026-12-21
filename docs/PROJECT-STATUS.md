@@ -295,3 +295,7 @@ An eligible sent personal quote can be accepted and invoiced in one transaction 
 Create the final accepted quotation for the full price on the **same booking and customer**. Creating the invoice asks management to confirm the deposit credit and remaining balance before updating the original invoice and notifying the client. The original quotation, payment ledger and audit event remain available. Review pending attempts, void unpaid deposits as appropriate, and resolve refunds before billing. Only dispatch the paid inspection for an inspection booking. Bill the remaining repair separately using the credit procedure above.
 
 Synthetic verification covers guest pricing, amount checks, duplicate requests, simulated Checkout, settlement, balance recovery and cancellation. No live card action is part of these tests.
+
+## National labour rates
+
+See [Canadian service prices](CANADIAN-SERVICE-PRICES.md) for the launch amounts, cost assumptions and sources. The Service Desk overrides take priority. A customer requesting an inspection explicitly books an assessment instead of the repair. The inspection amount is a credit against the final bill.

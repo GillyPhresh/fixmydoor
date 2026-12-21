@@ -1,3 +1,4 @@
+import {priceCode,rateName,localizedScope} from "@shared/service-prices";
 import {ClientBell} from "../components/ClientBell";
 
 import {VisitTools,Openings,buyNow,type Rate} from "../components/ServiceDesk";
@@ -575,7 +576,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   const lightboxDragRef = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null);
   const lightboxTapRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
   const selectedTypes = selectedArea?.slug === "door-repair"
-    ? ["door-repair", "entry-door-installation", "door-alignment"]
+    ? ["door-repair", "entry-door-installation", "door-alignment","hinge-repair","door-installation","door-replacement"]
     : selectedArea?.slug === "furniture" ? ["furniture-repair", "furniture-installation"] : undefined;
   const [offerCode,setOfferCode]=useState(()=>{const ref=new URLSearchParams(location.search).get("ref")??"";return /^FMD-[A-F0-9]{12}$/.test(ref)?ref:""});
   const form = useForm<BookingFormData>({
@@ -1048,16 +1049,25 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     };
   }, [notifyVisitor]);
 
+  const [prices,setPrices]=useState<Rate[]>([]);
+  useEffect(()=>{
+    if(!bookingOnly)return;
+    axios.get("/api/service-prices").then(({data})=>{if(Array.isArray(data.prices))setPrices(data.prices)}).catch(()=>{});
+  },[bookingOnly]);
+  const findPrice=(value:string)=>prices.find(r=>r.code===priceCode(value));
+  const moneyCAD=(rate:Rate)=>new Intl.NumberFormat(language==="fr"?"fr-CA":"en-CA",{style:"currency",currency:"CAD"}).format(rate.cents/100)+" CAD";
+  const currentPrice=form.watch("visitMode")==="REMOTE"?prices.find(r=>r.code==="remote"):findPrice(form.watch("repairType")||"");
+  const inspection=prices.find(r=>r.code==="advance");
   const [offer,setOffer]=useState<Rate>();
   const [checkingPrice,checkPrice]=useState(false);
   const submitting=useRef(false);
   useEffect(()=>{
     setOffer(undefined);
-    if(!bookingOnly||step!==5||isQuote||form.getValues("requestScope")==="Quotation request")return;
+    if(!bookingOnly||step!==5||isQuote||form.getValues("requestScope")==="Quotation request"&&form.getValues("visitMode")!=="REMOTE"){checkPrice(false);return;}
     let active=true;
     const b=form.getValues();
     checkPrice(true);
-    axios.post("/api/booking-offer",{requestScope:b.requestScope,visitMode:b.visitMode,repairType:b.repairType,country:b.country?.trim()||"",city:b.city?.trim()||"",serviceProvince:b.serviceProvince||"",serviceFsa:b.serviceFsa?.trim().toUpperCase()||"",currency:b.currency||"",message:b.message||""},{timeout:8000})
+    axios.post("/api/booking-offer",{requestScope:b.visitMode==="REMOTE"?"Repair or service request":b.requestScope,visitMode:b.visitMode,repairType:b.repairType,country:b.country?.trim()||"",city:b.city?.trim()||"",serviceProvince:b.serviceProvince||"",serviceFsa:b.serviceFsa?.trim().toUpperCase()||"",currency:b.currency||"",message:b.message||""},{timeout:8000})
     .then(r=>{if(active)setOffer(r.data.rate||undefined)}).catch(()=>{}).finally(()=>{if(active)checkPrice(false)});
     return ()=>{active=false};
   },[step,bookingOnly,isQuote,form]);
@@ -1080,7 +1090,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       timeZone: data.timeZone?.trim() || undefined,
       preferredContactMethod: data.preferredContactMethod?.trim() || undefined,
       urgency: data.urgency?.trim() || undefined,
-      requestScope: data.visitMode==="REMOTE"&&data.requestScope==="On-site inspection"?"Repair or service request":data.requestScope?.trim() || undefined,
+      requestScope: data.visitMode==="REMOTE"&&!isQuote?"Repair or service request":data.requestScope?.trim() || undefined,
       currency: data.currency?.trim() || undefined,
       repairType: data.repairType,
       preferredDate: (slot&&slot.startsWith(data.preferredDate+" ")&&data.visitMode==="ONSITE"?slot:data.preferredDate) || undefined,
@@ -2160,7 +2170,10 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 {bookingOnly && step === 0 && (!selectedArea || selectedTypes) && <div className="fd-book-choices">
                   {(selectedTypes ? [
                     ["door-repair","doors","Door repair","Réparation de porte"],
-                    ["entry-door-installation","entry","Door installation","Pose de porte"],
+                    ["entry-door-installation","entry","Entry door","Porte d’entrée"],
+                    ["hinge-repair","doors","Hinge repair","Charnières"],
+                    ["door-installation","doors","Interior installation","Pose intérieure"],
+                    ["door-replacement","doors","Interior replacement","Remplacement intérieur"],
                     ["door-alignment","door-lever","Door alignment","Alignement"],
 
                     ["furniture-repair","furniture","Furniture repair","Réparation"],
@@ -2174,9 +2187,14 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                   ]).map(([value,photo,en,fr]) => (
                     <button type="button" key={value} aria-pressed={form.watch("repairType") === value}
                       onClick={() => selectedArea ? form.setValue("repairType",value,{shouldValidate:true}) : applyBookingContext(value,{scroll:false})}>
-                      {selectedArea ? <img src={scene(photo)} alt=""/> : <div className={"booking-art art-"+photo} aria-hidden="true"/>}<span>{local(en,fr)}</span>
+                      {selectedArea ? <img src={scene(photo)} alt=""/> : <div className={"booking-art art-"+photo} aria-hidden="true"/>}<span>{local(en,fr)}{!isQuote&&form.watch("visitMode")==="ONSITE"&&findPrice(value)&&<small className="block mt-1">{moneyCAD(findPrice(value)!)}</small>}</span>
                     </button>
                   ))}
+                </div>}
+                {bookingOnly&&step===0&&!isQuote&&currentPrice&&<div className="sm:col-span-2 rounded-xl border p-4 bg-orange-50" aria-live="polite">
+                  <strong>{rateName(currentPrice.code,language==="fr")} · {moneyCAD(currentPrice)}</strong>
+                  <p>{localizedScope(currentPrice.scope,language==="fr")}</p>
+                  {currentPrice.code!=="remote"&&<small>{local("Local visit and labour included where available. Parts and materials excluded. For larger jobs, choose a custom quote at the address step.","Visite locale et main-d’œuvre incluses selon disponibilité. Pièces et matériaux exclus. Pour plus de travaux, demandez un devis à l’étape de l’adresse.")}</small>}
                 </div>}
                 {bookingOnly && step === 5 && <dl className="fd-review">{[
                   ["Service", form.getValues("repairType")], ["Details", form.getValues("message")],
@@ -2251,9 +2269,10 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                   {local("Type of visit","Type de visite")}
                   <select {...form.register("requestScope")}>
                     <option value="Repair or service request">{local("Repair or service","Réparation ou service")}</option>
-                    <option value="On-site inspection">{local("Inspection needed before pricing","Inspection requise avant devis")}</option>
+                    {inspection&&<option value="On-site inspection">{local("Inspection needed before pricing","Inspection requise avant devis")} · {moneyCAD(inspection)}</option>}
+                    <option value="Quotation request">{local("Custom work · request a quote","Travaux sur mesure · demander un devis")}</option>
                   </select>
-                  <small>{local("Choose inspection only if the technician must visit before quoting. A CA$49 deposit applies to eligible inspections and is credited to your final invoice. Published fixed prices take priority.","Choisissez l’inspection si une visite est nécessaire avant le devis. L’acompte de 49 $ CA sera déduit de la facture. Les prix fixes publiés ont priorité.")}</small>
+                  <small>{local("An inspection covers a separate assessment visit. The deposit is credited toward your final bill. For multiple items or work outside the package, request a quote.","Une inspection est une visite d’évaluation distincte. L’acompte est déduit de la facture. Pour plusieurs articles ou travaux hors forfait, demandez un devis.")}</small>
                 </label>}
                 {form.watch("visitMode") === "REMOTE" ? <p>We will contact you to arrange your consultation.</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
                 <label>{local("Canadian province or territory","Province ou territoire canadien")}<select {...form.register("serviceProvince")}><option value="">{local("Select if applicable","Sélectionner si applicable")}</option>{provinces.map(p=><option key={p} value={p}>{local(jurisdictionNames[p][0],jurisdictionNames[p][1])} ({p})</option>)}</select></label>
@@ -2347,6 +2366,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                       <FormControl><SelectTrigger id="repair-type-trigger"><SelectValue placeholder="Choose what you need help with" /></SelectTrigger></FormControl>
                       <SelectContent>
                         {bookingOnly && !selectedArea && areas.filter(a=>["home-repairs","property-care","commercial"].includes(a.slug) && !bookingServices.some(service=>service.bookingValue===a.title[0])).map(a=><SelectItem key={a.slug} value={a.title[0]}>{a.title[language === "fr"?1:0]}</SelectItem>)}
+                        {bookingOnly&&["hinge-repair","door-installation","door-replacement","recurring-maintenance"].filter(code=>!bookingServices.some(x=>x.bookingValue===code)&&(!selectedArea||selectedTypes?.includes(code))).map(code=><SelectItem key={code} value={code}>{rateName(code,language==="fr")}</SelectItem>)}
                         {bookingServices.filter(service => !selectedTypes || selectedTypes.includes(service.bookingValue)).map((service) => (
                           <SelectItem key={service.slug} value={service.bookingValue}>{service.title}</SelectItem>
                         ))}
@@ -2488,7 +2508,8 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 )} />
                 {bookingOnly&&<div className="sm:col-span-2 rounded-xl border p-4 space-y-3" aria-live="polite">
                   <h3>{local("Payment","Paiement")}</h3>
-                  {checkingPrice?local("Checking price…","Vérification du prix…"):offer?<><p>{offer.code==="advance"?local("Inspection deposit credited to your final invoice. You’ll approve the full quote before work begins.","Acompte d’inspection déduit de votre facture. Vous approuverez le devis avant les travaux."):offer.scope}</p>
+                  {checkingPrice?local("Checking price…","Vérification du prix…"):offer?<><p>{offer.code==="advance"?local("Inspection deposit credited to your final invoice. You’ll approve the full quote before work begins.","Acompte d’inspection déduit de votre facture. Vous approuverez le devis avant les travaux."):localizedScope(offer.scope,language==="fr")}</p>
+                  {offer.code!=="remote"&&offer.code!=="advance"&&<p>{local("Fixed labour package including local visit. Parts, materials and extra work require separate approval.","Forfait de main-d’œuvre incluant le déplacement local. Pièces, matériaux et travaux supplémentaires sur autorisation.")}</p>}
                   <p>{local("Appointment confirmed separately. Refunds require review.","Rendez-vous confirmé séparément. Remboursements sur demande.")}</p>
                   <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Please wait…","Patientez…"):(offer.code==="advance"?local("Pay deposit CA$","Verser l’acompte de "):local("Pay in full CA$","Payer en totalité "))+(offer.cents/100).toFixed(2)+local(" with Stripe"," $ CA avec Stripe")}</Button></>:local("Request a quote now. Pay the full agreed price before dispatch.","Demandez un devis. Réglez le prix convenu avant l’affectation.")}</div>}
                 {!offer&&<Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={(bookingOnly&&checkingPrice)||form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? local("Sending…","Envoi…") : local("Send Request","Envoyer la demande")}</Button>}

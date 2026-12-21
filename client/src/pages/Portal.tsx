@@ -1,3 +1,4 @@
+import {localizedScope,rateName} from "@shared/service-prices";
 import {openPayment} from "../components/ServiceDesk";
 import {Rewards} from "../components/Rewards";
 import {Statement,type Entry} from "../components/Statement";
@@ -114,6 +115,15 @@ const translate = (language: "EN" | "FR", value: string) => language === "FR" ? 
 const money = (cents: number, currency = "CAD") => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
 const api = async <T,>(path: string, method = "GET", data?: unknown): Promise<T> => (await axios.request<T>({ url: path, method, data, withCredentials: true, headers: { "Cache-Control": "no-store" } })).data;
 
+function PortalPriceList({fr}:{fr:boolean}){
+  const [prices,setPrices]=useState<{code:string;scope:string;cents:number}[]>([]);
+  useEffect(()=>{axios.get("/api/service-prices").then(({data})=>{if(Array.isArray(data.prices))setPrices(data.prices)}).catch(()=>{})},[]);
+  return <><datalist id="portal-services">{prices.filter(p=>!["advance","remote"].includes(p.code)).map(p=><option key={p.code} value={p.code.replaceAll("-"," ")}>{rateName(p.code,fr)}</option>)}</datalist>
+  {!!prices.length&&<details><summary>{fr?"Prix des services (CAD)":"Service prices (CAD)"}</summary>
+    <p>{fr?"Visite locale et main-d’œuvre selon disponibilité. Pièces en sus.":"Local visits and labour subject to coverage. Parts extra."}</p>
+    {prices.filter(p=>p.code!=="advance").map(p=><p key={p.code}><strong>{rateName(p.code,fr)} · CA${(p.cents/100).toFixed(2)}</strong><br/>{localizedScope(p.scope,fr)}</p>)}
+  </details>}</>
+}
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="portal-field"><span>{label}</span>{children}</label>;
 }
@@ -410,7 +420,7 @@ export default function Portal() {
         <Card id="portal-requests" title={t("Request a service")}>
           {properties.length === 0 ? <p className="portal-empty">{t("No properties are linked to this account yet.")} {t("Contact FixMyDoor to add a property before requesting service.")}</p> : canRequest ? <form className="portal-form" onSubmit={submitRequest}>
             <Field label={t("Choose a property")}><select name="propertyId" required defaultValue=""><option value="" disabled>{t("Choose a property")}</option>{properties.map(property => <option key={property.id} value={property.id}>{property.label} · {property.address}</option>)}</select></Field>
-            <Field label={t("Service type")}><input name="service" required minLength={2} maxLength={160} list="portal-services" placeholder="e.g. Door adjustment" /><datalist id="portal-services"><option>Door repair</option><option>Furniture assembly</option><option>Property maintenance</option><option>Remote consultation</option></datalist></Field>
+            <Field label={t("Service type")}><input name="service" required minLength={2} maxLength={160} list="portal-services" placeholder="e.g. Door alignment" /><PortalPriceList fr={locale==="fr"}/></Field>
             <Field label={t("Visit type")}><select name="visitMode"><option value="ONSITE">{t("On-site service")}</option><option value="REMOTE">{t("Remote consultation")}</option></select></Field>
             <Field label={t("Preferred date")}><input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} /></Field>
             <Field label={t("Describe the work")}><textarea name="message" maxLength={5000} /></Field>
