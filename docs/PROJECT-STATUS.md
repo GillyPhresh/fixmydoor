@@ -1,5 +1,9 @@
 # Engineering status
 
+## Batch M · Earnings, commission and payout management
+
+Management → Earnings & payouts (/admin?tab=earnings). Search by technician, invoice or job, filter by allocation month (Toronto) and stage. Completed, fully collected CAD jobs use agreed labour only and an editable whole percentage (20% initial suggestion). New approvals include invoice lines in the version check. Changed allocations are excluded pending review. Approval does not transfer money. Verify an existing Stripe transfer when Connect is configured, or record a completed full bank transfer per job using its unique reference. Keep bank proof separately. The system stores a reference digest and final four characters and cannot independently verify bank settlement. Technician statements show only their own approved amounts and milestones. No automated disbursement or provider changes.
+
 ## Batch L · Reminder review
 
 Management → Work queue → Review push reminders (/admin?tab=queue&reminders=1). Seven days of eligible visits, planned local reminder times and credential-checked device counts. History shows up to 200 device sends in the last seven days. Weekly and daily summaries link to their first visit. Older notices may lack audience metadata. Needs review flags missing registrations with upcoming alerts, send failures, expired attempts and provider acceptance without a receipt after 15 minutes. A receipt records the browser posting a notification, not a person reading it. CEO and CTO can assign audited internal follow-ups. Automatic pushes are excluded from email retry. No new messaging providers or schema changes.

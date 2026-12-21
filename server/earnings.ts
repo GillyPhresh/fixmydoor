@@ -1,16 +1,28 @@
-import {connectKey,transferMatches} from "./connect";
-import {stripe} from "./memberships";
-export function eligibleLabour(lines:string,subtotal:number){
- try{
- const rows=JSON.parse(lines);
- if(!Array.isArray(rows)||!rows.length)return 0;
- let net=0,total=0;
- for(const l of rows){
- if(!["Labour","Material"].includes(l.kind)||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCents)||l.unitCents<0)return 0;
- const sum=l.quantity*l.unitCents;total+=sum;if(l.kind==="Labour")net+=sum;
- }
- return total===subtotal?net:0
- }catch{return 0}
+import { connectKey, transferMatches } from "./connect";
+import { stripe } from "./memberships";
+export function eligibleLabour(lines: string, subtotal: number) {
+  try {
+    const rows = JSON.parse(lines);
+    if (!Array.isArray(rows) || !rows.length) return 0;
+    let net = 0,
+      total = 0;
+    for (const l of rows) {
+      if (
+        !["Labour", "Material"].includes(l.kind) ||
+        !Number.isSafeInteger(l.quantity) ||
+        l.quantity < 1 ||
+        !Number.isSafeInteger(l.unitCents) ||
+        l.unitCents < 0
+      )
+        return 0;
+      const sum = l.quantity * l.unitCents;
+      total += sum;
+      if (l.kind === "Labour") net += sum;
+    }
+    return total === subtotal ? net : 0;
+  } catch {
+    return 0;
+  }
 }
 import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -47,6 +59,7 @@ async function records(
     select: {
       id: true,
       reference: true,
+      completedAt: true,
       technicianId: true,
       technician: { select: { name: true } },
       quote: {
@@ -56,7 +69,7 @@ async function records(
               id: true,
               number: true,
               subtotalCents: true,
-              lines:true,
+              lines: true,
               paidCents: true,
               totalCents: true,
               status: true,
@@ -89,10 +102,20 @@ async function records(
       })
     ).map(r => r.id)
   );
-  const reconciled = new Set((await tx.auditEvent.findMany({where:{entityType:"ConnectReconciliation",entityId:{in:jobs.map(j=>j.id)}},select:{entityId:true}})).map(r=>r.entityId));
+  const settlements = await tx.auditEvent.findMany({
+    where: {
+      entityType: { in: ["ConnectReconciliation", "BankSettlement"] },
+      entityId: { in: jobs.map(j => j.id) },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  const releases = await tx.auditEvent.findMany({
+    where: { id: { in: [...payouts] } },
+    select: { id: true, createdAt: true },
+  });
   return jobs.flatMap(job => {
-    const {lines,...i} = job.quote.invoice!;
-    const cap=eligibleLabour(lines,i.subtotalCents);
+    const { lines, ...i } = job.quote.invoice!;
+    const cap = eligibleLabour(lines, i.subtotalCents);
     const prior = approvals.find(a => a.entityId === job.id);
     const eligible =
       i.status === "PAID" &&
@@ -105,12 +128,39 @@ async function records(
       ) &&
       i.payments.reduce((n, p) => n + p.cents, 0) === i.paidCents;
     if (!eligible && !prior) return [];
-    const token = createHash("sha256")
+    const legacy = createHash("sha256")
       .update(JSON.stringify([job.id, job.technicianId, i]))
       .digest("hex");
+    const token = createHash("sha256")
+      .update(JSON.stringify([legacy, lines]))
+      .digest("hex");
+    const version = prior?.id === "earn-" + legacy ? legacy : token;
+    const settlement = settlements.find(s => s.entityId === job.id);
+    const release = releases.find(s => s.id === "release-" + version);
+    const allocation = prior ? JSON.parse(prior.metadata) : null;
+    const valid =
+      allocation &&
+      allocation.labour > 0 &&
+      allocation.labour <= cap &&
+      Number.isInteger(allocation.percent) &&
+      allocation.percent >= 0 &&
+      allocation.percent <= 100 &&
+      allocation.technicianId === job.technicianId &&
+      allocation.invoiceId === i.id;
+    const split = valid
+      ? splitLabour(allocation.labour, allocation.percent)
+      : null;
+    const matched =
+      !settlement ||
+      (release && JSON.parse(settlement.metadata).token === version);
     const approved =
-      prior?.id === "earn-" + token && eligible
-        ? (JSON.parse(prior.metadata) as ReturnType<typeof splitLabour>)
+      prior?.id === "earn-" + version &&
+      eligible &&
+      matched &&
+      split &&
+      allocation.fee === split.fee &&
+      allocation.technician === split.technician
+        ? split
         : null;
     return [
       {
@@ -119,13 +169,25 @@ async function records(
         name: job.technician?.name,
         invoice: i.number,
         invoiceId: i.id,
-        cap, reconciled:reconciled.has(job.id),connect:!!connectKey(),
-        token,
+        cap,
+        reconciled: !!settlement && !!approved,
+        settledBy:
+          settlement?.entityType === "BankSettlement"
+            ? "bank"
+            : settlement
+              ? "stripe"
+              : null,
+        settledOn: settlement?.createdAt.toISOString() ?? null,
+        releaseOn: release?.createdAt.toISOString() ?? null,
+        completedOn: job.completedAt?.toISOString() ?? null,
+        technicianId: job.technicianId,
+        connect: !!connectKey(),
+        token: version,
         eligible,
         approved,
         approvedOn: approved ? prior!.createdAt.toISOString() : null,
-        payoutApproved: !!approved && payouts.has("release-" + token),
-        review: !!prior && !approved,
+        payoutApproved: !!approved && !!release,
+        review: (!!prior || !!settlement) && !approved,
       },
     ];
   });
@@ -135,12 +197,29 @@ export async function technicianStatement(id: string) {
   if (!id) return [];
   return (await records(prisma, undefined, id))
     .filter(r => r.approved || r.review)
-    .map(({ job, approved, review, payoutApproved,reconciled }) => ({
-      job,
-      approved,
-      review,
-      payoutApproved,reconciled,
-    }));
+    .map(
+      ({
+        job,
+        approved,
+        review,
+        payoutApproved,
+        reconciled,
+        approvedOn,
+        releaseOn,
+        settledBy,
+        settledOn,
+      }) => ({
+        job,
+        approved,
+        review,
+        payoutApproved,
+        reconciled,
+        approvedOn,
+        releaseOn: approved ? releaseOn : null,
+        settledBy: reconciled ? settledBy : null,
+        settledOn: reconciled ? settledOn : null,
+      })
+    );
 }
 
 export function registerEarnings(app: Express, auth: RequestHandler) {
@@ -152,21 +231,115 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
       next(e);
     }
   });
-  app.post(path+"/reconcile",auth,async(req,res)=>{
-    const key=connectKey(),input=z.object({id:z.string().max(120),transfer:z.string().regex(/^tr_[A-Za-z0-9]{5,100}$/)}).strict().safeParse(req.body);
-    if(!key||!input.success||!req.is("application/json")){res.sendStatus(400);return}
-    try{
-     const {transfer,id}=input.data;
-     const result=await stripe(key,"transfers/"+transfer);
-     await prisma.$transaction(async db=>{
-       const [row]=await records(db,id);
-       const job=await db.job.findUniqueOrThrow({where:{id}});
-       const link=await db.auditEvent.findUniqueOrThrow({where:{id:"connect-"+job.technicianId}});
-       if(!row?.approved||!row.payoutApproved||row.reconciled||result.id!==transfer||!transferMatches(result,JSON.parse(link.metadata).account,row.job,row.approved.technician))throw Error();
-       await db.auditEvent.create({data:{id:"verified-"+transfer,actorType:"ADMIN",actorId:req.session.adminId!,entityId:id,entityType:"ConnectReconciliation",action:"TRANSFER_VERIFIED",metadata:JSON.stringify({transfer,token:row.token})}});
-     });
-     res.sendStatus(204);
-    }catch{res.sendStatus(409)}
+  app.post(path + "/bank", auth, async (req, res, next) => {
+    const input = z
+      .object({
+        id: z.string().min(1).max(120),
+        token: z.string().regex(/^[a-f0-9]{64}$/),
+        cents: z.number().int().positive().max(2147483647),
+        reference: z
+          .string()
+          .trim()
+          .regex(/^[A-Za-z0-9][A-Za-z0-9-]{5,63}$/),
+        confirmed: z.literal(true),
+      })
+      .strict()
+      .safeParse(req.body);
+    if (!input.success || !req.is("application/json"))
+      return void res.sendStatus(400);
+    const { id, token, cents, reference } = input.data;
+    const normalized = reference.toUpperCase().replaceAll("-", "");
+    if (normalized.length < 6) return void res.sendStatus(400);
+    try {
+      const ok = await prisma.$transaction(async tx => {
+        const [row] = await records(tx, id);
+        if (
+          !row?.approved ||
+          !row.payoutApproved ||
+          row.review ||
+          row.reconciled ||
+          row.token !== token ||
+          row.approved.technician !== cents
+        )
+          return false;
+        await tx.auditEvent.create({
+          data: {
+            id:
+              "bank-paid-" +
+              createHash("sha256").update(normalized).digest("hex"),
+            actorType: "ADMIN",
+            actorId: req.session.adminId!,
+            entityType: "BankSettlement",
+            entityId: id,
+            action: "BANK_TRANSFER_RECORDED",
+            metadata: JSON.stringify({
+              token,
+              cents,
+              technicianId: row.technicianId,
+              invoiceId: row.invoiceId,
+              ending: normalized.slice(-4),
+            }),
+          },
+        });
+        return true;
+      });
+      res.sendStatus(ok ? 204 : 409);
+    } catch (e: any) {
+      if (e.code === "P2002") return void res.sendStatus(409);
+      next(e);
+    }
+  });
+  app.post(path + "/reconcile", auth, async (req, res) => {
+    const key = connectKey(),
+      input = z
+        .object({
+          id: z.string().max(120),
+          transfer: z.string().regex(/^tr_[A-Za-z0-9]{5,100}$/),
+        })
+        .strict()
+        .safeParse(req.body);
+    if (!key || !input.success || !req.is("application/json")) {
+      res.sendStatus(400);
+      return;
+    }
+    try {
+      const { transfer, id } = input.data;
+      const result = await stripe(key, "transfers/" + transfer);
+      await prisma.$transaction(async db => {
+        const [row] = await records(db, id);
+        const job = await db.job.findUniqueOrThrow({ where: { id } });
+        const link = await db.auditEvent.findUniqueOrThrow({
+          where: { id: "connect-" + job.technicianId },
+        });
+        if (
+          !row?.approved ||
+          !row.payoutApproved ||
+          row.reconciled ||
+          result.id !== transfer ||
+          !transferMatches(
+            result,
+            JSON.parse(link.metadata).account,
+            row.job,
+            row.approved.technician
+          )
+        )
+          throw Error();
+        await db.auditEvent.create({
+          data: {
+            id: "verified-" + transfer,
+            actorType: "ADMIN",
+            actorId: req.session.adminId!,
+            entityId: id,
+            entityType: "ConnectReconciliation",
+            action: "TRANSFER_VERIFIED",
+            metadata: JSON.stringify({ transfer, token: row.token }),
+          },
+        });
+      });
+      res.sendStatus(204);
+    } catch {
+      res.sendStatus(409);
+    }
   });
   app.post(path + "/approval", auth, async (req, res, next) => {
     const input = z
@@ -187,7 +360,8 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
         const [row] = await records(tx, id);
         if (
           !row?.approved ||
-          row.payoutApproved || row.reconciled ||
+          row.payoutApproved ||
+          row.reconciled ||
           row.token !== token ||
           !row.eligible ||
           row.approved.technician <= 0
@@ -240,6 +414,8 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
         if (
           !row?.eligible ||
           row.approved ||
+          row.review ||
+          row.settledBy ||
           token !== row.token ||
           labour > row.cap
         )
