@@ -176,10 +176,9 @@ test("customer, organization, technician, AI and membership portal workflows enf
   const depositPath = "/api/admin/commercial/quotes/quote-tech-a/deposit-request";
   const depositTerms = { terms: { type: "PERCENTAGE", basisPoints: 2500 }, dueOn: "2099-01-01", agreedTermsReference: "Synthetic agreed terms" };
   assert.equal((await call(depositPath, { method: "PUT", body: depositTerms })).status, 401);
-  const requestedDeposit = await call(depositPath, { method: "PUT", body: depositTerms, staff: true });
-  assert.equal(requestedDeposit.status, 200);
-  assert.ok(requestedDeposit.data.amountCents > 0);
-  assert.deepEqual((await call(depositPath, { method: "PUT", body: depositTerms, staff: true })).data, requestedDeposit.data);
+  assert.equal((await call(depositPath, { method:"PUT", body:depositTerms, staff:true })).status,409);
+  // Existing agreed terms remain readable after new percentage deposits are retired.
+  const requestedDeposit={data:await prisma.quotationDeposit.create({data:{quoteId:"quote-tech-a",amountCents:275,basisPoints:2500,dueOn:depositTerms.dueOn,agreedTermsReference:depositTerms.agreedTermsReference,createdBy:"fixture"}})};
   assert.equal((await call(depositPath, { method: "PUT", body: { ...depositTerms, dueOn: "2099-02-01" }, staff: true })).status, 409);
   assert.equal((await call("/api/admin/commercial/quotes/quote-customer-a/deposit-request", { method: "PUT", body: depositTerms, staff: true })).status, 409);
   const feed = await fetch(base + "/api/portal/updates", {headers:{Cookie:customerCookie}});
@@ -548,9 +547,10 @@ test("customer, organization, technician, AI and membership portal workflows enf
       assert.equal((await prisma.invoice.findUnique({where:{id:i.id}})).paidCents,0);
       await reconcile(key,mock(4900));
       assert.equal((await prisma.invoice.findUnique({where:{id:i.id}})).paidCents,4900);
-      const info={city:"Montréal",country:"Canada",serviceProvince:"QC",serviceFsa:"H2X",currency:"CAD",repairType:"door-repair",visitMode:"ONSITE",message:"Align a door"};
+      const info={city:"Montréal",country:"Canada",serviceProvince:"QC",serviceFsa:"H2X",currency:"CAD",repairType:"door-repair",visitMode:"ONSITE",message:"Align a door",requestScope:"On-site inspection"};
       const guest="test-onsite-guest-token";
       const visit=await prisma.booking.create({data:{...info,customerToken:guest,name:"Test Client",phone:"5145550163",email:"testclient@example.invalid",address:"Synthetic address",staffAssigned:"Richard"}});
+      assert.equal((await call("/api/booking-offer",{method:"POST",body:{...info,requestScope:"Repair or service request"}})).data.rate,null);
       const preview=await call("/api/booking-offer",{method:"POST",body:info});
       assert.equal(preview.data.rate?.code,"advance");
       for(const patch of [{message:"Repair a deadbolt"},{country:"US"},{currency:"USD"}]){
@@ -590,6 +590,40 @@ test("customer, organization, technician, AI and membership portal workflows enf
       assert.ok((await request("view",{token:guest})).data.pay);
       await prisma.booking.update({where:{id:visit.id},data:{status:"CANCELLED"}});
       assert.equal((await checkout()).data.canPay,false);
+      const regular={...info,requestScope:"Repair or service request"};
+      const client={name:"Online guest",phone:"5145550102",address:"Fixture",email:individualA.email,customerConsent:true};
+      const regularToken="other-normal-guest-123456789";
+      const standard=await prisma.booking.create({data:{...regular,...client,customerToken:regularToken,customerId:individualA.id}});
+      assert.equal((await request("buy",{token:regularToken,rate:advance})).status,409);
+      const sent=await addQuote("pay-quote-online",individualA.id,standard.id,"SENT","Door repair full price");
+      const clean={taxCents:0,taxLabel:"",totalCents:1000};
+      await prisma.quotation.update({where:{id:sent.id},data:{...clean,expiresOn:"2001-01-01"}});
+      const read=async()=> (await request("view",{token:regularToken})).data.quote;
+      assert.equal(await read(),undefined);
+      await prisma.quotation.update({where:{id:sent.id},data:{expiresOn:"2099-01-01"}});
+      assert.equal((await read()).cents,1000);
+      const accept=cents=>request("accept",{token:regularToken,quote:{id:sent.id,version:sent.version,cents}});
+      assert.equal((await accept(500)).status,409);
+      assert.match((await accept(1000)).data.pay,/^\/api\/pay-service#/);
+      assert.equal((await accept(1000)).status,409);
+      assert.ok((await request("view",{token:regularToken})).data.pay);
+      const {ready}=await import("../server/service-pay.ts");
+      assert.equal(await ready(prisma,sent.id),false);
+      const personal=await addQuote("portal-full-payment",individualA.id,null,"SENT","Personal quote");
+      await prisma.quotation.update({where:{id:personal.id},data:clean});
+      const decision=await call("/api/portal/quotations/"+personal.id+"/decision",{method:"POST",cookie:customerCookie,body:{decision:"ACCEPTED",version:personal.version}});
+      assert.equal(decision.data.cents,1000);
+      assert.match(decision.data.pay,/^\/api\/pay-service#/);
+      const price={code:"door-repair",scope:"Adjust door hinges / Ajuster les charnières",cents:12500,enabled:true};
+      await prisma.auditEvent.create({data:{id:"published-rate",entityType:"ServiceRate",entityId:price.code,actorType:"ADMIN",actorId:"test",action:"price",metadata:JSON.stringify(price)}});
+      for(const body of [info,regular])assert.deepEqual((await call("/api/booking-offer",{method:"POST",body})).data.rate,price);
+      const fixedToken="fixed-door-guest-123456";
+      await prisma.booking.create({data:{...regular,...client,customerToken:fixedToken}});
+      assert.equal((await request("buy",{token:fixedToken,rate:advance})).status,409);
+      const fixedPath=(await request("buy",{token:fixedToken,rate:price})).data.pay;
+      const balance=(await call("/api/pay-service",{method:"POST",body:{token:fixedPath.split("#")[1]}})).data;
+      assert.equal(balance.due,12500);
+      assert.equal(balance.deposit,null);
     }finally{for(const k in env)if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k]}
   });
   await t.test("client notifications isolate guest links and customer accounts and deduplicate retries",async()=>{

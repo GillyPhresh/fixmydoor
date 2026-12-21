@@ -368,7 +368,7 @@ export function deliveryRoutes() {
         );
         if(liveStripe() && quote.totalCents>0){
           const invoice=await tx.invoice.findUnique({where:{quoteId:quote.id}});
-          requireCondition(invoice?.createdBy!=="booking-advance","Create a final quote for this booking before dispatch.");
+          if(invoice?.createdBy==="booking-advance")requireCondition(invoice.status==="PAID"&&quote.bookingId&&await tx.booking.count({where:{id:quote.bookingId,requestScope:"On-site inspection"}}),"Only paid inspection visits can be assigned before a final quote.");
           requireCondition(invoice && ["ISSUED","PARTIALLY_PAID","PAID"].includes(invoice.status),"Issue an invoice before dispatch.");
         }
         requireCondition(await paymentReady(tx,quote.id),"Wait for payment before assigning this job.");

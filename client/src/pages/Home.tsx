@@ -1057,13 +1057,13 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     let active=true;
     const b=form.getValues();
     checkPrice(true);
-    axios.post("/api/booking-offer",{visitMode:b.visitMode,repairType:b.repairType,country:b.country?.trim()||"",city:b.city?.trim()||"",serviceProvince:b.serviceProvince||"",serviceFsa:b.serviceFsa?.trim().toUpperCase()||"",currency:b.currency||"",message:b.message||""},{timeout:8000})
+    axios.post("/api/booking-offer",{requestScope:b.requestScope,visitMode:b.visitMode,repairType:b.repairType,country:b.country?.trim()||"",city:b.city?.trim()||"",serviceProvince:b.serviceProvince||"",serviceFsa:b.serviceFsa?.trim().toUpperCase()||"",currency:b.currency||"",message:b.message||""},{timeout:8000})
     .then(r=>{if(active)setOffer(r.data.rate||undefined)}).catch(()=>{}).finally(()=>{if(active)checkPrice(false)});
     return ()=>{active=false};
   },[step,bookingOnly,isQuote,form]);
-  const onSubmit = async (data: BookingFormData,event?:React.BaseSyntheticEvent) => {
+  const onSubmit = async (data: BookingFormData) => {
     if(submitting.current)return;
-    const purchase=offer&&(event?.nativeEvent as SubmitEvent)?.submitter?.getAttribute("value")==="pay";
+    const purchase=!!offer;
     if (photoUploadPendingRef.current || photoUploadError) {
       toast.error("Wait for photos to finish uploading, or clear the photo selection and try again.");
       return;
@@ -1080,7 +1080,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       timeZone: data.timeZone?.trim() || undefined,
       preferredContactMethod: data.preferredContactMethod?.trim() || undefined,
       urgency: data.urgency?.trim() || undefined,
-      requestScope: data.requestScope?.trim() || undefined,
+      requestScope: data.visitMode==="REMOTE"&&data.requestScope==="On-site inspection"?"Repair or service request":data.requestScope?.trim() || undefined,
       currency: data.currency?.trim() || undefined,
       repairType: data.repairType,
       preferredDate: (slot&&slot.startsWith(data.preferredDate+" ")&&data.visitMode==="ONSITE"?slot:data.preferredDate) || undefined,
@@ -2247,6 +2247,14 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 </>}
                 {(!bookingOnly || step === 2) && <>
                   <a href="/coverage" target="_blank" rel="noreferrer">{local("Check on-site availability (opens in a new tab)","Vérifier la disponibilité sur place (nouvel onglet)")}</a>
+                {bookingOnly&&!isQuote&&form.watch("visitMode")==="ONSITE"&&<label className="sm:col-span-2 grid gap-2">
+                  {local("Type of visit","Type de visite")}
+                  <select {...form.register("requestScope")}>
+                    <option value="Repair or service request">{local("Repair or service","Réparation ou service")}</option>
+                    <option value="On-site inspection">{local("Inspection needed before pricing","Inspection requise avant devis")}</option>
+                  </select>
+                  <small>{local("Choose inspection only if the technician must visit before quoting. A CA$49 deposit applies to eligible inspections and is credited to your final invoice. Published fixed prices take priority.","Choisissez l’inspection si une visite est nécessaire avant le devis. L’acompte de 49 $ CA sera déduit de la facture. Les prix fixes publiés ont priorité.")}</small>
+                </label>}
                 {form.watch("visitMode") === "REMOTE" ? <p>We will contact you to arrange your consultation.</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
                 <label>{local("Canadian province or territory","Province ou territoire canadien")}<select {...form.register("serviceProvince")}><option value="">{local("Select if applicable","Sélectionner si applicable")}</option>{provinces.map(p=><option key={p} value={p}>{local(jurisdictionNames[p][0],jurisdictionNames[p][1])} ({p})</option>)}</select></label>
                 <label>{local("First 3 postal code characters (helps us match a nearby technician)","3 premiers caractères du code postal (pour trouver un technicien à proximité)")}<input {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/><small>{local("You can still submit without this; on-site availability will remain unconfirmed.","Vous pouvez envoyer la demande sans ces renseignements; la disponibilité sur place restera à confirmer.")}</small></label>
@@ -2480,10 +2488,10 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 )} />
                 {bookingOnly&&<div className="sm:col-span-2 rounded-xl border p-4 space-y-3" aria-live="polite">
                   <h3>{local("Payment","Paiement")}</h3>
-                  {checkingPrice?local("Checking price…","Vérification du prix…"):offer?<><p>{offer.code==="advance"?local("Optional deposit credited to your final invoice. You’ll approve the full quote before work begins.","Acompte facultatif déduit de votre facture. Vous approuverez le devis avant les travaux."):offer.scope}</p>
+                  {checkingPrice?local("Checking price…","Vérification du prix…"):offer?<><p>{offer.code==="advance"?local("Inspection deposit credited to your final invoice. You’ll approve the full quote before work begins.","Acompte d’inspection déduit de votre facture. Vous approuverez le devis avant les travaux."):offer.scope}</p>
                   <p>{local("Appointment confirmed separately. Refunds require review.","Rendez-vous confirmé séparément. Remboursements sur demande.")}</p>
-                  <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Please wait…","Patientez…"):local("Pay CA$","Payer ")+(offer.cents/100).toFixed(2)+local(" with Stripe"," $ CA avec Stripe")}</Button></>:local("No payment due now. We’ll confirm pricing before work begins.","Rien à payer maintenant. Nous confirmerons le prix avant les travaux.")}</div>}
-                <Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={(bookingOnly&&checkingPrice)||form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? local("Sending…","Envoi…") : offer?local("Send request without paying","Envoyer sans payer"):local("Send Request","Envoyer la demande")}</Button>
+                  <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Please wait…","Patientez…"):(offer.code==="advance"?local("Pay deposit CA$","Verser l’acompte de "):local("Pay in full CA$","Payer en totalité "))+(offer.cents/100).toFixed(2)+local(" with Stripe"," $ CA avec Stripe")}</Button></>:local("Request a quote now. Pay the full agreed price before dispatch.","Demandez un devis. Réglez le prix convenu avant l’affectation.")}</div>}
+                {!offer&&<Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={(bookingOnly&&checkingPrice)||form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? local("Sending…","Envoi…") : local("Send Request","Envoyer la demande")}</Button>}
                 </>}
                 {bookingOnly && step < 5 && <Button className="btn-primary sm:col-span-2" type="button" disabled={photoUploading || photoUploadError} onClick={() => void advance()}>{local("Continue to","Continuer vers")} {steps[step + 1]}</Button>}
                 {bookingOnly && step > 0 && <button type="button" onClick={() => moveStep(step - 1)}>{local("Back to","Retour à")} {steps[step - 1]}</button>}

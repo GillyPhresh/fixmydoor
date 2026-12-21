@@ -851,7 +851,7 @@ export default function Commercial() {
             {invoice.data.online && invoice.data.status!=="VOIDED" && <section className="fm-plan" aria-live="polite">
               <h3>{t("Service payment","Paiement du service")}</h3>
               <p>{t("Received","Reçu")} <b>{money(invoice.data.paidCents)}</b> · {t("Balance","Solde")} <b>{money(invoice.data.totalCents-invoice.data.paidCents)}</b></p>
-              {invoice.data.status==="DRAFT"?<p>{t("Payment before dispatch requires","Avant l’affectation, le paiement requis est de")} <b>{money(invoice.data.quote?.depositRequest?.amountCents??invoice.data.totalCents)}</b>. {t("Set any agreed deposit on the accepted quote before issuing.","Ajoutez tout acompte convenu au devis accepté avant de facturer.")}</p>:<>
+              {invoice.data.status==="DRAFT"?<p>{t("Payment before dispatch requires","Avant l’affectation, le paiement requis est de")} <b>{money(invoice.data.quote?.depositRequest?.amountCents??invoice.data.totalCents)}</b>. {t("Full payment is required for new work. Inspection credits are applied to the final balance.","Le paiement intégral est requis. Les acomptes d’inspection sont déduits du solde.")}</p>:<>
               <b>{invoice.data.cleared?t("Payment received · Review scheduling","Paiement reçu · Vérifier la planification"):invoice.data.prepay?t("Awaiting payment · Dispatch on hold","Paiement attendu · Affectation suspendue"):t("Standard billing","Facturation standard")}</b>
               <button onClick={()=>reload(v=>v+1)}>{t("Refresh payment status","Actualiser le paiement")}</button>
               {invoice.data.totalCents>invoice.data.paidCents&&<>
@@ -1017,7 +1017,7 @@ export default function Commercial() {
                 {invoice.data.online?t("Issue invoice · Pay before dispatch","Facturer avant affectation"):t("Issue invoice","Émettre la facture")}
               </button>
             )}
-            {invoice.data.online && invoice.data.status==="DRAFT" && <details><summary>{t("Other billing terms","Autres conditions")}</summary><button disabled={busy} onClick={()=>save(async()=>{await api.post("/invoices/"+id+"/issue",{prepay:false})})}>{t("Issue without dispatch hold","Facturer sans bloquer l’affectation")}</button></details>}
+
           </>
         )}
         {view === "invoice" && invoice.data && (
@@ -1718,48 +1718,13 @@ export default function Commercial() {
               <p>{est.notes}</p>
               {est.status === "ACCEPTED" && (
                 <section className="cm-card">
-                  <h3>{t("Quotation deposit", "Acompte sur le devis")}</h3>
+                  <h3>{t("Payment terms", "Conditions de paiement")}</h3>
                   {est.depositRequest ? (
                     <>
                       <p>{money(est.depositRequest.amountCents)} · {est.depositRequest.dueOn}</p>
                       <p>{est.depositRequest.agreedTermsReference}</p>
                     </>
-                  ) : (
-                    <form onSubmit={event => {
-                      event.preventDefault();
-                      const fields = new FormData(event.currentTarget);
-                      const value = String(fields.get("depositValue")).replace(",", ".");
-                      const [whole, fraction = ""] = value.split(".");
-                      const scaled = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-                      const terms = fields.get("depositType") === "PERCENTAGE"
-                        ? { type: "PERCENTAGE", basisPoints: scaled }
-                        : { type: "FIXED", cents: scaled };
-                      void save(async () => {
-                        await api.put("/quotes/" + est.id + "/deposit-request", {
-                          terms,
-                          dueOn: fields.get("depositDueOn"),
-                          agreedTermsReference: fields.get("depositAgreement"),
-                        });
-                      });
-                    }}>
-                      <DepositPreset total={est.totalCents}/>
-                      <Field label={t("Deposit type", "Type d’acompte")}>
-                        <select name="depositType">
-                          <option value="FIXED">{t("Fixed amount (CAD)", "Montant fixe (CAD)")}</option>
-                          <option value="PERCENTAGE">{t("Percentage", "Pourcentage")}</option>
-                        </select>
-                      </Field>
-                      <Field label={t("Amount or percentage", "Montant ou pourcentage")}>
-                        <Input name="depositValue" required inputMode="decimal" pattern="[0-9]{1,8}([.,][0-9]{1,2})?" />
-                      </Field>
-                      <Field label={t("Deposit due date", "Échéance de l’acompte")}>
-                        <Input name="depositDueOn" type="date" required />
-                      </Field>
-                      <Field label={t("Agreed terms reference", "Référence des conditions convenues")}>
-                        <Input name="depositAgreement" required minLength={3} maxLength={160} />
-                      </Field>
-                      <Button type="submit">{t("Record deposit request", "Enregistrer la demande d’acompte")}</Button>
-                    </form>
+                  ) : (<p>{t("Full balance due before dispatch. Only an on-site inspection requires a deposit.","Solde dû avant l’affectation. Seule une inspection sur place exige un acompte.")}</p>
                   )}
                 </section>
               )}

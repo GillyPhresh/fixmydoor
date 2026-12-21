@@ -1,3 +1,4 @@
+import {acceptFullQuote} from "./full-quote";
 import {progress,history as rewardHistory,request as claimBenefit,decide,requestBenefit,decideBenefit} from "./rewards";
 import {registerClient} from "./client-alerts";
 import {retryClientEmail,live,validEndpoint} from "./booking-alerts";
@@ -728,6 +729,16 @@ export function registerPortal(
     deny(account && account.kind !== "TECHNICIAN", "Technician accounts cannot respond to quotations.");
     const scope = await activeScope(account, input.organizationId);
     const today = new Date().toISOString().slice(0, 10);
+    if(input.decision==="ACCEPTED"&&account.kind==="CUSTOMER"&&billingConfig()?.smallSupplier){
+      const checkout=await prisma.$transaction(async tx=>{
+        const q=await tx.quotation.findFirstOrThrow({where:{id:req.params.id,customerId:scope.customerId,status:"SENT",version:input.version}});
+        if(!q.totalCents||q.currency!=="CAD"||q.bookingId&&await tx.quotation.count({where:{bookingId:q.bookingId,status:"ACCEPTED"}}))return;
+        const pay=await acceptFullQuote(tx,{id:q.id,version:q.version,cents:q.totalCents},scope.customerId,account.id);
+        await tx.auditEvent.create({data:auditData("portal",account.id,"QUOTATION_DECISION","quotation",q.id,{decision:input.decision})});
+        return {pay,cents:q.totalCents};
+      });
+      if(checkout){res.set("Cache-Control","no-store").json(checkout);return}
+    }
     const updated = await prisma.quotation.updateMany({ where: { id: req.params.id, customerId: scope.customerId, status: "SENT", expiresOn: { gte: today }, version: input.version }, data: { status: input.decision, version: { increment: 1 } } });
     deny(updated.count === 1, "This quotation is unavailable, expired or already answered.");
     await prisma.auditEvent.create({ data: auditData("portal", account.id, "QUOTATION_DECISION", "quotation", req.params.id, { decision: input.decision }) });

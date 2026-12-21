@@ -1,3 +1,4 @@
+import {openPayment} from "../components/ServiceDesk";
 import {Rewards} from "../components/Rewards";
 import {Statement,type Entry} from "../components/Statement";
 import {ClientBell} from "../components/ClientBell";
@@ -274,7 +275,9 @@ export default function Portal() {
   };
   const mutate = async (path: string, data: unknown, message: string) => {
     setBusy(true); setError(""); setNotice("");
-    try { await api(path, "POST", data); setNotice(message); if (account) await loadDashboard(account, organizationId); }
+    try { const result=await api<{pay?:string;cents?:number}>(path,"POST",data);
+      if(path.endsWith("/decision")&&result?.pay&&result.cents){await openPayment({pay:result.pay},result.cents,locale==="fr");return}
+      setNotice(message); if (account) await loadDashboard(account, organizationId); }
     catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "The action failed." : "The action failed."); }
     finally { setBusy(false); }
   };
@@ -430,7 +433,7 @@ export default function Portal() {
                     setError(t("Unable to start test checkout."));
                     setBusy(false);
                   }
-                }}>{t("Pay deposit (test mode)")}</button>}{quote.status === "SENT" && <div className="portal-actions"><button className="portal-primary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "ACCEPTED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation accepted.")}>{t("Accept")}</button><button className="portal-secondary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "DECLINED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation declined.")}>{t("Decline")}</button></div>}</article>)}</div> : <p className="portal-empty">{t("No quotations to display.")}</p>}
+                }}>{t("Pay deposit (test mode)")}</button>}{quote.status === "SENT" && <div className="portal-actions"><button className="portal-primary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "ACCEPTED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation accepted.")}>{!organizationId&&quote.totalCents>0?(locale==="fr"?"Accepter et passer au paiement":"Accept & continue to payment"):t("Accept")}</button><button className="portal-secondary" disabled={busy} onClick={() => void mutate("/api/portal/quotations/" + quote.id + "/decision", { decision: "DECLINED", version: quote.version, ...(organizationId ? { organizationId } : {}) }, "Quotation declined.")}>{t("Decline")}</button></div>}</article>)}</div> : <p className="portal-empty">{t("No quotations to display.")}</p>}
         </Card>
         <Card id="portal-invoices" title={t("Invoices")}><PaymentNotice/>
           {(dashboard.invoices || []).length ? <div className="portal-stack">

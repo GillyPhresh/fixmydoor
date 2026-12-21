@@ -64,12 +64,18 @@ export async function ready(tx: Prisma.TransactionClient, quoteId: string) {
   const rule = await tx.auditEvent.findUnique({
     where: { id: "prepay-" + quoteId },
   });
-  if (!rule) return true;
+  if (!rule) {
+    if(!liveStripe())return true;
+    const quote=await tx.quotation.findUnique({where:{id:quoteId},select:{totalCents:true,invoice:{select:{status:true,paidCents:true}}}});
+    return !!quote && (quote.totalCents===0 || (quote.invoice?.status==="PAID"&&quote.invoice.paidCents>=quote.totalCents));
+  }
   const invoice = await tx.invoice.findUnique({
     where: { quoteId },
-    include: { quote: { include: { depositRequest: true,booking:{select:{status:true}} } } },
+    include: { quote: { include: { depositRequest: true,booking:{select:{status:true,requestScope:true}} } } },
   });
-  return !!invoice && invoice.createdBy!=="booking-advance" && cleared(invoice);
+  if(!invoice||invoice.quote.booking?.status==="CANCELLED")return false;
+  if(invoice.createdBy==="booking-advance")return invoice.status==="PAID"&&invoice.paidCents===invoice.totalCents&&invoice.quote.booking?.requestScope==="On-site inspection";
+  return cleared(invoice);
 }
 
 export async function startPayment(

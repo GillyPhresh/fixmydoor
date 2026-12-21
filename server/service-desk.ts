@@ -1,3 +1,4 @@
+import { fullQuote, acceptFullQuote } from "./full-quote";
 import {defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
 import {restricted} from "./compliance";
 import type { Express, RequestHandler } from "express";
@@ -15,7 +16,7 @@ import { instant, zoneFor, local } from "../shared/appointment";
 import { settleVerifiedStripeCheckout } from "./stripe-test-settlement";
 type Tx = Prisma.TransactionClient;
 const day = 86400000;
-const services = ["remote", "door-alignment", "furniture-assembly"] as const;
+const services = ["remote", "door-alignment", "furniture-assembly","door-repair","door-installation","entry-door-installation","door-replacement","furniture-repair","home-repairs","property-maintenance","commercial-maintenance"] as const;
 const item = z.object({
   code: z.enum(services),
   cents: z.number().int().min(500).max(500000),
@@ -71,10 +72,10 @@ const offerSchema=item.extend({code:z.enum([...services,"advance"])});
 const preview=z.object({
  visitMode:z.enum(["REMOTE","ONSITE"]),repairType:z.string().min(1).max(160),
  city:z.string().max(150),country:z.string().max(100),serviceProvince:z.string().max(4),serviceFsa:z.string().max(4),currency:z.string().max(12),
- message:z.string().max(4000)
+ requestScope:z.string().max(120).optional(),message:z.string().max(4000)
 }).strict();
-export async function bookingOffer(tx:Tx,b:Pick<Booking,"repairType"> & Partial<Pick<Booking,"visitMode"|"country"|"serviceProvince"|"serviceFsa"|"city"|"currency"|"message"|"id"|"staffAssigned"|"appointmentTime">>){
- if(!billingConfig()?.smallSupplier||b.currency&&b.currency!=="CAD")return;
+export async function bookingOffer(tx:Tx,b:Pick<Booking,"repairType"> & Partial<Pick<Booking,"requestScope"|"visitMode"|"country"|"serviceProvince"|"serviceFsa"|"city"|"currency"|"message"|"id"|"staffAssigned"|"appointmentTime">>){
+ if(b.requestScope==="Quotation request"||!billingConfig()?.smallSupplier||b.currency&&b.currency!=="CAD")return;
  const rates=await catalogue(tx);
  if(b.visitMode==="REMOTE")return rates.find(r=>r.code==="remote"&&r.enabled);
  if(!["CA","CANADA"].includes((b.country||"").trim().toUpperCase())||!bookingCategory(b.repairType)||restricted.test(b.repairType+" "+(b.message||"")))return;
@@ -83,8 +84,12 @@ export async function bookingOffer(tx:Tx,b:Pick<Booking,"repairType"> & Partial<
   !(await ownerSlotProblem(tx,b,b.appointmentTime?new Date(b.appointmentTime):new Date(),!!b.appointmentTime));
  if(assigned==="Richard"&&!owner)return;
  if(!owner&&!(await regionalTechnicians(tx,{province:b.serviceProvince||"",city:b.city||"",fsa:b.serviceFsa||"",category:bookingCategory(b.repairType)},new Date())).length)return;
- return rates.find(r=>r.code!=="remote"&&r.code===b.repairType&&r.enabled)??{
- code:"advance" as const,enabled:true,cents:4900,scope:"Booking deposit · credited to the final invoice / Acompte déduit de la facture finale"
+ const service=b.repairType.trim().toLowerCase().replace(/\s+/g,"-");
+ const code=service==="furniture-installation"?"furniture-assembly":service;
+ const priced=rates.find(r=>r.code!=="remote"&&r.code===code&&r.enabled);
+ if(priced||b.requestScope!=="On-site inspection")return priced;
+ return {
+ code:"advance" as const,enabled:true,cents:4900,scope:"On-site inspection · credited to final invoice / Inspection sur place · acompte déduit de la facture finale"
  };
 }
 async function fixed(tx:Tx,b:Booking){
@@ -144,7 +149,7 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSch
       ...totals,
       customerId,
       bookingId: b.id,
-      notes: current.code==="advance"?"Booking deposit only · prepare final quote for full price":"Fixed service accepted online",
+      notes: current.code==="advance"?"Inspection only · prepare final quote for full price":"Fixed service accepted online",
       status: "ACCEPTED",
       expiresOn: dueOn,
       lines: { create: { ...line, position: 0 } },
@@ -190,11 +195,12 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSch
 const input = z
   .object({
     token: z.string().min(16).max(80),
-    action: z.enum(["view", "buy", "move", "cancel", "refund", "message"]),
+    action: z.enum(["view", "accept", "buy", "move", "cancel", "refund", "message"]),
     date: z.iso.date().optional(),
     start: z.iso.datetime().optional(),
     previous: z.iso.datetime().optional(),
     rate: offerSchema.optional(),
+    quote:z.object({id:z.string().max(100),version:z.number().int(),cents:z.number().int()}).strict().optional(),
     message: z.string().trim().max(500).optional(),
   })
   .strict();
@@ -202,6 +208,11 @@ export async function visit(tx: Tx, data: z.infer<typeof input>) {
   const b = await tx.booking.findUniqueOrThrow({
     where: { customerToken: data.token },
   });
+  if(data.action==="accept"){
+    const offer=await fullQuote(tx,b);
+    if(!offer||!data.quote||offer.id!==data.quote.id||offer.version!==data.quote.version||offer.cents!==data.quote.cents)throw Error();
+    return {pay:await acceptFullQuote(tx,offer,b.customerId!,"guest")};
+  }
   if (data.action === "buy" && !data.rate) throw Error();
   if (data.action === "buy" && data.rate)
     return { pay: await purchase(tx, b, data.rate) };
@@ -353,12 +364,12 @@ export async function visit(tx: Tx, data: z.infer<typeof input>) {
   const invoice = await tx.invoice.findFirst({
     orderBy:{issuedAt:"desc"},
     where: {
-      OR:[{createdBy:{in:["fixed-service","booking-advance","booking-balance"]}},{quote:{customer:{category:"Individual",organization:null,email:b.email},booking:{email:b.email}}}],
+      OR:[{createdBy:{in:["fixed-service","booking-advance","booking-balance","accepted-online"]}},{quote:{customer:{category:"Individual",organization:null,email:b.email},booking:{email:b.email}}}],
       quote: { bookingId: b.id,customerId:b.customerId||"",status:"ACCEPTED" },
       status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] },
     },
   });
-  const authorized=invoice && (["fixed-service","booking-advance","booking-balance"].includes(invoice.createdBy)||await tx.auditEvent.findFirst({where:{id:"guest-pay-"+invoice.id,entityId:invoice.id,action:"GUEST_PAYMENT_EMAIL_APPROVED",metadata:JSON.stringify({addressHash:createHmac("sha256",process.env.SESSION_SECRET!).update(b.email.trim().toLowerCase()).digest("hex")})}}));
+  const authorized=invoice && (["fixed-service","booking-advance","booking-balance","accepted-online"].includes(invoice.createdBy)||await tx.auditEvent.findFirst({where:{id:"guest-pay-"+invoice.id,entityId:invoice.id,action:"GUEST_PAYMENT_EMAIL_APPROVED",metadata:JSON.stringify({addressHash:createHmac("sha256",process.env.SESSION_SECRET!).update(b.email.trim().toLowerCase()).digest("hex")})}}));
   const eta =
     job?.status === "EN_ROUTE"
       ? await tx.auditEvent.findFirst({
@@ -374,6 +385,7 @@ export async function visit(tx: Tx, data: z.infer<typeof input>) {
     end: job?.endsAt,
     eta: eta?.metadata,
     messages,
+    quote: invoice?undefined:await fullQuote(tx,b),
     rate: await fixed(tx, b),
     pay: invoice && authorized && b.status !== "CANCELLED" ? payPath(invoice.id) : undefined,
   };
