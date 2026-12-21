@@ -302,4 +302,4 @@ See [Canadian service prices](CANADIAN-SERVICE-PRICES.md) for the launch amounts
 
 ## One-time Stripe Checkout
 
-Guest and portal invoice Checkout now share the card selection parameter and pinned Stripe version with the test checkout. Retry unpaid invoices through the existing tracking link. Preserve the payment attempt and idempotency key. Verify the hosted amount and unpaid state separately from settlement. Subscription billing retains its own version.
+Guest and portal invoice Checkout now share the card selection parameter and pinned Stripe version with the test checkout. Retry unpaid invoices through the existing tracking link. Preserve the payment attempt. On an idempotency conflict, recover the old response with its original key. Use a versioned retry key only after Stripe confirms the old card parameter was unsupported. Verify the hosted amount and unpaid state separately from settlement. Subscription billing retains its own version.

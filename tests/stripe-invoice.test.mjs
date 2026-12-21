@@ -50,3 +50,27 @@ test("signed live payment is isolated from staging",()=>{
  assertStripeCheckoutMatchesAttempt(event,a);
  assert.throws(()=>assertStripeCheckoutMatchesAttempt(event,{...a,provider:"STRIPE_TEST"}));
 });
+test("only a confirmed legacy parameter rejection permits a stable replacement key",async()=>{
+ const conflict=()=>Response.json({error:{type:"idempotency_error"}},{status:400});
+ for(const original of ["unsupported","created","unknown","mismatch"]){
+  const calls=[];
+  const run=()=>liveCheckout(key,attempt,"INV1","",async(_,o)=>{
+   calls.push(o.headers["Idempotency-Key"]);
+   if(calls.length===1)return conflict();
+   if(calls.length===2){
+    assert.equal(o.body.get("payment_method_types[0]"),"card");
+    if(original==="created")return Response.json(session);
+    if(original==="unknown")return new Response(null,{status:503});
+    if(original==="mismatch")return conflict();
+    return Response.json({error:{type:"invalid_request_error",param:"payment_method_types",message:"The parameter is no longer supported"}},{status:400});
+   }
+   assert.equal(o.body.get("allowed_payment_method_types[0]"),"card");
+   assert.equal(o.body.has("payment_method_types[0]"),false);
+   assert.equal(o.body.get("client_reference_id"),attempt.id);
+   return Response.json(session);
+  },true);
+  if(["unknown","mismatch"].includes(original))await assert.rejects(run);
+  else assert.equal((await run()).id,session.id);
+  assert.deepEqual(calls,["fmd-invoice-a1","fmd-invoice-a1",...(original==="unsupported"?["fmd-invoice-endive-a1"]:[])]);
+ }
+});
