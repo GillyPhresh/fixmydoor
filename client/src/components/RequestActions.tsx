@@ -158,7 +158,7 @@ export function PhoneAlerts() {
               ? "Use a browser that supports Web Push."
               : state === "Unavailable"
                 ? "Push is unavailable here. Check the live management app."
-                : state==="Off"?"Select Enable alerts, allow notifications, then send a test. Repeat on each executive phone.":"Tap a new request notification to review the booking. Enable separately on each device."}
+                : state==="Off"?"Select Enable alerts, allow notifications, then send a test. Repeat on each executive phone.":"Enable on each phone. Richard also receives his Monday overview, daily 5 AM schedule and two-hour preparation alerts."}
         </small>
         {(received||note) && <small role="status">{received?"Test received on this device. If silent, check Focus and system notification settings.":note}</small>}
       </div>
@@ -482,7 +482,7 @@ export function RequestActions({ id }: { id: string }) {
                       </option>
                     ))}
                   </select>
-                  <small>Check the local time at the service address.</small>
+                  <small>Use service-local time. Phone reminders follow the saved appointment automatically.</small>
                 </label>
               </>
             )}

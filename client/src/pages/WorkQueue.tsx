@@ -37,6 +37,10 @@ type Queue = {
   overdue: number;
 };
 const translations: Record<string, string> = {
+  "Check assignment":"Vérifier l’affectation",
+  "Awaiting technician":"En attente du technicien",
+  "Set job schedule":"Planifier l’intervention",
+  "Scheduled visit":"Intervention planifiée",
   "Completed · review invoice": "Travaux terminés · vérifier la facture",
   "Expires within 7 days": "Expire dans les 7 jours",
   "Check existing amounts": "Vérifier les montants existants",
@@ -141,7 +145,7 @@ export default function WorkQueue({
     : (data?.items.filter(r => r.area === area) ?? []);
   const visible = rows.filter(
     r =>
-      (filter === "all" ||
+      (filter === "all" || (filter==="dispatch" && r.key.startsWith("dispatch:")) ||
         (filter === "done"
           ? r.done
           : !r.done &&
@@ -282,6 +286,7 @@ export default function WorkQueue({
             </option>
           )}
           {Object.entries({
+            ...(area==="Team"?{dispatch:t("Dispatch & schedule","Affectations et horaire")}:{}),
             open: t("All open", "En cours"),
             free: t("Unassigned", "Sans responsable"),
             due: t("Due by today", "À faire aujourd’hui"),
@@ -341,6 +346,7 @@ export default function WorkQueue({
                 r.urgent &&
                 t(" · 24+ hours", " · 24 h ou plus")}
             </p>
+            {r.key.startsWith("dispatch:")&&<p>{r.service}</p>}
             <a href={r.href}>
               {t("Open record", "Voir le dossier")}
               <ArrowUpRight size={16} />

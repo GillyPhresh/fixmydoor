@@ -102,7 +102,7 @@ export function ClientBell({
         aria-label={label}
         onClick={() => {
           dialog.current?.showModal();
-          if (!technician) void action("check");
+          void action("check");
         }}
       >
         <Bell size={20} />
@@ -121,10 +121,10 @@ export function ClientBell({
           <a href="#portal-work" onClick={() => dialog.current?.close()}>
             {t("Review assigned work", "Voir les missions")}
           </a>
-        ) : (
+        ) : null}
           <>
             <p>
-              {token
+              {technician ? t("Automatic reminders for accepted, scheduled jobs.","Rappels automatiques pour les interventions acceptées et planifiées.") : token
                 ? t(
                     "Get updates for this request on this device.",
                     "Recevez les mises à jour de cette demande sur cet appareil."
@@ -143,9 +143,9 @@ export function ClientBell({
                 ? t("Turn off phone alerts", "Désactiver les notifications")
                 : t("Enable phone alerts", "Activer les notifications")}
             </button>
+            <p>{t("Monday overview and daily alerts at 5 AM, plus a reminder two hours before each appointment. Times are local to the service address.","Aperçu du lundi et rappels quotidiens à 5 h, puis deux heures avant chaque rendez-vous, à l’heure du lieu de service.")}</p>
             <p role="status">{busy ? t("Connecting…", "Connexion…") : info}</p>
           </>
-        )}
       </dialog>
     </span>
   );

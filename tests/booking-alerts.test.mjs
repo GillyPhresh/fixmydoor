@@ -161,3 +161,23 @@ test("visit warnings use the service date and exact preparation window",()=>{
  assert.deepEqual(visitWarnings({...row,start:null,staff:null},now),["due","staff","time"]);
  assert.deepEqual(visitWarnings({...row,status:"COMPLETED",zone:"America/Toronto"},now),["late"]);
 });
+
+test("weekly, morning and preparation pushes use separate wording and role-specific links",async()=>{
+ const listeners={};let task,notification,opened;
+ const self={location:{origin:"https://www.fixmydoor.ca"},clients:{matchAll:async()=>[],openWindow:async url=>opened=url},addEventListener:(k,f)=>listeners[k]=f,registration:{showNotification:async(_,options)=>notification=options}};
+ vm.runInNewContext(fs.readFileSync("client/public/sw.js","utf8"),{self,URL});
+ const waitUntil=p=>task=p;
+ for(const [role,period,body,url] of [
+ ["owner","week",/this week/,"/admin?tab=visits&schedule=week"],
+ ["owner","day",/today/,"/admin?tab=visits"],
+ ["owner","prepare",/Start preparing/,"/admin?tab=jobs&booking=abc"],
+ ["tech","prepare",/tools/,"/portal#visit-abc"],
+ ["tech","week",/this week/,"/portal#portal-work"],
+ ["customer","prepare",/your visit/,"/portal#portal-bookings"],
+ ["guest","day",/today/,"/api/client-push/open/"+"a".repeat(64)]]){
+ listeners.push({data:{json:()=>({period,role,booking:period==="prepare"?"abc":undefined,guest:role==="guest"?"a".repeat(64):undefined,time:"7 AM",count:2})},waitUntil});
+ await task;assert.match(notification.body,body);
+ listeners.notificationclick({notification:{...notification,close(){}},waitUntil});await task;
+ assert.equal(opened,self.location.origin+url);
+ }
+});

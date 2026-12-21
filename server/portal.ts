@@ -314,7 +314,7 @@ export function registerPortal(
 
   portal.post("/push",authLimit,safeRoute(async(req,res)=>{
     const a=await accountFor(req);
-    if(!a||!live()||a.kind==="TECHNICIAN"){res.sendStatus(403);return}
+    if(!a||!live()||(a.kind==="TECHNICIAN"&&a.technician?.status!=="APPROVED")){res.sendStatus(403);return}
     await registerClient(req,res,{accountId:a.id,credentialVersion:a.credentialVersion},validEndpoint);
   }));
   portal.post("/jobs/:id/receipt",safeRoute(async(req,res)=>{

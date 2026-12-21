@@ -2508,15 +2508,10 @@ async function startServer() {
         const appointmentTime = cleanOptionalText(update.appointmentTime, 160);
         updateData.appointmentTime = appointmentTime;
 
-        if (appointmentTime && !("reminderAt" in update) && (!(existingBooking as any).reminderAt || (appointmentTime!==existingBooking.appointmentTime && existingBooking.reminderWindow==="2 hours before appointment"))) {
-          const autoReminderAt = getTwoHourAppointmentReminderAt(appointmentTime);
-          if (autoReminderAt) {
-            updateData.reminderAt = autoReminderAt;
-            updateData.reminderWindow = "2 hours before appointment";
-            updateData.reminderNote = buildDefaultAppointmentReminderNote({ repairType: existingBooking.repairType });
-            updateData.reminderSentAt = null;
-          }
-        }
+        updateData.reminderAt=appointmentTime?getTwoHourAppointmentReminderAt(appointmentTime)||null:null;
+        updateData.reminderWindow=appointmentTime?"2 hours before appointment":null;
+        updateData.reminderNote=appointmentTime?buildDefaultAppointmentReminderNote({repairType:existingBooking.repairType}):null;
+        if(appointmentTime!==existingBooking.appointmentTime)updateData.reminderSentAt=null;
       }
       if ("quoteAmount" in update) updateData.quoteAmount = cleanOptionalText(update.quoteAmount, 80);
       if ("quoteNotes" in update) updateData.quoteNotes = cleanOptionalText(update.quoteNotes, 1000);
@@ -2524,15 +2519,6 @@ async function startServer() {
       if ("paymentStatus" in update) updateData.paymentStatus = cleanOptionalText(update.paymentStatus, 80);
       if ("staffAssigned" in update) updateData.staffAssigned = cleanOptionalText(update.staffAssigned, 120);
       if ("adminNotes" in update) updateData.adminNotes = cleanOptionalText(update.adminNotes, 1000);
-      if ("reminderAt" in update) {
-        const reminderAt = cleanOptionalText(update.reminderAt, 160);
-        updateData.reminderAt = reminderAt;
-        if (reminderAt !== (existingBooking as any).reminderAt) {
-          updateData.reminderSentAt = null;
-        }
-      }
-      if ("reminderWindow" in update) updateData.reminderWindow = cleanOptionalText(update.reminderWindow, 80);
-      if ("reminderNote" in update) updateData.reminderNote = cleanOptionalText(update.reminderNote, 400);
       const requestedEmailOptOut = "emailOptOut" in update ? update.emailOptOut === true : undefined;
 
       let conflict="The request changed. Refresh and try again.";

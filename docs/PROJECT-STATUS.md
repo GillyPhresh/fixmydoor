@@ -1,5 +1,9 @@
 # Engineering status
 
+## Batch K · Dispatch and automatic appointment reminders
+
+Work queue → Technicians → Dispatch & schedule shows assignment checks, technician responses and scheduled visits with local time. Live service checks appointments every 30 seconds. Monday at 05:00 covers the remaining Monday–Sunday schedule, each day at 05:00 covers that day, and preparation runs two hours before each visit. Summaries group by recipient and service time zone. The 15-minute sending window limits late alerts and permits retries. No manual timer is needed. Each device must enable push. Richard receives owner-assigned bookings, eligible approved technicians receive accepted scheduled assignments, and opted-in clients receive confirmed booking reminders. Existing email reminders stay separate. Test with synthetic registrations and a fake sender. Provider acceptance and device receipt are separate.
+
 ## Batch J · Payment review
 
 Management → Payment review (/admin?tab=payments) lists CAD invoices in issued, partially paid and paid states. Deposit coverage uses recorded invoice payments against the agreed deposit and UTC due date. Deposit totals are included in invoice balances. Discrepancies flag mismatched recorded amounts, status conflicts, duplicate pending sessions or pending sessions on settled invoices, and invalid deposit amounts. Negative payment entries are credits. The refunds filter includes credits or attempts with recorded refunds. Billing history shows queue creation, attempts and provider acceptance where recorded. Failed or skipped notices may have been superseded. This view reads local records only and never retries a payment or message.

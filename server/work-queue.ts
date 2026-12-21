@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "./prisma";
 import { createHash } from "node:crypto";
 
-import { local } from "../shared/appointment";
+import { local,zoneFor } from "../shared/appointment";
 
 export function quoteStage(
   status: string,
@@ -196,6 +196,25 @@ export async function workQueue(
       urgent: late,
       href: "/admin/commercial#invoice/" + i.id,
     });
+  }
+  const jobs=await db.job.findMany({
+    where:{status:{in:["READY","ASSIGNED","SCHEDULED"]}},
+    select:{id:true,version:true,quoteId:true,reference:true,status:true,city:true,province:true,technicianId:true,technicianResponse:true,technicianResponseDueAt:true,startsAt:true,technician:{select:{name:true,status:true}},quote:{select:{booking:{select:{timeZone:true,status:true}}}}}
+  });
+  for(const j of jobs){
+    if(j.quote.booking&&["COMPLETED","CANCELLED"].includes(j.quote.booking.status))continue;
+    const assigned=j.technician?.status==="APPROVED";
+    const accepted=assigned&&j.technicianResponse==="ACCEPTED";
+    const scheduled=accepted&&j.status==="SCHEDULED"&&!!j.startsAt;
+    const at=scheduled?j.startsAt:accepted?null:j.technicianResponseDueAt;
+    const zone=zoneFor(j.province,j.quote.booking?.timeZone||undefined);
+    const when=at?local(at,zone):"";
+    const reason=!assigned?"Check assignment":!accepted?"Awaiting technician":!scheduled?"Set job schedule":"Scheduled visit";
+    items.push({area:"Team",key:"dispatch:"+j.id+":"+j.version,
+      name:j.reference+" · "+(j.technician?.name||j.city),reason,
+      service:when?when.slice(11)+" · "+zone:j.city,city:j.city,
+      date:when.slice(0,10)||undefined,urgent:!assigned||!!(at&&+at<=+now),
+      href:"/admin/commercial#delivery/"+encodeURIComponent(j.quoteId)});
   }
   const applications = await db.technicianApplication.findMany({
     where: { status: { in: ["NEW", "SCREENING", "INTERVIEW", "ONBOARDING"] } },

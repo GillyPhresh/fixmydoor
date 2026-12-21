@@ -34,7 +34,7 @@ export default function Visits() {
     [busy, setBusy] = useState(true),
     [error, setError] = useState(false),
     [query, search] = useState(""),
-    [view, show] = useState(0);
+    [view, show] = useState(() => new URLSearchParams(window.location.search).get("schedule") === "week" ? 6 : 0);
   const [day, setDay] = useState(() =>
     local(new Date(), "America/Toronto").slice(0, 10)
   );
@@ -125,6 +125,11 @@ export default function Visits() {
     rows.filter(r => done(r) && closed(r)),
     rows.filter(r => warnings.get(r.id)?.length),
     rows.filter(r => Object.keys(r.followups).length),
+    rows.filter(r => {
+      if (done(r) || !r.wall || !r.start || r.start <= +now) return false;
+      const today = new Date(local(now, r.zone).slice(0, 10));
+      return Date.parse(r.wall.slice(0, 10)) < +today + (7 - (today.getUTCDay() + 6) % 7) * 86400000;
+    }),
   ];
   const list = groups[view]
     .filter(r =>
@@ -146,7 +151,7 @@ export default function Visits() {
         .includes(query.trim().toLowerCase())
     )
     .sort((a, b) =>
-      view >= 4
+      view === 6 ? (a.start ?? 0) - (b.start ?? 0) : view >= 4
         ? due(a).localeCompare(due(b)) ||
           (a.wall || "").localeCompare(b.wall || "")
         : (view >= 2 ? -1 : 1) * (a.wall || "").localeCompare(b.wall || "")
@@ -189,6 +194,7 @@ export default function Visits() {
           t("Reviewed", "Vérifiées"),
           t("Attention", "Alertes"),
           t("Follow-ups", "Suivis"),
+          t("This week", "Cette semaine"),
         ].map((label, i) => (
           <button key={i} aria-pressed={view === i} onClick={() => show(i)}>
             {label} · {groups[i].length}

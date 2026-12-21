@@ -2956,72 +2956,7 @@ export default function Admin() {
                                     className="mt-1 bg-white"
                                   />
                                 </div>
-                                <div className="min-w-0 rounded-2xl border border-rose-100 bg-[#fff7f0] p-3 lg:row-span-3">
-                                  <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-start">
-                                    <div className="min-w-0">
-                                      <Label htmlFor={`reminder-${booking.id}`}>Admin Job Reminder</Label>
-                                      <p className="mt-1 text-[0.68rem] leading-relaxed text-muted-foreground">
-                                        Choose the appointment first. The reminder is recalculated for 2 hours before that visit so the timing stays correct.
-                                      </p>
-                                    </div>
-                                    {bookingDraft.reminderAt && (
-                                      <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[0.68rem]" onClick={() => setBookingDraft((draft) => ({ ...draft, reminderAt: "", reminderNote: "", reminderWindow: "At selected time" }))}>
-                                        Clear
-                                      </Button>
-                                    )}
-                                  </div>
-                                  <details className="mt-2 rounded-xl bg-white/80 px-3 py-2 text-[0.68rem] leading-relaxed text-muted-foreground">
-                                    <summary className="cursor-pointer font-black text-rose-700">How this reminder works</summary>
-                                    <div className="mt-2 grid gap-1">
-                                      {reminderHelpSteps.map((step, index) => (
-                                        <p key={step}><strong className="text-rose-700">{index + 1}.</strong> {step}</p>
-                                      ))}
-                                    </div>
-                                    <div className="mt-2 grid gap-1 border-t border-rose-100 pt-2">
-                                      <p className="font-black text-rose-700">Reminder type meanings</p>
-                                      {reminderTypeDescriptions.map(([label, description]) => (
-                                        <p key={label}><strong className="text-foreground">{label}:</strong> {description}</p>
-                                      ))}
-                                    </div>
-                                  </details>
-                                  <div className="mt-2 grid gap-2">
-                                    <div>
-                                      <Label className="text-[0.7rem]">Reminder Time</Label>
-                                      <Input
-                                        id={`reminder-${booking.id}`}
-                                        type="datetime-local"
-                                        value={toDateTimeLocalInputValue(bookingDraft.reminderAt)}
-                                        onChange={(event) => setBookingDraft((draft) => ({ ...draft, reminderAt: toIsoDateTimeInputValue(event.target.value) }))}
-                                        className="mt-1 bg-white"
-                                      />
-                                    </div>
-                                    <div className="grid gap-2 sm:grid-cols-2">
-                                      <div>
-                                        <Label className="text-[0.7rem]">Reminder Type</Label>
-                                        <Select value={bookingDraft.reminderWindow || "At selected time"} onValueChange={(value) => setBookingDraft((draft) => applyReminderWindowToDraft(draft, value, booking.repairType))}>
-                                          <SelectTrigger className="mt-1 bg-white"><SelectValue /></SelectTrigger>
-                                          <SelectContent>
-                                            {reminderWindowOptions.map((option) => (
-                                              <SelectItem key={option} value={option}>{option}</SelectItem>
-                                            ))}
-                                          </SelectContent>
-                                        </Select>
-                                      </div>
-                                      <div className="sm:col-span-2">
-                                        <Label className="text-[0.7rem]">Reminder Message</Label>
-                                        <Textarea
-                                          value={bookingDraft.reminderNote || ""}
-                                          onChange={(event) => setBookingDraft((draft) => ({ ...draft, reminderNote: event.target.value }))}
-                                          placeholder="Reminder message"
-                                          className="mt-1 min-h-[76px] resize-y bg-white text-xs leading-relaxed"
-                                        />
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <p className="mt-2 text-[0.68rem] leading-relaxed text-muted-foreground">
-                                    This reminder is only for admin. It helps you prepare before the job and avoid forgetting the customer.
-                                  </p>
-                                </div>
+<div className="rounded-xl bg-orange-50 p-3 text-sm"><strong>Automatic reminders</strong><p>Assigned staff get a weekly schedule on Monday, a daily schedule at 5 AM and a preparation alert two hours before each visit. Enable phone alerts once per device.</p></div>
                                 <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                                   <div className="rounded-xl border border-primary/10 bg-[#fffaf2] p-3">
                                     <Label>Quote Amount</Label>
@@ -3494,66 +3429,7 @@ export default function Admin() {
                                           onChange={(event) => setBookingDraft((draft) => applyAppointmentToDraft(draft, event.target.value, selectedBooking.repairType))}
                                         />
                                       </div>
-                                      <div className="min-w-0 rounded-2xl border border-rose-100 bg-[#fff7f0] p-3 lg:row-span-3">
-                                        <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
-                                          <div className="min-w-0">
-                                            <Label>Admin Job Reminder</Label>
-                                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                                              Choose the appointment first, then select the reminder type. The dashboard updates the reminder time and message for you.
-                                            </p>
-                                          </div>
-                                          {bookingDraft.reminderAt && (
-                                            <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" onClick={() => setBookingDraft((draft) => ({ ...draft, reminderAt: "", reminderNote: "", reminderWindow: "At selected time" }))}>
-                                              Clear Reminder
-                                            </Button>
-                                          )}
-                                        </div>
-                                        <details className="mt-2 rounded-xl bg-white/80 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                                          <summary className="cursor-pointer font-black text-rose-700">How this reminder works</summary>
-                                          <div className="mt-2 grid gap-1">
-                                            {reminderHelpSteps.map((step, index) => (
-                                              <p key={step}><strong className="text-rose-700">{index + 1}.</strong> {step}</p>
-                                            ))}
-                                          </div>
-                                          <div className="mt-2 grid gap-1 border-t border-rose-100 pt-2">
-                                            <p className="font-black text-rose-700">Reminder type meanings</p>
-                                            {reminderTypeDescriptions.map(([label, description]) => (
-                                              <p key={label}><strong className="text-foreground">{label}:</strong> {description}</p>
-                                            ))}
-                                          </div>
-                                        </details>
-                                        <div className="mt-3 grid gap-3">
-                                          <div>
-                                            <Label className="text-xs">Reminder Time</Label>
-                                            <Input
-                                              type="datetime-local"
-                                              value={toDateTimeLocalInputValue(bookingDraft.reminderAt)}
-                                              onChange={(event) => setBookingDraft((draft) => ({ ...draft, reminderAt: toIsoDateTimeInputValue(event.target.value) }))}
-                                              className="mt-1 bg-white"
-                                            />
-                                          </div>
-                                          <div>
-                                            <Label className="text-xs">Reminder Type</Label>
-                                            <Select value={bookingDraft.reminderWindow || "At selected time"} onValueChange={(value) => setBookingDraft((draft) => applyReminderWindowToDraft(draft, value, selectedBooking.repairType))}>
-                                              <SelectTrigger className="mt-1 bg-white"><SelectValue /></SelectTrigger>
-                                              <SelectContent>
-                                                {reminderWindowOptions.map((option) => (
-                                                  <SelectItem key={option} value={option}>{option}</SelectItem>
-                                                ))}
-                                              </SelectContent>
-                                            </Select>
-                                          </div>
-                                          <div>
-                                            <Label className="text-xs">Reminder Message</Label>
-                                            <Textarea
-                                              value={bookingDraft.reminderNote || ""}
-                                              onChange={(event) => setBookingDraft((draft) => ({ ...draft, reminderNote: event.target.value }))}
-                                              placeholder="Example: Job starts soon. Check customer details, route, tools, and parts."
-                                              className="mt-1 min-h-[88px] resize-y bg-white text-sm leading-relaxed"
-                                            />
-                                          </div>
-                                        </div>
-                                      </div>
+<div className="rounded-xl bg-orange-50 p-3 text-sm"><strong>Automatic reminders</strong><p>Assigned staff get a weekly schedule on Monday, a daily schedule at 5 AM and a preparation alert two hours before each visit. Enable phone alerts once per device.</p></div>
                                       <div className="min-w-0 rounded-xl border border-primary/10 bg-[#fffaf2] p-3">
                                         <Label>Quote Amount</Label>
                                         <Input

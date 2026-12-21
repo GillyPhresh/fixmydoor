@@ -183,8 +183,10 @@ export default function Portal() {
   }, [account, ready, language, organizationId, loadDashboard]);
 
   useEffect(()=>{
-    if(!ready || !account || window.location.hash!=="#portal-invoices")return;
-    document.getElementById("portal-invoices")?.scrollIntoView();
+    const target = window.location.hash.slice(1);
+    if (!ready || !account || !/^(portal-work|portal-bookings|portal-invoices|visit-[a-zA-Z0-9_-]{1,50})$/.test(target)) return;
+    document.getElementById(target)?.scrollIntoView();
+    if (target !== "portal-invoices") return;
     if(new URLSearchParams(window.location.search).get("payment")!=="return")return;
     const timers=[2000,6000,15000].map(delay=>setTimeout(()=>void loadDashboard(account,organizationId),delay));
     return ()=>timers.forEach(clearTimeout);

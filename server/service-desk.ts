@@ -293,7 +293,9 @@ export async function visit(tx: Tx, data: z.infer<typeof input>) {
           appointmentTime: data.start,
           timeZone: zone,
           preferredDate: data.date,
-          reminderAt: null,
+          reminderAt: new Date(Date.parse(data.start)-7200000).toISOString(),
+          reminderWindow:"2 hours before appointment",
+          reminderNote:"Prepare for your upcoming appointment.",
           reminderSentAt: null,
         },
       });

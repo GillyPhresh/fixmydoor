@@ -89,20 +89,28 @@ function requestUrl(id){
  return typeof id==="string"&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"/admin?tab=jobs&booking="+encodeURIComponent(id):"/admin";
 }
 self.addEventListener("push",event=>{
- let id,notice,proof,client,status,guest,kind;
- try{({booking:id,notice,proof,client,status,guest,kind}=event.data.json())}catch{}
+ let id,notice,proof,client,status,guest,kind,period,role,time,count;
+ try{({booking:id,notice,proof,client,status,guest,kind,period,role,time,count}=event.data.json())}catch{}
+ const automatic=["week","day","prepare"].includes(period)&&["owner","guest","customer","tech"].includes(role);
+ const staff=role==="owner"||role==="tech";
+ const fr=self.navigator?.language?.startsWith("fr");
+ const agenda=fr?(staff?"Interventions":"Rendez-vous"):(staff?"Jobs":"Appointments");
+ const message=period==="week"?(fr?agenda+" cette semaine : "+count+". Premier horaire : "+time+".":agenda+" this week: "+count+". First: "+time+". Review your schedule."):
+ period==="day"?(fr?agenda+" aujourd’hui : "+count+". Prochain horaire : "+time+".":agenda+" today: "+count+". Next: "+time+". Check today's schedule."):
+ staff?(fr?"Intervention dans environ 2 h ("+time+"). Préparez vos outils et votre trajet.":"Job in about 2 hours ("+time+"). Start preparing your tools and route."):
+ (fr?"Votre rendez-vous approche ("+time+"). Préparez-vous pour la visite.":"Your appointment is in about 2 hours ("+time+"). Please get ready for your visit.");
  const clientBody=kind==="reminder"?"Upcoming appointment reminder.":({PENDING:"Your service request was received.",CONFIRMED:"Your appointment is confirmed.",IN_PROGRESS:"Your service is in progress.",COMPLETED:"Your service is complete.",CANCELLED:"Your booking was cancelled."})[status]||"Your service request was updated.";
  const booking=requestUrl(id)!=="/admin";
  event.waitUntil((async()=>{
  await self.registration.showNotification("FixMyDoor Services",{
-  body:client?clientBody:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
+  body:automatic?message:client?clientBody:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
   badge:"/icons/fixmydoor-app-96.png",silent:false,
-  icon:"/icons/fixmydoor-app-192.png",tag:client?"client-"+notice:booking?"request-"+id:"test",data:{id,client,guest}
+  icon:"/icons/fixmydoor-app-192.png",tag:automatic?"appointment-"+notice:client?"client-"+notice:booking?"request-"+id:"test",data:{id,client,guest,role,period}
  });
- if((booking||client)&&/^[a-f0-9]{64}$/.test(notice)&&/^[a-f0-9]{64}$/.test(proof)){
+ if((automatic||booking||client)&&/^[a-f0-9]{64}$/.test(notice)&&/^[a-f0-9]{64}$/.test(proof)){
    try{await fetch("/api/push/received",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({notice,proof})})}catch{}
  }
- if(!booking&&!client){
+ if(!automatic&&!booking&&!client){
    for(const tab of await self.clients.matchAll({type:"window",includeUncontrolled:true})){
      if(new URL(tab.url).pathname.startsWith("/admin"))tab.postMessage({type:"FMD_TEST_RECEIVED"});
    }
@@ -111,8 +119,8 @@ self.addEventListener("push",event=>{
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
- const {client,guest}=event.notification.data||{};
- const url=new URL(client?(guest&&/^[a-f0-9]{64}$/.test(guest)?"/api/client-push/open/"+guest:"/portal#portal-bookings"):requestUrl(event.notification.data?.id),self.location.origin);
+ const {client,guest,role,period,id}=event.notification.data||{};
+ const url=new URL(role==="owner"&&period!=="prepare"?"/admin?tab=visits"+(period==="week"?"&schedule=week":""):role==="tech"?"/portal#"+(id&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"visit-"+id:"portal-work"):client||role==="guest"||role==="customer"?(guest&&/^[a-f0-9]{64}$/.test(guest)?"/api/client-push/open/"+guest:"/portal#portal-bookings"):requestUrl(event.notification.data?.id),self.location.origin);
  event.waitUntil((async()=>{
  const tabs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
  const same=tabs.find(t=>t.url===url.href);

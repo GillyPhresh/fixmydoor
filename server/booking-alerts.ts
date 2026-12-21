@@ -1,3 +1,4 @@
+import {runReminders} from "./appointment-push";
 import { nearbyOwnerArea } from "./montreal";
 import { registerClient, queueClient, eligible } from "./client-alerts";
 import { createRequire } from "node:module";
@@ -252,6 +253,7 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
             id: notice,
             OR: [
               { status: "EXEC_PUSH" },
+              { status: { startsWith:"AUTO_PUSH_" } },
               { status: { startsWith: "CLIENT_PUSH:" } },
             ],
             attempts: { gt: 0 },
@@ -361,6 +363,39 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
       next(e);
     }
   });
+  if(live()){
+    let running=false;
+    async function automatic(){
+      if(running)return;
+      running=true;
+      try{
+        await runReminders(new Date(),async(device,g,id,guest)=>{
+          const vapid=keys();
+          const TTL=Math.floor((g.expires-Date.now())/1000);
+          if(!vapid||!validEndpoint(device.endpoint)||TTL<=0)return false;
+          try{
+            await push.sendNotification({endpoint:device.endpoint,keys:JSON.parse(device.keys)},JSON.stringify({
+              period:g.period,role:g.role,count:g.count,guest,
+              booking:g.period==="prepare"?g.id:undefined,
+              time:new Date(g.start).toLocaleString("en-CA",{timeZone:g.zone,weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"}),
+              notice:id,proof:receipt(id,vapid.privateKey)
+            }),{TTL,urgency:"high",timeout:9000,vapidDetails:{subject:"mailto:booking@fixmydoor.ca",...vapid}});
+            return true;
+          }catch(e:any){
+            if([404,410].includes(e.statusCode)){
+              const where={endpoint:device.endpoint,keys:device.keys};
+              await prisma.clientDevice.deleteMany({where});
+              await prisma.managementDevice.deleteMany({where});
+            }
+            return false;
+          }
+        });
+      }catch{console.warn("Automatic appointment push deferred")}
+      finally{running=false}
+    }
+    setInterval(automatic,30000).unref();
+    void automatic();
+  }
   if (!isStagingMode)
     setInterval(
       () => flush().catch(() => console.warn("Booking email retry deferred")),
@@ -461,7 +496,7 @@ export async function handleNotice(id: string) {
     row.email?.trim() &&
     !isStagingMode
   ) {
-    if (live())
+    if (live()&&!reminder)
       await queueClient(row, job.status + ":" + job.id).catch(() =>
         console.warn("Client notification queue unavailable")
       );
