@@ -1,3 +1,4 @@
+import {progress,history as rewardHistory,request as claimBenefit,decide,requestBenefit,decideBenefit} from "./rewards";
 import {registerClient} from "./client-alerts";
 import {retryClientEmail,live,validEndpoint} from "./booking-alerts";
 import {defaultStaff} from "./montreal";
@@ -541,8 +542,23 @@ export function registerPortal(
     deny(a&&a.kind!=="TECHNICIAN","Sign in with a billing account.");
     const scope=await activeScope(a,org);
     deny(["CUSTOMER","ORG_ADMIN","BILLING"].includes(scope.role),"Billing access required.");
-    return {owner:scope.customerId,actor:a.id,back:returnUrl(scope.organizationId)};
+    return {owner:scope.customerId,actor:a.id,role:scope.role,back:returnUrl(scope.organizationId)};
   };
+  portal.get("/rewards",safeRoute(async(req,res)=>{
+    const {owner,role}=await planScope(req,z.string().max(100).optional().parse(req.query.org));
+    deny(role!=="BILLING","Customer or organization administrator required.");
+    const benefits=await progress(prisma,owner);
+    const claims=(await rewardHistory(prisma,owner)).map(({customer,...r})=>r);
+    res.json({...benefits,claims});
+  }));
+  portal.post("/rewards",planLimit,safeRoute(async(req,res)=>{
+    const {owner,actor,role}=await planScope(req,z.string().max(100).optional().parse(req.query.org));
+    deny(role!=="BILLING","Customer or organization administrator required.");
+    const input=requestBenefit.safeParse(req.body);
+    if(!req.is("application/json")||!input.success)return void res.sendStatus(400);
+    const ok=await prisma.$transaction(db=>claimBenefit(db,owner,actor,input.data)).catch(e=>{if(e.code==="P2002")return false;throw e});
+    res.sendStatus(ok?201:409);
+  }));
   portal.get("/membership",safeRoute(async(req,res)=>{
     const {owner}=await planScope(req,z.string().max(100).optional().parse(req.query.org));
     const row=await prisma.planMembership.findUnique({where:{slot:owner}});
@@ -861,6 +877,17 @@ export function registerPortal(
   const admin = express.Router();
   app.use("/api/admin/portal", admin);
   admin.use((_req, res, next) => { privateJson(res); next(); }, requireAdmin);
+  admin.get("/rewards",safeRoute(async(_req,res)=>{
+    const rows=await rewardHistory(prisma);
+    const customers=await prisma.customer.findMany({where:{id:{in:rows.map(r=>r.customer)}},select:{id:true,name:true}});
+    res.json(rows.map(r=>({...r,name:customers.find(c=>c.id===r.customer)?.name})));
+  }));
+  admin.post("/rewards",safeRoute(async(req,res)=>{
+    const input=decideBenefit.safeParse(req.body);
+    if(!req.is("application/json")||!input.success)return void res.sendStatus(400);
+    const ok=await prisma.$transaction(db=>decide(db,String(req.session.adminId),input.data)).catch(e=>{if(e.code==="P2002")return false;throw e});
+    res.sendStatus(ok?204:409);
+  }));
 
   admin.get("/directory", safeRoute(async (_req, res) => {
     const [customers, technicians, organizations, accounts] = await Promise.all([

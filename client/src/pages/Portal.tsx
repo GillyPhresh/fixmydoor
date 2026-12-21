@@ -1,3 +1,4 @@
+import {Rewards} from "../components/Rewards";
 import {Statement,type Entry} from "../components/Statement";
 import {ClientBell} from "../components/ClientBell";
 import {preferred} from "../components/bookingDates";
@@ -434,6 +435,7 @@ export default function Portal() {
           {(dashboard.invoices || []).length ? <div className="portal-stack">
             {dashboard.invoices?.map(invoice => <InvoiceCard organizationId={organizationId} key={invoice.id} invoice={invoice} t={t} customer={dashboard.customer?.name ?? ""} />)}
           </div> : <p className="portal-empty">{t("No invoices to display.")}</p>}
+          {role==="ORG_ADMIN"&&<Rewards key={organizationId} org={organizationId} fr={locale==="fr"}/>}
           {["CUSTOMER","ORG_ADMIN","BILLING"].includes(role)&&<Membership key={organizationId} org={organizationId}/> }
         </Card>
         <Card id="portal-history" title={t("Service history")}>

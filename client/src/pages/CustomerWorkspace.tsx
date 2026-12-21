@@ -1,3 +1,4 @@
+import {Rewards} from "../components/Rewards";
 import InstallApp from "../components/InstallApp";
 import {Visit} from "./Visit";
 import {VisitActions} from "./VisitActions";
@@ -24,7 +25,7 @@ import {
   Search,
   Wrench,
   Video,
-  Zap,
+  Zap,Gift,
   ChevronRight,
   Bell,
   Wallet,
@@ -57,6 +58,7 @@ const destinations = [
   ["history", "Service history", "Historique", History],
   ["properties", "Saved addresses", "Adresses", MapPin],
   ["contact-profile", "My profile", "Mon profil", UserRound],
+  ["rewards","My rewards","Mes avantages",Gift],
   ["support", "Help & support", "Assistance", Headphones],
 ] as const;
 const target = (id: string) => "#portal-" + id;
@@ -295,7 +297,7 @@ export default function CustomerWorkspace({
             {o.name}
           </button>
         ))}
-        <InstallApp fr={locale==="fr"}/>{data.referral&&<details><summary>{l("Refer a friend","Recommander à un proche")}</summary><label>{l("Share this booking link","Partagez ce lien")}<input style={{width:"100%",color:"#44210c",background:"white",padding:10}} readOnly onFocus={e=>e.target.select()} value={location.origin+"/request-a-repair?ref="+data.referral+(locale==="fr"?"&lang=fr":"")}/></label></details>}
+        <InstallApp fr={locale==="fr"}/>
         <button onClick={logout}>
           <LogOut />
           {translate("Sign out")}
@@ -306,6 +308,7 @@ export default function CustomerWorkspace({
         {error && <p role="alert">{error}</p>}
         {overview ? (
           <>
+            <a className="cw-btn" href="#portal-rewards"><Gift size={18}/> {l("Rewards & referrals","Avantages et parrainage")} →</a>
             {quotes.some(q=>q.status==="SENT"&&q.createdAt&&Date.parse(q.createdAt)<=Date.now()-72*3600000&&q.expiresOn>=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Toronto"}))&&<a className="cw-button" href={target("quotes")}>{l("A quote is waiting for your reply","Un devis attend votre réponse")} →</a>}
             {jobs.filter(j=>j.status==="COMPLETED"&&!data.receipts?.includes(j.id)).slice(0,1).map(j=><a className="cw-button" key={j.id} href={target("job/"+j.id)}>{l("Rate your completed service","Évaluez le service terminé")} · {j.reference} →</a>)}
             <section className="cw-hero portal-hero">
@@ -552,7 +555,7 @@ export default function CustomerWorkspace({
                 </p>
                 <a href="/contact">{l("Contact Support", "Nous contacter")}</a>
               </article>
-            ) : (
+            ) : page==="rewards" ? <Rewards fr={locale==="fr"}/> : (
               panel || (
                 <article>
                   <h1>

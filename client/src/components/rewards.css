@@ -1,0 +1,115 @@
+.rewards {
+  max-width: 1120px;
+  margin: 0 auto;
+  color: #402316;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.rewards header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rewards header h2 {
+  font-size: clamp(22px, 4vw, 31px);
+  line-height: 1.15;
+  margin-right: auto;
+}
+.rewards .reward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  align-items: start;
+}
+.rewards .reward-grid article {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: clamp(13px, 2vw, 22px);
+  border-radius: 16px;
+  background: #fffcf7;
+  border: 1px solid #ecd7bf;
+  box-shadow: 0 4px 15px #56240009;
+}
+.rewards article > * {
+  min-width: 0;
+}
+.rewards article svg {
+  color: #b34708;
+  width: 28px;
+  height: 28px;
+}
+.rewards p {
+  line-height: 1.5;
+  margin-block: 10px;
+  white-space: pre-line;
+}
+.rewards article h3 {
+  font-size: 19px;
+  margin: 0;
+}
+.rewards article strong {
+  color: #843407;
+  font-size: 17px;
+}
+.rewards progress {
+  width: 100%;
+  accent-color: #b83f09;
+}
+.rewards .reward-grid label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.rewards :is(button, select, textarea, input, a) {
+  font-size: 16px;
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+}
+.rewards :is(input, select, textarea) {
+  background: white;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #cbb19e;
+  border-radius: 9px;
+  color: #402316;
+}
+.rewards textarea {
+  min-height: 118px;
+}
+.rewards a {
+  display: flex;
+  align-items: center;
+  color: #943108;
+  text-decoration: underline;
+}
+.rewards button {
+  background: #a83405;
+  border: 1px solid transparent;
+  color: white;
+  padding: 9px 13px;
+  border-radius: 10px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: normal;
+}
+.rewards header button,
+.rewards button[value="declined"] {
+  background: white;
+  color: #703509;
+  border-color: #d8b294;
+}
+.rewards form {
+  display: grid;
+  gap: 8px;
+}
+.rewards button:disabled {
+  opacity: 0.6;
+}
+.rewards :focus-visible {
+  outline: 3px solid #be5c0c;
+  outline-offset: 2px;
+}
