@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { jobTechnicians } from "./regions";
 import { createHash } from "node:crypto";
 import { prisma } from "./prisma";
@@ -67,7 +68,11 @@ export function reminderGroups(visits: Visit[], now: Date) {
   }
   return [...groups.values()];
 }
-export async function scheduledVisits(now: Date, dueOnly = false) {
+export async function scheduledVisits(
+  now: Date,
+  dueOnly = false,
+  db: Prisma.TransactionClient = prisma
+) {
   function due(start: number, zone: string) {
     if (!dueOnly) return true;
     const until = start - +now;
@@ -76,7 +81,7 @@ export async function scheduledVisits(now: Date, dueOnly = false) {
     return wall.slice(11, 14) === "05:" && Number(wall.slice(14)) < 15;
   }
   const visits: Visit[] = [];
-  const bookings = await prisma.booking.findMany({
+  const bookings = await db.booking.findMany({
     where: {
       status: { in: ["PENDING", "CONFIRMED"] },
       appointmentTime: { not: null },
@@ -116,7 +121,7 @@ export async function scheduledVisits(now: Date, dueOnly = false) {
     if (b.customerToken)
       visits.push({ ...base, role: "guest", recipient: b.id });
     if (b.customerId) {
-      const accounts = await prisma.portalAccount.findMany({
+      const accounts = await db.portalAccount.findMany({
         where: {
           status: "ACTIVE",
           OR: [
@@ -148,7 +153,7 @@ export async function scheduledVisits(now: Date, dueOnly = false) {
         visits.push({ ...base, role: "customer", recipient: a.id });
     }
   }
-  const jobs = await prisma.job.findMany({
+  const jobs = await db.job.findMany({
     where: {
       status: "SCHEDULED",
       technicianResponse: "ACCEPTED",
@@ -186,7 +191,7 @@ export async function scheduledVisits(now: Date, dueOnly = false) {
     if (
       !due(+j.startsAt!, zoneFor(j.province, b?.timeZone || undefined)) ||
       !j.technicianId ||
-      !(await jobTechnicians(prisma, j)).includes(j.technicianId)
+      !(await jobTechnicians(db, j)).includes(j.technicianId)
     )
       continue;
     visits.push({
@@ -200,19 +205,12 @@ export async function scheduledVisits(now: Date, dueOnly = false) {
   return visits;
 }
 type Device = { endpoint: string; keys: string };
-export async function runReminders(
-  now: Date,
-  send: (
-    d: Device,
-    group: Group,
-    id: string,
-    guest?: string
-  ) => Promise<boolean>
+export async function reminderTargets(
+  db: Prisma.TransactionClient,
+  groups: Group[]
 ) {
-  const groups = reminderGroups(await scheduledVisits(now, true), now);
-  if (!groups.length) return;
-  const clients = await prisma.clientDevice.findMany();
-  const admins = await prisma.managementDevice.findMany();
+  const clients = await db.clientDevice.findMany();
+  const admins = await db.managementDevice.findMany();
   const targets = new Map<string, { d: Device; g: Group; guest?: string }>();
   for (const g of groups.sort(
     (a, b) => Number(a.role === "guest") - Number(b.role === "guest")
@@ -227,7 +225,7 @@ export async function runReminders(
           );
     for (const d of devices) {
       if ("adminId" in d) {
-        const a = await prisma.admin.findUnique({ where: { id: d.adminId } });
+        const a = await db.admin.findUnique({ where: { id: d.adminId } });
         if (
           !a ||
           managers.get(a.username)?.title !== "CEO" ||
@@ -235,7 +233,7 @@ export async function runReminders(
         )
           continue;
       } else if (g.role !== "guest") {
-        const account = await prisma.portalAccount.findUnique({
+        const account = await db.portalAccount.findUnique({
           where: { id: g.recipient },
           select: { credentialVersion: true, status: true },
         });
@@ -266,8 +264,36 @@ export async function runReminders(
       });
     }
   }
+  return targets;
+}
+export async function previewDevices(
+  db: Prisma.TransactionClient,
+  visits: Visit[]
+) {
+  const groups = visits.map(v => ({
+    ...v,
+    period: "prepare" as const,
+    key: JSON.stringify([v.id, v.role, v.recipient]),
+    count: 1,
+    expires: v.start,
+  }));
+  const targets = await reminderTargets(db, groups);
+  return [...targets.values()].map(({ g }) => ({ id: g.id, role: g.role }));
+}
+export async function runReminders(
+  now: Date,
+  send: (
+    d: Device,
+    group: Group,
+    id: string,
+    guest?: string
+  ) => Promise<boolean>
+) {
+  const groups = reminderGroups(await scheduledVisits(now, true), now);
+  if (!groups.length) return;
+  const targets = await reminderTargets(prisma, groups);
   for (const [id, { d, g, guest }] of targets) {
-    const status = "AUTO_PUSH_" + g.period.toUpperCase();
+    const status = "AUTO_PUSH_" + g.period.toUpperCase() + "_" + g.role;
     const entry = await prisma.bookingNotice.upsert({
       where: { id },
       create: {

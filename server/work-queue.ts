@@ -1,3 +1,4 @@
+import { reviewReminders, type ReminderItem } from "./reminder-review";
 import { complianceRole } from "./compliance";
 import type { Express, RequestHandler } from "express";
 import type { Prisma } from "@prisma/client";
@@ -5,7 +6,7 @@ import { z } from "zod";
 import { prisma } from "./prisma";
 import { createHash } from "node:crypto";
 
-import { local,zoneFor } from "../shared/appointment";
+import { local, zoneFor } from "../shared/appointment";
 
 export function quoteStage(
   status: string,
@@ -28,7 +29,8 @@ type Item = {
   createQuote?: string;
   received?: string;
   key: string;
-  area: "Money" | "Team" | "Business";
+  area: "Money" | "Team" | "Business" | "Reminders";
+  alert?: ReminderItem["alert"];
   name: string;
   reason: string;
   href: string;
@@ -49,11 +51,13 @@ const taskId = (key: string) =>
   "work-" + createHash("sha256").update(key).digest("hex");
 export async function workQueue(
   db: Prisma.TransactionClient,
-  now = new Date()
+  now = new Date(),
+  alerts = false
 ) {
   const today = now.toLocaleDateString("en-CA", {
     timeZone: "America/Toronto",
   });
+  if (alerts) return withTasks(db, today, await reviewReminders(db, now), 0, 0);
   const horizon = new Date(Date.parse(today) + 30 * 86400000)
     .toISOString()
     .slice(0, 10);
@@ -197,24 +201,60 @@ export async function workQueue(
       href: "/admin/commercial#invoice/" + i.id,
     });
   }
-  const jobs=await db.job.findMany({
-    where:{status:{in:["READY","ASSIGNED","SCHEDULED"]}},
-    select:{id:true,version:true,quoteId:true,reference:true,status:true,city:true,province:true,technicianId:true,technicianResponse:true,technicianResponseDueAt:true,startsAt:true,technician:{select:{name:true,status:true}},quote:{select:{booking:{select:{timeZone:true,status:true}}}}}
+  const jobs = await db.job.findMany({
+    where: { status: { in: ["READY", "ASSIGNED", "SCHEDULED"] } },
+    select: {
+      id: true,
+      version: true,
+      quoteId: true,
+      reference: true,
+      status: true,
+      city: true,
+      province: true,
+      technicianId: true,
+      technicianResponse: true,
+      technicianResponseDueAt: true,
+      startsAt: true,
+      technician: { select: { name: true, status: true } },
+      quote: {
+        select: { booking: { select: { timeZone: true, status: true } } },
+      },
+    },
   });
-  for(const j of jobs){
-    if(j.quote.booking&&["COMPLETED","CANCELLED"].includes(j.quote.booking.status))continue;
-    const assigned=j.technician?.status==="APPROVED";
-    const accepted=assigned&&j.technicianResponse==="ACCEPTED";
-    const scheduled=accepted&&j.status==="SCHEDULED"&&!!j.startsAt;
-    const at=scheduled?j.startsAt:accepted?null:j.technicianResponseDueAt;
-    const zone=zoneFor(j.province,j.quote.booking?.timeZone||undefined);
-    const when=at?local(at,zone):"";
-    const reason=!assigned?"Check assignment":!accepted?"Awaiting technician":!scheduled?"Set job schedule":"Scheduled visit";
-    items.push({area:"Team",key:"dispatch:"+j.id+":"+j.version,
-      name:j.reference+" · "+(j.technician?.name||j.city),reason,
-      service:when?when.slice(11)+" · "+zone:j.city,city:j.city,
-      date:when.slice(0,10)||undefined,urgent:!assigned||!!(at&&+at<=+now),
-      href:"/admin/commercial#delivery/"+encodeURIComponent(j.quoteId)});
+  for (const j of jobs) {
+    if (
+      j.quote.booking &&
+      ["COMPLETED", "CANCELLED"].includes(j.quote.booking.status)
+    )
+      continue;
+    const assigned = j.technician?.status === "APPROVED";
+    const accepted = assigned && j.technicianResponse === "ACCEPTED";
+    const scheduled = accepted && j.status === "SCHEDULED" && !!j.startsAt;
+    const at = scheduled
+      ? j.startsAt
+      : accepted
+        ? null
+        : j.technicianResponseDueAt;
+    const zone = zoneFor(j.province, j.quote.booking?.timeZone || undefined);
+    const when = at ? local(at, zone) : "";
+    const reason = !assigned
+      ? "Check assignment"
+      : !accepted
+        ? "Awaiting technician"
+        : !scheduled
+          ? "Set job schedule"
+          : "Scheduled visit";
+    items.push({
+      area: "Team",
+      key: "dispatch:" + j.id + ":" + j.version,
+      name: j.reference + " · " + (j.technician?.name || j.city),
+      reason,
+      service: when ? when.slice(11) + " · " + zone : j.city,
+      city: j.city,
+      date: when.slice(0, 10) || undefined,
+      urgent: !assigned || !!(at && +at <= +now),
+      href: "/admin/commercial#delivery/" + encodeURIComponent(j.quoteId),
+    });
   }
   const applications = await db.technicianApplication.findMany({
     where: { status: { in: ["NEW", "SCREENING", "INTERVIEW", "ONBOARDING"] } },
@@ -338,6 +378,16 @@ export async function workQueue(
           });
     }
   }
+  return withTasks(db, today, items, outstanding, overdue);
+}
+
+async function withTasks(
+  db: Prisma.TransactionClient,
+  today: string,
+  items: Item[],
+  outstanding: number,
+  overdue: number
+) {
   const tasks = new Map(
     (
       await db.operationsTask.findMany({
@@ -364,6 +414,11 @@ export async function workQueue(
         (a, b) =>
           Number(a.done) - Number(b.done) ||
           Number(!!b.urgent) - Number(!!a.urgent) ||
+          (a.alert && b.alert
+            ? a.alert.kind.localeCompare(b.alert.kind) ||
+              (a.alert.kind === "history" ? -1 : 1) *
+                a.alert.time.localeCompare(b.alert.time)
+            : 0) ||
           (a.due || a.date || "9999").localeCompare(
             b.due || b.date || "9999"
           ) ||
@@ -378,7 +433,9 @@ export function registerWorkQueue(app: Express, auth: RequestHandler) {
     try {
       res
         .set("Cache-Control", "private,no-store")
-        .json(await workQueue(prisma));
+        .json(
+          await workQueue(prisma, new Date(), _req.query.reminders === "1")
+        );
     } catch (e) {
       next(e);
     }
@@ -390,7 +447,7 @@ export function registerWorkQueue(app: Express, auth: RequestHandler) {
     const { key, owner, due, version, done } = parsed.data;
     try {
       const ok = await prisma.$transaction(async tx => {
-        const queue = await workQueue(tx);
+        const queue = await workQueue(tx, new Date(), key.startsWith("alert:"));
         const row = queue.items.find(i => i.key === key);
         if (
           !row ||

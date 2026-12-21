@@ -181,3 +181,14 @@ test("weekly, morning and preparation pushes use separate wording and role-speci
  assert.equal(opened,self.location.origin+url);
  }
 });
+
+test("reminder review uses local Mondays, DST and a bounded receipt window",async()=>{
+ const {timings,deliveryState}=await import("../server/reminder-review.ts")
+ const slots=timings(Date.parse("2027-03-14T10:00Z"),"America/Toronto",new Date("2027-03-08T08:00Z"))
+ assert.deepEqual(slots,[["Weekly","2027-03-08T05:00"],["Daily","2027-03-14T05:00"],["Preparation","2027-03-14T04:00"]])
+ assert.equal(deliveryState("accepted",899999),"Provider accepted")
+ assert.equal(deliveryState("accepted",900000),"No device receipt")
+ assert.equal(deliveryState("scheduled",900000),"Window closed")
+ assert.equal(deliveryState("failed",0),"Send failed")
+ assert.equal(deliveryState("received",900001),"Device receipt")
+})

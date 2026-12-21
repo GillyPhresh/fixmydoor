@@ -5,6 +5,7 @@ import {
   RefreshCw,
   Receipt,
   HardHat,
+  Bell,
   Building2,
   Check,
 } from "lucide-react";
@@ -12,6 +13,15 @@ import { useDesignLanguage } from "@/components/language";
 import "./work-queue.css";
 
 type Row = {
+  alert?: {
+    kind: "preview" | "history";
+    role: string;
+    time: string;
+    slots?: string[][];
+    devices?: number;
+    attempts?: number;
+    period?: string;
+  };
   stage?: string;
   service?: string;
   city?: string;
@@ -37,10 +47,25 @@ type Queue = {
   overdue: number;
 };
 const translations: Record<string, string> = {
-  "Check assignment":"Vérifier l’affectation",
-  "Awaiting technician":"En attente du technicien",
-  "Set job schedule":"Planifier l’intervention",
-  "Scheduled visit":"Intervention planifiée",
+  Weekly: "Semaine",
+  Daily: "Journée",
+  Preparation: "Préparation",
+  Technician: "Technicien",
+  Unknown: "Destinataire inconnu",
+  Registered: "Appareil inscrit",
+  "No registered device": "Aucun appareil inscrit",
+  "No remaining alerts": "Aucun autre rappel prévu",
+  "Device receipt": "Réception sur l’appareil",
+  "No device receipt": "Réception non confirmée",
+  "Provider accepted": "Accepté par le fournisseur",
+  "Send failed": "Échec de l’envoi",
+  Sending: "Envoi en cours",
+  "Window closed": "Délai dépassé",
+  "Check delivery": "Vérifier l’envoi",
+  "Check assignment": "Vérifier l’affectation",
+  "Awaiting technician": "En attente du technicien",
+  "Set job schedule": "Planifier l’intervention",
+  "Scheduled visit": "Intervention planifiée",
   "Completed · review invoice": "Travaux terminés · vérifier la facture",
   "Expires within 7 days": "Expire dans les 7 jours",
   "Check existing amounts": "Vérifier les montants existants",
@@ -77,12 +102,17 @@ export default function WorkQueue({
 }: {
   pipeline?: boolean;
 }) {
+  const reminders =
+    !pipeline &&
+    new URLSearchParams(window.location.search).get("reminders") === "1";
   const [stage, setStage] = useState("all");
   const { language, local: t, setLanguage } = useDesignLanguage();
   const [data, set] = useState<Queue>(),
-    [area, select] = useState("Money"),
+    [area, select] = useState(reminders ? "Reminders" : "Money"),
     [q, search] = useState(""),
-    [filter, filterBy] = useState(pipeline ? "all" : "open"),
+    [filter, filterBy] = useState(
+      reminders ? "preview" : pipeline ? "all" : "open"
+    ),
     [busy, lock] = useState(false),
     [error, fail] = useState(false),
     [saved, mark] = useState("");
@@ -92,6 +122,7 @@ export default function WorkQueue({
       style: "currency",
       currency: "CAD",
     }).format(v / 100);
+  const label = (v: string) => (language === "en" ? v : translations[v] || v);
   const reason = (r: Row) =>
     language === "en"
       ? r.reason
@@ -113,7 +144,13 @@ export default function WorkQueue({
     mark("");
     try {
       if (body) await axios.post(url, body, { timeout: 15000 });
-      set((await axios.get(url, { timeout: 15000 })).data);
+      set(
+        (
+          await axios.get(url + (reminders ? "?reminders=1" : ""), {
+            timeout: 15000,
+          })
+        ).data
+      );
       if (body) mark(t("Follow-up saved.", "Suivi enregistré."));
     } catch {
       fail(true);
@@ -145,7 +182,12 @@ export default function WorkQueue({
     : (data?.items.filter(r => r.area === area) ?? []);
   const visible = rows.filter(
     r =>
-      (filter === "all" || (filter==="dispatch" && r.key.startsWith("dispatch:")) ||
+      (filter === "all" ||
+        (r.alert &&
+          (filter === r.alert.kind ||
+            (filter === "issues" && r.urgent && !r.done) ||
+            filter === r.alert.role)) ||
+        (filter === "dispatch" && r.key.startsWith("dispatch:")) ||
         (filter === "done"
           ? r.done
           : !r.done &&
@@ -155,7 +197,15 @@ export default function WorkQueue({
                 : filter === "due"
                   ? (r.due || r.date || "9999") <= data!.today
                   : r.owner === filter)))) &&
-      [r.name, reason(r), r.city, r.service]
+      [
+        r.name,
+        reason(r),
+        r.city,
+        r.service,
+        r.alert && label(r.alert.role),
+        r.alert?.time,
+        r.alert?.period && label(r.alert.period),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q.trim().toLowerCase())
@@ -164,9 +214,11 @@ export default function WorkQueue({
     <section className={pipeline ? "workq pipeline" : "workq"}>
       <header>
         <h1>
-          {pipeline
-            ? t("Quote pipeline", "Suivi des devis")
-            : t("Work queue", "Suivis")}
+          {reminders
+            ? t("Push reminders", "Rappels push")
+            : pipeline
+              ? t("Quote pipeline", "Suivi des devis")
+              : t("Work queue", "Suivis")}
         </h1>
         <button onClick={() => setLanguage(language === "en" ? "fr" : "en")}>
           {t("FR", "EN")}
@@ -179,7 +231,53 @@ export default function WorkQueue({
           <RefreshCw size={18} />
         </button>
       </header>
-      {pipeline ? (
+      {!pipeline && (
+        <a
+          className="alert-link"
+          href={reminders ? "/admin?tab=queue" : "/admin?tab=queue&reminders=1"}
+        >
+          <Bell size={18} />
+          {reminders
+            ? t("Back to work queue", "Retour aux suivis")
+            : t("Review push reminders", "Consulter les rappels push")}
+          <ArrowUpRight size={16} />
+        </a>
+      )}
+      {reminders ? (
+        <>
+          <nav aria-label={t("Push reminders", "Rappels push")}>
+            {[
+              ["preview", t("Next 7 days", "7 prochains jours")],
+              ["history", t("History", "Historique")],
+              ["issues", t("Needs review", "À vérifier")],
+            ].map(([k, title]) => (
+              <button
+                key={k}
+                aria-pressed={filter === k}
+                onClick={() => {
+                  filterBy(k);
+                  search("");
+                }}
+              >
+                <strong>
+                  {
+                    rows.filter(r =>
+                      k === "issues" ? r.urgent && !r.done : r.alert?.kind === k
+                    ).length
+                  }
+                </strong>
+                <span>{title}</span>
+              </button>
+            ))}
+          </nav>
+          <p>
+            {t(
+              "Upcoming visits show local times. History includes the latest 200 device sends in seven days. A receipt confirms device delivery, not that someone read the alert.",
+              "Heures locales des visites. Historique des 200 derniers envois aux appareils sur sept jours. La réception ne garantit pas la lecture."
+            )}
+          </p>
+        </>
+      ) : pipeline ? (
         <>
           <nav aria-label={t("Stages", "Étapes")}>
             {Object.entries(stages).map(([key, label]) => {
@@ -286,7 +384,21 @@ export default function WorkQueue({
             </option>
           )}
           {Object.entries({
-            ...(area==="Team"?{dispatch:t("Dispatch & schedule","Affectations et horaire")}:{}),
+            ...(reminders
+              ? {
+                  preview: t("Next 7 days", "7 prochains jours"),
+                  history: t("History", "Historique"),
+                  issues: t("Needs review", "À vérifier"),
+                  Richard: "Richard",
+                  Technician: label("Technician"),
+                  Client: "Client",
+                }
+              : {}),
+            ...(area === "Team"
+              ? {
+                  dispatch: t("Dispatch & schedule", "Affectations et horaire"),
+                }
+              : {}),
             open: t("All open", "En cours"),
             free: t("Unassigned", "Sans responsable"),
             due: t("Due by today", "À faire aujourd’hui"),
@@ -326,6 +438,36 @@ export default function WorkQueue({
               <h2>{r.name}</h2>
               {r.cents !== undefined && <strong>{money(r.cents)}</strong>}
             </header>
+            {r.alert && (
+              <div className="alert-body">
+                <strong>
+                  {label(r.alert.role)} ·{" "}
+                  {r.alert.kind === "preview"
+                    ? t("Visit", "Visite")
+                    : label(r.alert.period || "")}
+                </strong>
+                <div>
+                  {r.alert.kind === "preview"
+                    ? r.alert.time
+                    : new Date(r.alert.time).toLocaleString(language + "-CA", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                </div>
+                {r.alert.slots?.map(([kind, time]) => (
+                  <div key={kind}>
+                    <span>{label(kind)}</span> <b>{time.replace("T", " ")}</b>
+                  </div>
+                ))}
+                <small>
+                  {r.alert.kind === "preview"
+                    ? t("Registered devices", "Appareils inscrits") +
+                      " · " +
+                      r.alert.devices
+                    : t("Attempts", "Tentatives") + " · " + r.alert.attempts}
+                </small>
+              </div>
+            )}
             {pipeline && (
               <>
                 <b>{stages[r.stage!]}</b>
@@ -346,7 +488,15 @@ export default function WorkQueue({
                 r.urgent &&
                 t(" · 24+ hours", " · 24 h ou plus")}
             </p>
-            {r.key.startsWith("dispatch:")&&<p>{r.service}</p>}
+            {r.key.startsWith("dispatch:") && <p>{r.service}</p>}
+            {r.alert && r.urgent && !r.done && (
+              <p>
+                {t(
+                  "Check the schedule and notification permissions before contacting the recipient. Assigning a follow-up sends no message.",
+                  "Vérifiez l’horaire et les autorisations avant de contacter le destinataire. Attribuer un suivi n’envoie aucun message."
+                )}
+              </p>
+            )}
             <a href={r.href}>
               {t("Open record", "Voir le dossier")}
               <ArrowUpRight size={16} />

@@ -182,7 +182,7 @@ export async function operationsReport(month: string,owner:string,current:string
       take: 100,
     }),
     prisma.bookingNotice.findMany({
-      where:{OR:[{status:{notIn:["REMINDER_24H","REMINDER_2H"]}},{attempts:{gt:0}}]},
+      where:{NOT:{status:{startsWith:"AUTO_PUSH_"}},OR:[{status:{notIn:["REMINDER_24H","REMINDER_2H"]}},{attempts:{gt:0}}]},
       orderBy: { createdAt: "desc" },
       take: 100,
       select: {
@@ -306,7 +306,7 @@ export function registerOperations(app: Express, auth: RequestHandler) {
         prisma.booking.count({where:{status:"PENDING"}}),
         prisma.invoice.count({where:{currency:"CAD",status:{in:open},dueOn:{lt:localDay(new Date())}}}),
         prisma.billingNotice.count({where:{state:"failed"}}),
-        prisma.bookingNotice.count({where:{state:"failed"}}),
+        prisma.bookingNotice.count({where:{state:"failed",NOT:{status:{startsWith:"AUTO_PUSH_"}}}}),
         prisma.operationsTask.count({where:{done:false,due:{lt:localDay(new Date())}}})
       ]);
       res.set("Cache-Control","no-store").json({pending,overdue,failedEmails:billing+bookings,lateTasks,checkedAt:new Date()});
@@ -363,7 +363,7 @@ export function registerOperations(app: Express, auth: RequestHandler) {
           } else if (data.action === "retryBooking") {
             // Keep the original notice ID and appointment for provider deduplication and worker checks.
             const changed = await tx.bookingNotice.updateMany({
-              where: { id, state: "failed" },
+              where: { id, state: "failed", NOT:{status:{startsWith:"AUTO_PUSH_"}} },
               data: { state: "queued", attempts: 0, nextAt: new Date() },
             });
             if (!changed.count) return false;

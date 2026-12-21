@@ -184,3 +184,32 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.mg .workq .alert-link {
+  width: fit-content;
+  margin-top: 12px;
+  padding: 8px 12px;
+  background: #fff1dd;
+  border-radius: 12px;
+  color: #863306;
+  font-weight: 650;
+}
+.workq .alert-body {
+  display: grid;
+  gap: 6px;
+  background: #fff9f1;
+  border-radius: 12px;
+  padding: 12px;
+  margin-block: 10px;
+  font-size: 15px;
+}
+.workq .alert-body div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.workq .alert-body small {
+  color: #705239;
+}

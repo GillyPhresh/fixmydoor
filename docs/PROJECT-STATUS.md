@@ -1,5 +1,9 @@
 # Engineering status
 
+## Batch L · Reminder review
+
+Management → Work queue → Review push reminders (/admin?tab=queue&reminders=1). Seven days of eligible visits, planned local reminder times and credential-checked device counts. History shows up to 200 device sends in the last seven days. Weekly and daily summaries link to their first visit. Older notices may lack audience metadata. Needs review flags missing registrations with upcoming alerts, send failures, expired attempts and provider acceptance without a receipt after 15 minutes. A receipt records the browser posting a notification, not a person reading it. CEO and CTO can assign audited internal follow-ups. Automatic pushes are excluded from email retry. No new messaging providers or schema changes.
+
 ## Batch K · Dispatch and automatic appointment reminders
 
 Work queue → Technicians → Dispatch & schedule shows assignment checks, technician responses and scheduled visits with local time. Live service checks appointments every 30 seconds. Monday at 05:00 covers the remaining Monday–Sunday schedule, each day at 05:00 covers that day, and preparation runs two hours before each visit. Summaries group by recipient and service time zone. The 15-minute sending window limits late alerts and permits retries. No manual timer is needed. Each device must enable push. Richard receives owner-assigned bookings, eligible approved technicians receive accepted scheduled assignments, and opted-in clients receive confirmed booking reminders. Existing email reminders stay separate. Test with synthetic registrations and a fake sender. Provider acceptance and device receipt are separate.
