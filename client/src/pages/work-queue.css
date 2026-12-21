@@ -160,3 +160,27 @@
     padding-inline: 4px;
   }
 }
+
+.mg .pipeline nav {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mg .pipeline nav button {
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  align-content: center;
+}
+.mg .pipeline nav span {
+  font-size: 14px;
+}
+.mg .pipeline > header {
+  flex-wrap: wrap;
+}
+.mg .pipeline article p {
+  margin: 5px 0;
+}
+@media (min-width: 850px) {
+  .mg .pipeline nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

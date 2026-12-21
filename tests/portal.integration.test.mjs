@@ -681,6 +681,45 @@ test("customer, organization, technician, AI and membership portal workflows enf
     await prisma.booking.delete({where:{id}});
   });
 
+  await t.test("pipeline dates include today and day seven but never expire accepted work",async()=>{
+    const {quoteStage}=await import("../server/work-queue.ts");
+    const today="2030-12-28";
+    for(const [status,expiry,expected] of [["SENT","2030-12-27","expired"],["DRAFT","2030-12-28","draft"],["SENT",today,"expiring"],["SENT","2031-01-04","expiring"],["SENT","2031-01-05","sent"],["EXPIRED","2031-01-05","expired"],["ACCEPTED","2020-01-01","accepted"]])
+      assert.equal(quoteStage(status,expiry,today,false),expected);
+  });
+  await t.test("pipeline preserves assignments, guards manual prices and retires invoiced quotes",async()=>{
+    const url="/api/admin/work-queue";
+    const read=async()=> (await call(url,{staff:true})).data.items;
+    const c=await businessRecord("pipeline-test","Pipeline fixture","Individual","pipeline@example.invalid");
+    const b=await prisma.booking.create({data:{name:c.name,email:c.email,address:"Private street",phone:"5145550100",repairType:"door-repair",createdAt:new Date(Date.now()-90000000)}});
+    const intake=async()=> (await read()).find(r=>r.key==="intake:"+b.id);
+    const guest=await intake();
+    assert.equal(guest.stage,"intake");
+    assert.equal(guest.urgent,true);
+    assert.equal(guest.createQuote,undefined);
+    assert.ok(!JSON.stringify(guest).includes(c.email));
+    await prisma.booking.update({where:{id:b.id},data:{customerId:c.id,quoteAmount:"150"}});
+    assert.equal((await intake()).createQuote,undefined);
+    await prisma.booking.update({where:{id:b.id},data:{quoteAmount:null}});
+    assert.equal((await intake()).createQuote,"/admin/commercial#newQuote/"+c.id+"/"+b.id+"/");
+    const body={key:guest.key,owner:"CTO",version:null,done:false,due:"2099-01-01"};
+    const write=()=>call(url,{staff:true,method:"POST",body});
+    assert.equal((await write()).status,204);
+    assert.equal((await intake()).owner,"CTO");
+    const q=await addQuote("pipeline-q",c.id,b.id,"SENT","Synthetic repair");
+    assert.equal(await intake(),undefined);
+    assert.equal((await write()).status,409);
+    const quote=async()=> (await read()).find(r=>r.key.startsWith("quote:"+q.id+":"));
+    assert.equal((await quote()).stage,"sent");
+    await prisma.quotation.update({where:{id:q.id},data:{status:"ACCEPTED"}});
+    assert.equal((await quote()).stage,"accepted");
+    await prisma.booking.update({where:{id:b.id},data:{status:"COMPLETED"}});
+    assert.equal((await quote()).stage,"completed");
+    const draft=await call("/api/admin/commercial/invoices",{staff:true,method:"POST",body:{quoteId:q.id,dueOn:"2099-01-01"}});
+    assert.equal(draft.status,200);
+    assert.equal(await quote(),undefined);
+    assert.equal(await prisma.bookingNotice.count({where:{bookingId:b.id}}),0);
+  });
   await t.test("work queue restricts access and prevents stale follow-up edits across all three areas",async()=>{
     const url="/api/admin/work-queue";
     assert.equal((await call(url)).status,401);

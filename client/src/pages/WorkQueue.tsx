@@ -12,6 +12,11 @@ import { useDesignLanguage } from "@/components/language";
 import "./work-queue.css";
 
 type Row = {
+  stage?: string;
+  service?: string;
+  city?: string;
+  received?: string;
+  createQuote?: string;
   key: string;
   area: string;
   name: string;
@@ -32,6 +37,11 @@ type Queue = {
   overdue: number;
 };
 const translations: Record<string, string> = {
+  "Completed · review invoice": "Travaux terminés · vérifier la facture",
+  "Expires within 7 days": "Expire dans les 7 jours",
+  "Check existing amounts": "Vérifier les montants existants",
+  "Prepare quotation": "Préparer le devis",
+  "Verify customer before quoting": "Vérifier le client avant le devis",
   "Accepted · review invoicing": "Accepté · vérifier la facturation",
   "Expired · review terms": "Expiré · vérifier les conditions",
   "Finish draft quote": "Terminer le devis",
@@ -58,12 +68,17 @@ const translations: Record<string, string> = {
   suspended: "suspendu",
   rejected: "refusé",
 };
-export default function WorkQueue() {
+export default function WorkQueue({
+  pipeline = false,
+}: {
+  pipeline?: boolean;
+}) {
+  const [stage, setStage] = useState("all");
   const { language, local: t, setLanguage } = useDesignLanguage();
   const [data, set] = useState<Queue>(),
     [area, select] = useState("Money"),
     [q, search] = useState(""),
-    [filter, filterBy] = useState("open"),
+    [filter, filterBy] = useState(pipeline ? "all" : "open"),
     [busy, lock] = useState(false),
     [error, fail] = useState(false),
     [saved, mark] = useState("");
@@ -93,8 +108,8 @@ export default function WorkQueue() {
     fail(false);
     mark("");
     try {
-      if (body) await axios.post(url, body);
-      set((await axios.get(url)).data);
+      if (body) await axios.post(url, body, { timeout: 15000 });
+      set((await axios.get(url, { timeout: 15000 })).data);
       if (body) mark(t("Follow-up saved.", "Suivi enregistré."));
     } catch {
       fail(true);
@@ -110,27 +125,45 @@ export default function WorkQueue() {
     ["Team", t("Technicians", "Techniciens"), HardHat],
     ["Business", t("Commercial", "Entreprises"), Building2],
   ] as const;
-  const rows = data?.items.filter(r => r.area === area) ?? [];
+  const stages: Record<string, string> = {
+    all: t("All stages", "Toutes les étapes"),
+    intake: t("No linked quote", "Sans devis lié"),
+    draft: t("Draft", "Brouillon"),
+    sent: t("Sent", "Envoyé"),
+    expiring: t("Expires in 7 days or less", "Expire sous 7 jours"),
+    expired: t("Expired", "Expiré"),
+    accepted: t("Accepted, no invoice", "Accepté sans facture"),
+    completed: t("Finished, no invoice", "Terminé sans facture"),
+  };
+  const quotes = data?.items.filter(r => r.stage) ?? [];
+  const rows = pipeline
+    ? quotes.filter(r => stage === "all" || r.stage === stage)
+    : (data?.items.filter(r => r.area === area) ?? []);
   const visible = rows.filter(
     r =>
-      (filter === "done"
-        ? r.done
-        : !r.done &&
-          (filter === "open" ||
-            (filter === "free"
-              ? !r.owner
-              : filter === "due"
-                ? (r.due || r.date || "9999") <= data!.today
-                : r.owner === filter))) &&
-      [r.name, reason(r)]
+      (filter === "all" ||
+        (filter === "done"
+          ? r.done
+          : !r.done &&
+            (filter === "open" ||
+              (filter === "free"
+                ? !r.owner
+                : filter === "due"
+                  ? (r.due || r.date || "9999") <= data!.today
+                  : r.owner === filter)))) &&
+      [r.name, reason(r), r.city, r.service]
         .join(" ")
         .toLowerCase()
         .includes(q.trim().toLowerCase())
   );
   return (
-    <section className="workq">
+    <section className={pipeline ? "workq pipeline" : "workq"}>
       <header>
-        <h1>{t("Work queue", "Suivis")}</h1>
+        <h1>
+          {pipeline
+            ? t("Quote pipeline", "Suivi des devis")
+            : t("Work queue", "Suivis")}
+        </h1>
         <button onClick={() => setLanguage(language === "en" ? "fr" : "en")}>
           {t("FR", "EN")}
         </button>
@@ -142,54 +175,94 @@ export default function WorkQueue() {
           <RefreshCw size={18} />
         </button>
       </header>
-      <nav>
-        {sections.map(([key, name, Icon]) => (
-          <button
-            key={key}
-            aria-pressed={area === key}
-            onClick={() => {
-              select(key);
-              search("");
-              filterBy("open");
-              mark("");
-            }}
-          >
-            <Icon size={18} />
-            <strong>
-              {data?.items.filter(i => i.area === key && !i.done).length ?? "–"}
-            </strong>
-            <span>{name}</span>
-          </button>
-        ))}
-      </nav>
-      {data && area === "Money" && (
-        <div className="wq-money">
-          <span>
-            {t("Outstanding CAD", "Solde CAD")}
-            <b>{money(data.outstanding)}</b>
-          </span>
-          <span>
-            {t("Overdue CAD", "En retard CAD")}
-            <b>{money(data.overdue)}</b>
-          </span>
-        </div>
+      {pipeline ? (
+        <>
+          <nav aria-label={t("Stages", "Étapes")}>
+            {Object.entries(stages).map(([key, label]) => {
+              const members = quotes.filter(
+                r => key === "all" || r.stage === key
+              );
+              return (
+                <button
+                  key={key}
+                  aria-pressed={stage === key}
+                  onClick={() => {
+                    setStage(key);
+                    filterBy("all");
+                    search("");
+                  }}
+                >
+                  <span>{label}</span>
+                  <strong>{members.length}</strong>
+                  {!["all", "intake"].includes(key) && (
+                    <span>
+                      {money(members.reduce((n, r) => n + (r.cents ?? 0), 0))}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+          <p>
+            {t(
+              "CAD quote totals before filters. Follow-ups are internal. Check existing prices and payments before quoting or invoicing.",
+              "Totaux des devis en CAD avant filtrage. Suivis internes. Vérifiez les prix et paiements avant de créer un devis ou une facture."
+            )}
+          </p>
+        </>
+      ) : (
+        <>
+          <nav>
+            {sections.map(([key, name, Icon]) => (
+              <button
+                key={key}
+                aria-pressed={area === key}
+                onClick={() => {
+                  select(key);
+                  search("");
+                  filterBy("open");
+                  mark("");
+                }}
+              >
+                <Icon size={18} />
+                <strong>
+                  {data?.items.filter(i => i.area === key && !i.done).length ??
+                    "–"}
+                </strong>
+                <span>{name}</span>
+              </button>
+            ))}
+          </nav>
+          {data && area === "Money" && (
+            <div className="wq-money">
+              <span>
+                {t("Outstanding CAD", "Solde CAD")}
+                <b>{money(data.outstanding)}</b>
+              </span>
+              <span>
+                {t("Overdue CAD", "En retard CAD")}
+                <b>{money(data.overdue)}</b>
+              </span>
+            </div>
+          )}
+          <p>
+            {area === "Money"
+              ? t(
+                  "Totals include issued and partially paid invoices. Completing a follow-up leaves the balance unchanged.",
+                  "Les totaux incluent les factures émises et partiellement payées. Terminer un suivi ne change pas le solde."
+                )
+              : area === "Team"
+                ? t(
+                    "Review gaps before dispatch. Job eligibility is checked separately.",
+                    "Vérifiez les dossiers avant l’affectation. L’admissibilité est vérifiée séparément."
+                  )
+                : t(
+                    "Review properties without coverage and agreements ending within 30 days.",
+                    "Vérifiez les immeubles sans entente et les renouvellements sous 30 jours."
+                  )}
+          </p>
+        </>
       )}
-      <p>
-        {area === "Money"
-          ? t(
-              "Totals include issued and partially paid invoices. Completing a follow-up leaves the balance unchanged.",
-              "Les totaux incluent les factures émises et partiellement payées. Terminer un suivi ne change pas le solde."
-            )
-          : area === "Team"
-            ? t(
-                "Review gaps before dispatch. Job eligibility is checked separately.",
-                "Vérifiez les dossiers avant l’affectation. L’admissibilité est vérifiée séparément."
-              )
-            : t(
-                "Review properties without coverage and agreements ending within 30 days.",
-                "Vérifiez les immeubles sans entente et les renouvellements sous 30 jours."
-              )}
-      </p>
       <div className="wq-controls">
         <input
           type="search"
@@ -203,6 +276,11 @@ export default function WorkQueue() {
           value={filter}
           onChange={e => filterBy(e.target.value)}
         >
+          {pipeline && (
+            <option value="all">
+              {t("All follow-ups", "Tous les suivis")}
+            </option>
+          )}
           {Object.entries({
             open: t("All open", "En cours"),
             free: t("Unassigned", "Sans responsable"),
@@ -243,14 +321,35 @@ export default function WorkQueue() {
               <h2>{r.name}</h2>
               {r.cents !== undefined && <strong>{money(r.cents)}</strong>}
             </header>
+            {pipeline && (
+              <>
+                <b>{stages[r.stage!]}</b>
+                <p>{[r.service, r.city].filter(Boolean).join(" · ")}</p>
+                {r.received && (
+                  <small>
+                    {t("Created", "Création")} · {date(r.received)}
+                  </small>
+                )}
+              </>
+            )}
             <p className={r.urgent ? "wq-late" : ""}>
               {reason(r)}
-              {r.date && " · " + date(r.date)}
+              {r.date &&
+                !(pipeline && r.stage === "intake") &&
+                " · " + date(r.date)}
+              {r.stage === "intake" &&
+                r.urgent &&
+                t(" · 24+ hours", " · 24 h ou plus")}
             </p>
             <a href={r.href}>
               {t("Open record", "Voir le dossier")}
               <ArrowUpRight size={16} />
             </a>
+            {r.createQuote && (
+              <a href={r.createQuote}>
+                {t("New quotation", "Nouveau devis")} <ArrowUpRight size={16} />
+              </a>
+            )}
             <details>
               <summary>
                 {r.done ? <Check size={16} /> : null}

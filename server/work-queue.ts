@@ -5,7 +5,28 @@ import { z } from "zod";
 import { prisma } from "./prisma";
 import { createHash } from "node:crypto";
 
+import { local } from "../shared/appointment";
+
+export function quoteStage(
+  status: string,
+  expires: string,
+  today: string,
+  completed: boolean
+) {
+  if (status === "ACCEPTED") return completed ? "completed" : "accepted";
+  if (status === "EXPIRED" || expires < today) return "expired";
+  if (status === "DRAFT") return "draft";
+  return Date.parse(expires) - Date.parse(today) <= 7 * 86400000
+    ? "expiring"
+    : "sent";
+}
+
 type Item = {
+  stage?: string;
+  service?: string;
+  city?: string;
+  createQuote?: string;
+  received?: string;
   key: string;
   area: "Money" | "Team" | "Business";
   name: string;
@@ -37,10 +58,57 @@ export async function workQueue(
     .toISOString()
     .slice(0, 10);
   const items: Item[] = [];
+  const requests = await db.booking.findMany({
+    where: {
+      status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] },
+      quotations: { none: {} },
+      consultation: null,
+    },
+    select: {
+      id: true,
+      name: true,
+      repairType: true,
+      city: true,
+      createdAt: true,
+      customerId: true,
+      propertyId: true,
+      quoteAmount: true,
+      invoiceStatus: true,
+      paymentStatus: true,
+    },
+  });
+  for (const b of requests) {
+    const received = local(b.createdAt, "America/Toronto").slice(0, 10);
+    const manual = !!(b.quoteAmount || b.invoiceStatus || b.paymentStatus);
+    items.push({
+      key: "intake:" + b.id,
+      area: "Money",
+      stage: "intake",
+      name: b.name,
+      service: b.repairType,
+      city: b.city || undefined,
+      reason: manual
+        ? "Check existing amounts"
+        : b.customerId
+          ? "Prepare quotation"
+          : "Verify customer before quoting",
+      received,
+      date: received,
+      urgent: +now - +b.createdAt >= 86400000,
+      href: "/admin/commercial#booking/" + encodeURIComponent(b.id),
+      createQuote:
+        b.customerId && !manual
+          ? "/admin/commercial#newQuote/" +
+            [b.customerId, b.id, b.propertyId || ""]
+              .map(encodeURIComponent)
+              .join("/")
+          : undefined,
+    });
+  }
   const quotes = await db.quotation.findMany({
     where: {
       OR: [
-        { status: { in: ["DRAFT", "SENT"] } },
+        { status: { in: ["DRAFT", "SENT", "EXPIRED"] }, invoice: null },
         { status: "ACCEPTED", invoice: null },
       ],
     },
@@ -48,6 +116,10 @@ export async function workQueue(
       id: true,
       status: true,
       expiresOn: true,
+      createdAt: true,
+      description: true,
+      booking: { select: { city: true, status: true } },
+      job: { select: { status: true } },
       totalCents: true,
       currency: true,
       customer: { select: { name: true } },
@@ -55,17 +127,33 @@ export async function workQueue(
   });
   for (const q of quotes) {
     const accepted = q.status === "ACCEPTED";
+    const stage = quoteStage(
+      q.status,
+      q.expiresOn,
+      today,
+      q.job ? q.job.status === "COMPLETED" : q.booking?.status === "COMPLETED"
+    );
     items.push({
       key: "quote:" + q.id + ":" + q.status,
       area: "Money",
       name: q.customer.name,
-      reason: accepted
-        ? "Accepted · review invoicing"
-        : q.expiresOn < today
-          ? "Expired · review terms"
-          : q.status === "DRAFT"
-            ? "Finish draft quote"
-            : "Awaiting quote response",
+      stage,
+      service: q.description.slice(0, 120),
+      city: q.booking?.city || undefined,
+      received: local(q.createdAt, "America/Toronto").slice(0, 10),
+      urgent: ["expiring", "completed", "expired"].includes(stage),
+      reason:
+        stage === "completed"
+          ? "Completed · review invoice"
+          : stage === "expiring"
+            ? "Expires within 7 days"
+            : accepted
+              ? "Accepted · review invoicing"
+              : stage === "expired"
+                ? "Expired · review terms"
+                : q.status === "DRAFT"
+                  ? "Finish draft quote"
+                  : "Awaiting quote response",
       date: accepted ? undefined : q.expiresOn,
       cents: q.currency === "CAD" ? q.totalCents : undefined,
       href: "/admin/commercial#quote/" + q.id,

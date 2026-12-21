@@ -70,6 +70,7 @@ const links = [
   ["SMS", "/admin?tab=sms", MessageSquare],
   ["Reminders", "/admin?tab=jobs&flow=REMINDERS", Bell],
   ["Service desk","/admin?tab=desk",Bell],
+  ["Quote pipeline","/admin?tab=pipeline",FileText],
   ["Work queue","/admin?tab=queue",ClipboardList],
   ["Booking alerts", "/admin/notify", Bell],
   ["Settings", "/admin?tab=overview", Settings],
@@ -402,7 +403,7 @@ export default function Management({ children }: { children?: ReactNode }) {
         </button>
       </header>
       <div className="mg-body">
-        {path==="/admin"&&tab==="accounts"?<AccountReview/>:path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="accounts"?<AccountReview/>:path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="pipeline"?<WorkQueue pipeline/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (

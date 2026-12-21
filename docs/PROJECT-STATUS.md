@@ -1,5 +1,9 @@
 # Engineering status
 
+## Batch I · Quote pipeline
+
+Open /admin?tab=pipeline for active requests with no linked quotation or consultation, quote expiry and accepted quotes without invoices. Intake older than 24 hours is highlighted. Verify manual amounts and customer associations first. Sent quotes expiring today through day seven use Toronto dates. Linked job status takes precedence over booking status when identifying finished work. CAD totals show face values before filters. Follow-up assignments share the executive Work Queue and never issue an invoice, accept a quote or notify a customer.
+
 ## Batch H · Account review
 
 Management → Account review (/admin?tab=accounts) searches customer names, cities and invoice numbers. Active requests without a customer ID stay in Unlinked for manual verification. The account timeline includes linked requests, quotes, invoices and recorded payments with creation dates and current statuses. Outstanding CAD includes only positive remaining balances on issued or partially paid invoices. Toronto calendar dates define current, 1–30, 31–60 and 61+ days overdue. The directory totals reflect accounts matching the search. Review is read-only and requires management and compliance access.

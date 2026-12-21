@@ -1808,7 +1808,13 @@ async function startServer() {
       });
 
       req.session.managerStamp = stamp(changed);
-      res.json({ success: true, message: "Password changed successfully" });
+      // Commit the new stamp before the browser makes another authenticated request.
+      req.session.save(saveError => {
+        if (saveError) {
+          return res.status(500).json({ success: false, error: "Password changed. Sign in again with your new password." });
+        }
+        res.json({ success: true, message: "Password changed successfully" });
+      });
     } catch (error) {
       console.error("Password change error:", error);
       res.status(500).json({ success: false, error: "Failed to change password" });
