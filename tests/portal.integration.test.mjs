@@ -102,6 +102,8 @@ const {registerDesk,canMove,reconcile}=await import("../server/service-desk.ts")
 registerDesk(app,staffAuth);
 const {registerOperations,processBilling}=await import("../server/operations.ts");
 registerOperations(app,staffAuth);
+const {registerOutreach,draft}=await import("../server/outreach.ts");
+registerOutreach(app,staffAuth);
 process.env.SESSION_SECRET="synthetic-test-only-secret-not-for-live-use";
 const {registerCommand}=await import("../server/command.ts");
 const {registerFactor,secondFactor,totp}=await import("../server/executive-security.ts");
@@ -219,7 +221,34 @@ test("customer, organization, technician, AI and membership portal workflows enf
   const {heldOffers}=await import("../server/offer-mail.ts");
   const consent=async emailMarketing=>assert.equal((await call("/api/portal/communication-preferences",{method:"PUT",cookie:customerCookie,body:{emailMarketing,smsMarketing:false}})).status,200);
   assert.equal(await heldOffers(prisma),0);
+  const {outreachState}=await import("../server/outreach.ts");
+  const opt=()=>call("/api/portal/communication-preferences",{method:"PUT",cookie:customerCookie,body:{emailMarketing:true,smsMarketing:false,interest:{topic:"trade",province:"QC",fr:true}}});
+  assert.equal((await opt()).status,200);
+  assert.equal((await opt()).status,200);
+  const audience=await outreachState();
+  assert.equal(audience.fresh.length,1);
+  assert.equal(audience.fresh[0].topic,"trade");
+  const prior={...process.env};
+  const settings={NODE_ENV:"production",RAILWAY_SERVICE_ID:"3f70cb91-a528-4931-80b3-5b2e47839a48",FMD_APPROVED_OUTREACH:"true",FMD_MARKETING_POSTAL_ADDRESS:"Synthetic example H2X 1Y4",FMD_MARKETING_RESEND_KEY:"synthetic"};
+  Object.assign(process.env,settings);
+  try{
+    const t=audience.fresh[0];
+    const sha=(await import("node:crypto")).createHash("sha256");
+    const revision=sha.update(JSON.stringify([t.consentId,draft(t),settings.FMD_MARKETING_POSTAL_ADDRESS])).digest("hex");
+    const decide=(action,version)=>call("/api/admin/outreach",{method:"POST",staff:true,body:{action,targets:[{key:t.key,revision:version}]}});
+    assert.equal((await decide("approve","changed")).status,409);
+    assert.equal((await decide("approve",revision)).status,201);
+    assert.equal((await decide("approve",revision)).status,409);
+    assert.equal((await outreachState()).queue.length,1);
+    assert.equal((await decide("cancel",revision)).status,201);
+    assert.equal((await outreachState()).queue.length,0);
+  }finally{
+    for(const k of Object.keys(settings))if(prior[k]===undefined)delete process.env[k];else process.env[k]=prior[k];
+  }
+  await consent(false);
+  assert.equal((await outreachState()).fresh.length,0);
   await consent(true);await consent(true);
+  assert.equal((await outreachState()).fresh.length,0);
   assert.equal(await heldOffers(prisma),1);
   await consent(false);
   assert.equal(await heldOffers(prisma),0);

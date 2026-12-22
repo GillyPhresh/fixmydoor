@@ -1,8 +1,10 @@
+import Outreach from "./Outreach";
 import { useEffect, useState } from "react";
 import { useDesignLanguage } from "@/components/language";
 import "./commercial.css";
 type Opportunity = {
   id: string;
+  businessEmail?:string;businessPhone?:string;
   name: string;
   region: string;
   location: string;
@@ -63,7 +65,8 @@ export default function Opportunities() {
           {local("Français", "English")}
         </button>
       </header>
-      <h1>{local("Opportunity finder", "Recherche d’occasions")}</h1>
+      <Outreach fr={language==="fr"}/>
+      <details><summary style={{fontWeight:700,cursor:"pointer",padding:"18px 0"}}>{local("Approved business directory","Répertoire commercial autorisé")}</summary>
       <form
         onSubmit={e => {
           e.preventDefault();
@@ -126,13 +129,14 @@ export default function Opportunities() {
                   {x.location} · {x.fit}
                 </p>
                 <p>{x.readiness==="LOCAL_CAPACITY" ? local("Local capacity verified · review bid requirements","Capacité locale vérifiée · examiner les exigences") : x.readiness==="EXPANSION" ? local("Regional coverage or recruitment needed","Couverture régionale ou recrutement nécessaire") : local("Service scope requires review","Périmètre du service à vérifier")}</p>
-                <p>{x.signal}</p>
+                <p>{x.signal}</p><p>{[x.businessPhone,x.businessEmail].filter(Boolean).join(" · ")}</p>
                 <small>{x.source}</small>
               </article>
             ))}
           </>
         )}
       </section>
+      </details>
     </main>
   );
 }

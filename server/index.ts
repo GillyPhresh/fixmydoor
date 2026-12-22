@@ -1,3 +1,4 @@
+import { registerOutreach } from "./outreach";
 import { visitProblem, inMontreal } from "../shared/visit-policy";
 import {queueClient} from "./client-alerts";
 import {assignOpen,defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
@@ -1613,6 +1614,7 @@ async function startServer() {
     catch { return res.sendStatus(503); }
   });
   registerOpportunities(app, requireAuth);
+  registerOutreach(app,requireAuth);
   registerCompliance(app, requireAuth);
   registerRecruitment(app, requireAuth);
   registerAttachmentRoutes(app, requireAuth, uploadDir);

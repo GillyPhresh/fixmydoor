@@ -1,0 +1,25 @@
+.cm-shell:has(.reach){max-width:1120px;margin:auto;padding:clamp(12px,3vw,30px);min-width:0}
+.cm-shell .reach{font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;min-width:0;color:#402211}
+.reach .reach-head{background:linear-gradient(115deg,#3a1d0f,#793912);color:#fff;border-radius:18px;padding:clamp(18px,3vw,32px);margin-top:16px}
+.reach .reach-head small{letter-spacing:2px;color:#ffd396}
+.reach .reach-head h1{font-size:clamp(26px,4vw,42px);margin:5px 0 14px;line-height:1.15;color:white}
+.reach .reach-head div,.reach h2,.reach label,.reach a,.reach-line{display:flex;align-items:center;gap:9px}
+.reach h2{font-size:22px;line-height:1.2;margin:24px 0 9px}
+.reach h3{font-size:18px;line-height:1.25;margin:10px 0}
+.reach p{margin:9px 0 14px;color:#644d40}
+.cm-shell .reach nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:#f0e6da;padding:4px;border-radius:14px;margin-block:16px}
+.cm-shell .reach button,.reach select,.reach-tools label{display:flex;align-items:center;justify-content:center;min-width:0;min-height:46px;padding:8px 12px;border:1px solid #dec7b4;border-radius:10px;background:white;color:#562811;font-weight:600;cursor:pointer;max-width:100%}
+.cm-shell .reach nav button{padding:5px 2px;background:transparent;border:0;font-size:14px}
+.cm-shell .reach button[aria-pressed=true],.cm-shell .reach .approve{background:#ac3508;color:white}
+.cm-shell .reach .approve{width:100%;margin:18px 0}
+.reach :disabled{opacity:.55;cursor:default}
+.reach label{padding:10px 0}.reach input[type=checkbox]{width:21px;height:21px}
+.reach-tools,.reach-grid{display:grid;gap:12px;margin:16px 0;grid-template-columns:minmax(0,1fr)}
+.reach-tools label input{width:100%;background:white;font-size:16px;border:0;padding:0;min-width:0}
+.reach-line{justify-content:space-between;flex-wrap:wrap}
+.cm-shell .reach article,.reach .reach-note{background:white;padding:18px;border-radius:16px;border:1px solid #ead8c6;min-width:0;box-shadow:0 5px 20px #4d210908;margin:10px 0}
+.reach article small{color:#95350c;font-weight:700}
+.reach a,.reach summary{font-weight:650;color:#9e360f;cursor:pointer;min-height:44px;padding:10px 0}
+.reach details{border-block:1px solid #ebded1}
+.reach .reach-note{background:#fff2dd;color:#753f0a}
+@media(min-width:760px){.reach-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.reach-tools{grid-template-columns:1fr auto}}

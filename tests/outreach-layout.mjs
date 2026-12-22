@@ -1,0 +1,35 @@
+import {chromium} from "@playwright/test";
+import express from "express";
+import {resolve} from "node:path";
+import {mkdirSync} from "node:fs";
+import assert from "node:assert/strict";
+import {draft} from "../server/outreach.ts";
+const dir=process.env.MAIL_PREVIEW_DIR;
+if(dir)mkdirSync(dir,{recursive:true});
+const app=express();app.use(express.static("dist/public"));app.get("/admin/opportunities",(_,res)=>res.sendFile(resolve("dist/public/index.html")));
+const server=app.listen(0,"127.0.0.1");await new Promise(r=>server.once("listening",r));
+const base="http://127.0.0.1:"+server.address().port;
+const browser=await chromium.launch();
+try{
+const page=await browser.newPage({serviceWorkers:"block"});
+page.setDefaultTimeout(22000);
+const samples=["home","business","trade"].flatMap(topic=>[false,true].map(fr=>({topic,fr,...draft({topic,province:"QC",fr})})));
+const data={feed:{checked:Date.now(),rows:[{id:"DEMO-1",fit:"Doors",title:"Door repairs and accessibility upgrades",fr:"Réparation des portes",buyer:"Example Housing Society",region:"Montréal · Québec",address:"123 Example Road",email:"procurement@example.invalid",close:"2027-03-20",link:"https://canadabuys.canada.ca"}]},ready:false,total:1,accepted:0,review:0,people:[{topic:"home",province:"QC",name:"Alex Sample",draft:samples[0],captured:new Date().toISOString(),revision:"demo"}],samples,queue:[]};
+await page.route("**/*",r=>{
+const u=new URL(r.request().url());
+if(u.origin!==base)return r.abort();
+if(!u.pathname.startsWith("/api"))return r.continue();
+return r.fulfill({json:u.pathname==="/api/auth/status"?{authenticated:true,manager:{name:"Demo Manager",role:"CEO",initials:"DM"}}:u.pathname==="/api/admin/outreach"?data:{configured:false,opportunities:[]}});
+});
+for(const width of [320,390,768,1366]){
+await page.setViewportSize({width,height:852});await page.goto(base+"/admin/opportunities");
+await page.locator(".reach article").first().waitFor();
+for(const [index,name] of ["tenders","drafts","schedule"].entries()){
+await page.locator(".reach nav button").nth(index).click();
+if(index===1)assert.ok(await page.locator(".reach .approve").isDisabled());
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+if(dir&&[390,1366].includes(width))await page.screenshot({path:dir+"/"+name+width+".png",fullPage:true});
+}
+}
+console.log("12 layouts passed");
+}finally{await browser.close();server.close()}

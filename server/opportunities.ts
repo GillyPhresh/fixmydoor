@@ -10,6 +10,8 @@ const field = z.string().trim().min(1).max(300);
 const row = z.object({
   id: field,
   name: field,
+  businessEmail:z.email().optional(),
+  businessPhone:field.optional(),
   type: field,
   region: field,
   location: field,

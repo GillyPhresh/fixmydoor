@@ -1,3 +1,4 @@
+import { provinces as CanadianRegions } from "@shared/regions";
 import { allowsVideo,visitProblem } from "@shared/visit-policy";
 import {localizedScope,rateName} from "@shared/service-prices";
 import {openPayment} from "../components/ServiceDesk";
@@ -414,7 +415,7 @@ export default function Portal() {
   const savePreferences = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); const form = new FormData(event.currentTarget);
     setBusy(true); setError("");
-    try { await api("/api/portal/communication-preferences", "PUT", { emailMarketing: form.get("emailMarketing") === "on", smsMarketing: form.get("smsMarketing") === "on" }); setNotice("Your communication preference was saved."); if (account) await loadDashboard(account, organizationId); }
+    try { await api("/api/portal/communication-preferences", "PUT", { ...(form.get("topic")&&form.get("region")&&form.get("emailMarketing")==="on"?{interest:{topic:form.get("topic"),province:form.get("region"),fr:locale==="fr"}}:{}),emailMarketing: form.get("emailMarketing") === "on", smsMarketing: form.get("smsMarketing") === "on" }); setNotice("Your communication preference was saved."); if (account) await loadDashboard(account, organizationId); }
     catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Preferences could not be saved." : "Preferences could not be saved."); }
     finally { setBusy(false); }
   };
@@ -480,7 +481,11 @@ export default function Portal() {
         </Card>
         {dashboard.customer?.category === "Individual" && <Card id="portal-contact-profile" title={t("Your profile")}>
           <form className="portal-form" onSubmit={submitProfile}><Field label={t("Full name")}><input name="name" required defaultValue={dashboard.customer.name} /></Field><Field label={t("Email address")}><input value={dashboard.customer.email || account.email} readOnly /></Field><p className="portal-help">{t("Contact email changes require staff verification.")}</p><Field label={t("Phone")}><input name="phone" defaultValue={dashboard.customer.phone} /></Field><Field label={t("Preferred contact")}><select name="preferredContactMethod" defaultValue={dashboard.customer.preferredContactMethod || "Email"}><option>Email</option><option>Phone</option><option>SMS</option><option>Email or phone</option></select></Field><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button></form>
-          <form className="portal-preferences" onSubmit={savePreferences}><h3>{t("Communication preferences")}</h3><p>{t("Promotional messages are optional and currently disabled by the business.")}</p><label className="portal-check"><input type="checkbox" name="emailMarketing" defaultChecked={dashboard.communicationPreferences?.EMAIL?.granted || false} />Email promotions · FixMyDoor Services</label><label className="portal-check"><input type="checkbox" name="smsMarketing" defaultChecked={dashboard.communicationPreferences?.SMS?.granted || false} />SMS promotions</label><button className="portal-secondary" disabled={busy}>{t("Save preferences")}</button></form>
+          <form className="portal-preferences" onSubmit={savePreferences}><h3>{t("Communication preferences")}</h3><p>{locale==="fr"?"Choisissez un sujet et votre province pour recevoir une invitation par courriel. Vous pouvez retirer votre consentement à tout moment.":"Choose a topic and your province for a one-time email invitation. You can unsubscribe at any time."}</p>
+            <label>{locale==="fr"?"Sujet":"Interest"}<select name="topic" defaultValue=""><option value="">—</option><option value="home">{locale==="fr"?"Réparations":"Home repairs"}</option><option value="business">{locale==="fr"?"Gestion immobilière":"Property management"}</option><option value="trade">{locale==="fr"?"Devenir technicien":"Technician opportunities"}</option></select></label>
+            <label>Province<select name="region" defaultValue=""><option value="">—</option>{CanadianRegions.map(p=><option key={p}>{p}</option>)}</select></label>
+            <label className="portal-check"><input type="checkbox" name="emailMarketing" defaultChecked={dashboard.communicationPreferences?.EMAIL?.granted || false} />{locale==="fr"?"J’accepte de recevoir les offres de FixMyDoor Services par courriel.":"I agree to receive email offers from FixMyDoor Services."}</label>
+            <small>FixMyDoor Services · booking@fixmydoor.ca · +1 (438) 347-1823</small><label className="portal-check"><input type="checkbox" name="smsMarketing" defaultChecked={dashboard.communicationPreferences?.SMS?.granted || false} />SMS promotions</label><button className="portal-secondary" disabled={busy}>{t("Save preferences")}</button></form>
         </Card>}
         {dashboard.customer?.status && <Card title={t("Update organization profile")}>
           <p>{dashboard.customer.name} · {role.replaceAll("_", " ")}</p>

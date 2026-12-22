@@ -108,6 +108,23 @@ function BookingAlerts(){
   </div></section></>
 }
 function Dashboard({ manager }: { manager: Manager }) {
+  const [tenderCount,setTenderCount]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    let timer:number;
+    async function check(){
+      let delay=300000;
+      try{
+        const {data}=await axios.get("/api/admin/outreach/alerts",{signal:controller.signal,timeout:12000});
+        const seen=JSON.parse(localStorage.getItem("fmd-seen-tenders")||"[]");
+        setTenderCount(data.ids.filter((id:string)=>!seen.includes(id)).length);
+        if(data.loading)delay=15000;
+      }catch{}
+      if(!controller.signal.aborted)timer=window.setTimeout(check,delay);
+    }
+    void check();
+    return ()=>{controller.abort();clearTimeout(timer)};
+  },[]);
   const [data, setData] = useState<Counts>(),
     [error, setError] = useState(false),
     [busy, setBusy] = useState(true);
@@ -148,6 +165,7 @@ function Dashboard({ manager }: { manager: Manager }) {
           <button onClick={refresh}>Try again</button>
         </p>
       )}
+      {tenderCount>0&&<a href="/admin/opportunities" className="flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 font-semibold text-orange-950"><Bell size={18}/>{tenderCount} new tender{tenderCount===1?"":"s"} to review →</a>}
       <div className="mg-counts">
         {(
           [

@@ -1,3 +1,4 @@
+import { interest,source } from "./outreach";
 import { visitProblem } from "../shared/visit-policy";
 import {acceptFullQuote} from "./full-quote";
 import {wallet} from "./benefits";
@@ -662,12 +663,12 @@ export function registerPortal(
   }));
 
   portal.put("/communication-preferences", safeRoute(async (req, res) => {
-    const input = z.object({ emailMarketing: z.boolean(), smsMarketing: z.boolean() }).strict().parse(req.body);
+    const input = z.object({ emailMarketing: z.boolean(), smsMarketing: z.boolean(),interest:interest.optional() }).strict().parse(req.body);
     const account = await accountFor(req);
     deny(account?.kind === "CUSTOMER" && account.customerId, "A personal customer account is required.");
     await prisma.$transaction(async tx => {
       for (const [channel, granted] of [["EMAIL", input.emailMarketing], ["SMS", input.smsMarketing]] as const) {
-        const consent=await tx.communicationConsent.create({ data: { id: randomUUID(), customerId: account.customerId!, channel, purpose: "MARKETING", granted, source: "CUSTOMER_PORTAL" } });
+        const consent=await tx.communicationConsent.create({ data: { id: randomUUID(), customerId: account.customerId!, channel, purpose: "MARKETING", granted, source: channel==="EMAIL"&&granted&&input.interest?source(account.email,input.interest):"CUSTOMER_PORTAL" } });
         if(channel==="EMAIL"&&granted)await holdOffer(tx,account.customerId!,consent.id);
       }
       await tx.auditEvent.create({ data: auditData("portal", account.id, "MARKETING_PREFERENCES_UPDATED", "customer", account.customerId!, { email: input.emailMarketing, sms: input.smsMarketing }) });
