@@ -6,6 +6,7 @@ import { isStagingMode } from "./staging";
 import { zoneFor } from "../shared/appointment";
 import { provinces } from "../shared/regions";
 import { card, escapeMail } from "./mail-design";
+import {registerDiscovery} from "./discovery";
 import { market, scan } from "./market";
 import { signals } from "./tenders";
 import rateLimit from "express-rate-limit";
@@ -357,6 +358,7 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
     res.set("Cache-Control", "private, no-store");
     next();
   });
+  registerDiscovery(app,route+"/discovery");
   app.get(route+"/market",async (_,res)=>{
     try{
       if(!isStagingMode && process.env.NODE_ENV==="production") void scan();

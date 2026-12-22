@@ -27,3 +27,11 @@ Source: https://open.canada.ca/data/en/dataset/6abd20d4-7a1c-4b38-baa2-9525d0bb2
 Choose a province and source in Local leads. Pending requests and new technician applications are limited to the newest 200 per list across Canada before filtering. Respond to those specific requests in their own workflows. The Job Bank link opens an external employer tool for recruitment. It does not import applicant profiles.
 
 The production worker checks an allowlist of supplier websites once per 24 hours per running process. Restarting resets the cache. A match means registration language appeared on the page. Check the source for actual demand, vendor requirements, service location and submission instructions. National networks appear in every region. Offer on-site work only where dispatch is available. Review opt-in drafts carries the region into the separate marketing audience. Directory entries, requests and job applications never grant marketing permission.
+
+## Daily searches
+
+The local Codex schedule runs on the configured PC at 07:30 local time. It searches public listings across ten provinces. Coverage depends on accessible results. Import the dated JSON report from Documents under Local leads > Daily search. This step keeps external search results outside production until a manager selects the report.
+
+Reports contain up to 80 objects with province, kind (home, business or trade), city, need, date (YYYY-MM-DD) and original HTTPS url. Use non-identifying summaries only. Check source publication dates, current status, service coverage and permitted response channels. Links repeat only once after removal of common trackers and fragments. Reports and review decisions are retained in the management audit table. Results age out of the view after 14 days.
+
+Review reply saves the approved text for a manual response at the original source. An approval never subscribes a person or queues marketing. Email campaigns use the separate Drafts tab with explicit opt-in and sender readiness checks.

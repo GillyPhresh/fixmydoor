@@ -20,7 +20,7 @@ await page.route("**/*",r=>{
 const u=new URL(r.request().url());
 if(u.origin!==base)return r.abort();
 if(!u.pathname.startsWith("/api"))return r.continue();
-return r.fulfill({json:u.pathname==="/api/auth/status"?{authenticated:true,manager:{name:"Demo Manager",role:"CEO",initials:"DM"}}:u.pathname==="/api/admin/outreach"?data:u.pathname.endsWith("/market")?{directory:publicDirectory(),leads:[],scanning:false}:{configured:false,opportunities:[]}});
+return r.fulfill({json:u.pathname==="/api/auth/status"?{authenticated:true,manager:{name:"Demo Manager",role:"CEO",initials:"DM"}}:u.pathname==="/api/admin/outreach"?data:u.pathname.endsWith("/discovery")?[{province:"QC",kind:"business",city:"Montréal",id:"test",need:"Door alignment for two suites",date:new Date().toISOString().slice(0,10),url:"https://example.invalid/doors"}]:u.pathname.endsWith("/market")?{directory:publicDirectory(),leads:[],scanning:false}:{configured:false,opportunities:[]}});
 });
 for(const width of [320,390,768,1366]){
 await page.setViewportSize({width,height:852});await page.goto(base+"/admin/opportunities");
@@ -35,7 +35,7 @@ if(index===3){
 if(index===1)assert.ok(await page.locator(".reach .approve").isDisabled());
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
 if(dir&&[390,1366].includes(width))await page.screenshot({path:dir+"/"+name+width+".png",fullPage:true});
-if(index===3){await page.locator(".reach .approve").click();await page.getByText(/QC.*Clear region/).waitFor();}
+if(index===3){await page.locator(".reach .reach-note .approve").click();await page.getByText(/QC.*Clear region/).waitFor();}
 }
 }
 console.log("16 layouts passed");

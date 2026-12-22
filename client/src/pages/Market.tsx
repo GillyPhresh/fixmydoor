@@ -1,3 +1,4 @@
+import Discovery from "./Discovery";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Search, MapPin } from "lucide-react";
 import { provinces, jurisdictionNames } from "../../../shared/regions";
@@ -177,6 +178,7 @@ export default function Market({
           />
         </label>
       </div>
+      <Discovery fr={fr} area={area}/>
       {kind === "application" && (
         <article>
           <h3>{t("Find local candidates", "Trouver des candidats")}</h3>

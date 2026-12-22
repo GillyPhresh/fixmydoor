@@ -25,3 +25,11 @@
 @media(min-width:760px){.reach-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.reach-tools{grid-template-columns:1fr auto}}
 
 .reach .market-tools select{width:100%;font-size:16px}.reach .market-tools label{grid-column:1/-1}.reach .reach-note .approve{margin:10px 0 0}@media(min-width:580px){.cm-shell .reach nav{grid-template-columns:repeat(4,minmax(0,1fr))}.reach .market-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.reach .discovery{margin:16px 0;padding:16px;background:white;border:1px solid #ecd6bd;border-radius:16px;overflow-wrap:anywhere}
+.reach .discovery summary{padding:12px 0;cursor:pointer;font-weight:750}
+.reach .discovery :is(input,textarea,label){box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.reach .discovery textarea{font-size:16px;padding:10px;border:1px solid #deb68c;border-radius:10px}
+.discovery-links{display:flex;flex-wrap:wrap;gap:0 16px}
+.discovery-links a{padding:12px 0;text-decoration:underline}
+.reach .discovery .reach-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
