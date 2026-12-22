@@ -48,25 +48,28 @@ export function offerPreview(base: string, contact: string, fr = false) {
   ];
   const share = (path: string, label: string) =>
     `<a style="color:#843407;display:block;padding:10px 0" href="mailto:?subject=FixMyDoor%20Services&amp;body=${encodeURIComponent(label + " " + base + path)}">${label} ↗</a>`;
-  const extra = `<img width="540" alt="" style="display:block;width:100%;max-width:540px;border-radius:10px" src="${escapeMail(base)}/email-service-v1.jpg"><h2 style="font-size:19px">${t("One repair or a regular routine?", "Une réparation ou un entretien régulier?")}</h2>
+  const extra = `<h2 style="font-size:19px;margin:24px 0 4px">${t("More ways to get help", "D’autres façons de vous aider")}</h2>
  ${link("/services/remote", t("Get advice by video", "Consultation vidéo"))}
- ${link("/services/recurring", t("Plan recurring maintenance", "Planifier l’entretien"))}
- <p>${t("Memberships offer savings on eligible labour. Limits apply. Check current prices and eligibility in your account.", "Les abonnements offrent des économies sur la main-d’œuvre admissible. Des limites s’appliquent. Consultez les tarifs et les conditions dans votre compte.")}</p>
- ${tiers.map(p => `<div style="padding:10px;background:#fff5e9;border-bottom:1px solid white"><strong>${p.name}</strong> · ${p.discount}% ${t("off eligible labour", "sur la main-d’œuvre admissible")}</div>`).join("")}
- ${link("/portal", t("Compare memberships", "Comparer les abonnements"))}
- <h2 style="font-size:19px">${t("Know someone who could use a hand?", "Un proche a besoin d’aide?")}</h2>
+ ${link("/services/recurring", t("Plan maintenance", "Planifier l’entretien"))}
+ <div style="background:#fff5e7;border-radius:13px;padding:16px;margin:14px 0 24px">
+ <h2 style="font-size:19px;margin:0 0 6px">${t("Save on eligible labour", "Économisez sur la main-d’œuvre admissible")}</h2>
+ <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+ ${tiers.map(p => `<tr><td style="border-bottom:1px solid #eddabe;padding:10px 0;font-weight:bold">${p.name}</td><td align="right" style="border-bottom:1px solid #eddabe;color:#9c3109;font-size:20px;font-weight:bold">${p.discount}%</td></tr>`).join("")}</table>
+ <p style="font-size:13px;margin:10px 0 0">${t("Savings limits apply. See your account for prices and eligibility.", "Des limites s’appliquent. Consultez les tarifs et conditions dans votre compte.")}</p>
+ ${link("/portal", t("Compare plans", "Comparer les forfaits"))}</div>
+ <h2 style="font-size:19px;margin:0">${t("Pass it along", "Parlez-en à vos proches")}</h2>
  ${share("/request-a-repair", t("Share a repair link", "Partager le lien de réparation"))}
- ${share("/technician-application", t("Invite a skilled technician to apply", "Inviter un technicien à postuler"))}
- <hr style="border:0;border-top:1px solid #eadacc">
- ${social.map(([label, url]) => `<a href="${escapeMail(url)}" style="display:inline-block;color:#603924;padding:9px 14px 9px 0;font-size:14px">${label}</a>`).join("")}
- <p style="font-size:13px">${t("You opted in to offers. Change your email preferences in your account.", "Vous avez accepté les offres. Modifiez vos préférences dans votre compte.")} ${link("/portal", t("Preferences", "Préférences"))}</p>`;
+ ${share("/technician-application", t("Invite a technician to apply", "Inviter un technicien à postuler"))}
+ <div style="border-top:1px solid #eadacc;padding-top:12px;margin-top:12px">
+ ${social.map(([label, url]) => `<a href="${escapeMail(url)}" style="display:inline-block;background:#f9f2e9;border-radius:6px;color:#603924;padding:10px;margin:4px 3px;font-size:13px;text-decoration:none">${label}</a>`).join("")}</div>
+ <div style="font-size:13px">${t("You opted in to offers.", "Vous avez accepté les offres.")} ${link("/portal", t("Preferences", "Préférences"))}</div>`;
   return card(base, {
     fr,
     contact,
-    title: t("What needs fixing next?", "Que pouvons-nous réparer?"),
+    title: t("What can we fix for you?", "Que pouvons-nous réparer?"),
     tag: t("ACROSS CANADA", "PARTOUT AU CANADA"),
     copy: t(
-      "A door that sticks, a wardrobe still in its box, or a rental between tenants? Tell us what you need. We’ll help you plan the work and check local availability.",
+      "From a sticking door to a rental between tenants, tell us what needs work. We’ll check availability in your area.",
       "Une porte qui coince, une armoire à monter ou un logement à préparer? Décrivez les travaux. Nous vérifierons les disponibilités dans votre région."
     ),
     button: t("Explore repair services", "Découvrir nos services"),

@@ -90,7 +90,7 @@ export function VisitTools({
       lock(false);
     }
   }
-  if (!v) return <p role="status">{note}</p>;
+  if (!v) return <p role="status">{note||t("Checking your request…","Vérification de la demande…")}</p>;
   if (short && !v.quote && !v.pay && !v.rate) return <p>{t("Nothing due now. We’ll review your request and send the price before work begins.","Rien à payer maintenant. Nous vous communiquerons le prix avant les travaux.")}</p>;
   const fmt = (s: string) =>
     new Date(s).toLocaleString(fr ? "fr-CA" : "en-CA", {
@@ -111,18 +111,18 @@ export function VisitTools({
           {v.rate.code!=="advance"&&v.rate.code!=="remote"&&<p>{t("Local visit and labour only. Parts and extra work require approval.","Visite locale et main-d’œuvre seulement. Pièces et travaux supplémentaires sur autorisation.")}</p>}
           <p>
             {v.rate.code==="advance"?t("Approve the full quote before work begins. Refunds require review.","Approuvez le devis avant les travaux. Remboursements sur demande."):t(
-              "Only the work listed above is included. We confirm the appointment separately. Cancellations and refunds require review.",
+              "We confirm your visit separately. We review cancellation and refund requests.",
               "Seul le service décrit est inclus. Rendez-vous confirmé séparément. Annulations et remboursements sur demande."
             )}
           </p>
           <button disabled={busy} onClick={() => run("buy", { rate: v.rate })}>
-            {t("Pay with Stripe", "Payer avec Stripe")} ·{" "}
+            {busy?t("Opening Stripe…","Ouverture de Stripe…"):t("Pay with Stripe", "Payer avec Stripe")} ·{" "}
             {cad(v.rate.cents)}
           </button>
         </article>
       )}
       {v.pay && (
-        <a href={v.pay}>{t("Pay balance or view receipt", "Paiement ou reçu")}</a>
+        <a href={fr?v.pay.replace("#","?lang=fr#"):v.pay}>{t("Pay balance or view receipt", "Paiement ou reçu")}</a>
       )}
       {!short && (
         <>
@@ -206,8 +206,8 @@ export function VisitTools({
               )}
             </article>
           )}
-          <article>
-            <h3>{t("Messages & changes", "Messages et modifications")}</h3>
+          <details open={!!v.messages.length}>
+            <summary>{t("Messages & changes", "Messages et modifications")} ({v.messages.length})</summary>
             {v.messages.map((m, i) => (
               <p key={i}>
                 <b>
@@ -254,7 +254,7 @@ export function VisitTools({
             >
               {t("Check replies", "Actualiser")}
             </button>
-          </article>
+          </details>
         </>
       )}
       <p role="status">{note}</p>

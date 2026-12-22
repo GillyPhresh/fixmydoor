@@ -164,7 +164,7 @@ export function registerPayments(app: Express) {
         nonce +
         "'; script-src 'nonce-" +
         nonce +
-        "'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        "'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
     });
     res.type("html").send(paymentPage(nonce));
   });

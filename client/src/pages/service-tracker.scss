@@ -1,0 +1,318 @@
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/mixins/breakpoints";
+
+.fd-public .fd-wizard {
+  .guest-safety {
+    font-size: 14px;
+    color: #753308;
+  }
+  .guest-safety summary {
+    cursor: pointer;
+    min-height: 44px;
+    padding: 11px 0;
+    font-weight: 650;
+  }
+  .btn-primary {
+    min-height: 50px;
+    border-radius: 12px;
+    background: #bc3706;
+    color: white;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .fd-booking-fields .fd-book-choices button {
+    overflow: hidden;
+    transition: box-shadow 0.18s ease;
+  }
+  .fd-booking-fields .fd-book-choices span {
+    display: block;
+    padding: 9px;
+    font-size: 14px;
+    line-height: 1.3;
+    color: #3f2011;
+  }
+  .fd-booking-fields .fd-book-choices button:hover {
+    box-shadow: 0 3px 12px #5c310d25;
+  }
+  @include media-breakpoint-down(sm) {
+    margin-block: 14px;
+    .fd-booking {
+      padding: 15px;
+    }
+    .fd-booking .booking-path {
+      margin-bottom: 12px;
+      padding-bottom: 14px;
+    }
+    .fd-book-choices button:last-child:nth-child(odd) {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      text-align: left;
+    }
+    .fd-book-choices button:last-child:nth-child(odd) .booking-art {
+      width: 37%;
+      min-width: 37%;
+      height: 65px;
+    }
+  }
+}
+.service-tracker {
+  min-height: 100vh;
+  background: #faf6f0;
+  padding: 0 max(14px, calc((100% - 940px) / 2)) 70px;
+  color: #351d10;
+  overflow-wrap: anywhere;
+  > header,
+  > footer,
+  > header a,
+  > footer a,
+  h2,
+  .visit-heading strong {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  > header {
+    justify-content: space-between;
+    padding: 16px 0;
+  }
+  > header img {
+    width: 78px;
+    margin-inline: -14px;
+  }
+  > header a {
+    font-size: 21px;
+    font-weight: 850;
+    letter-spacing: -0.6px;
+    line-height: 1.04;
+    text-decoration: none;
+    color: inherit;
+  }
+  > header small {
+    display: block;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  > header button {
+    background: white;
+    border: 1px solid #d8bfab;
+    border-radius: 12px;
+    width: 48px;
+    height: 44px;
+    font-weight: 700;
+  }
+  .visit-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 31%;
+    border-radius: 20px;
+    overflow: hidden;
+    background: #422311;
+    color: white;
+    margin-bottom: 16px;
+  }
+  .visit-heading div {
+    padding: clamp(16px, 4vw, 34px);
+  }
+  .visit-heading span,
+  .desk article > small {
+    font-weight: 750;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 1.6px;
+    color: #ffd691;
+  }
+  h1 {
+    font-size: clamp(23px, 4vw, 35px);
+    line-height: 1.12;
+    margin: 8px 0 14px;
+    letter-spacing: -0.6px;
+    font-weight: 800;
+    color: white;
+  }
+  h1:first-letter {
+    text-transform: uppercase;
+  }
+  .visit-heading strong {
+    font-size: 14px;
+    font-weight: 550;
+    gap: 7px;
+  }
+  .visit-heading img {
+    height: 100%;
+    min-height: 140px;
+    object-fit: cover;
+    object-position: 68%;
+    border-left: 4px solid #e5a449;
+  }
+  .visit-content,
+  .desk,
+  aside {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    min-width: 0;
+  }
+  .desk {
+    margin: 0;
+    max-width: none;
+  }
+  .desk article,
+  aside section,
+  details,
+  .desk > a {
+    margin: 0;
+    background: white;
+    border: 1px solid #eddcca;
+    border-radius: 16px;
+    padding: clamp(16px, 3vw, 24px);
+    box-shadow: 0 4px 14px #54280707;
+    min-width: 0;
+  }
+  .desk article > small {
+    color: #a23a0b;
+  }
+  h2,
+  .desk h3 {
+    font-weight: 750;
+    color: #3e2111;
+    font-size: 19px;
+    line-height: 1.3;
+    margin-bottom: 10px;
+  }
+  .desk h3 {
+    margin-top: 6px;
+  }
+  h2 svg {
+    color: #b6500d;
+    width: 20px;
+  }
+  p {
+    font-size: 15px;
+    line-height: 1.52;
+    color: #604d40;
+    margin-top: 6px;
+  }
+  .desk p:empty {
+    display: none;
+  }
+  .desk button,
+  .desk > a {
+    width: 100%;
+    min-height: 50px;
+    background: #bf3806;
+    color: white;
+    line-height: 1.35;
+    font-size: 16px;
+    text-align: center;
+  }
+  .desk button.light {
+    background: #fff2df;
+    color: #853708;
+  }
+  .desk button:disabled {
+    opacity: 0.68;
+  }
+  .desk button:not(:disabled):hover,
+  .desk > a:hover {
+    background: #743213;
+    color: white;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .desk details {
+    order: 5;
+  }
+  .desk details form {
+    margin-top: 14px;
+  }
+  .desk textarea {
+    min-height: 108px;
+  }
+  .desk select {
+    max-width: 100%;
+  }
+  > footer {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 24px;
+    padding: 20px 0;
+  }
+  > footer a {
+    min-height: 44px;
+    color: #793315;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  @include media-breakpoint-up(md) {
+    .visit-content {
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    }
+    .visit-heading {
+      grid-template-columns: minmax(0, 1fr) 39%;
+    }
+    .visit-heading img {
+      max-height: 210px;
+      width: 100%;
+    }
+  }
+  @include media-breakpoint-down(md) {
+    .visit-content {
+      display: flex;
+      flex-direction: column;
+    }
+    .desk {
+      display: contents;
+    }
+    .desk > p[role="status"] {
+      order: -1;
+    }
+    .desk,
+    .desk article,
+    aside {
+      width: 100%;
+    }
+  }
+}
+.fd-public .fd-confirm {
+  max-width: 690px;
+  background: white;
+  border: 1px solid #eadbc8;
+  box-shadow: 0 8px 28px #552a1010;
+  padding: clamp(16px, 4vw, 34px);
+  margin-block: 22px;
+  border-radius: 20px;
+  > svg {
+    margin: 0 auto 12px;
+    color: #23744c;
+    width: 40px;
+    height: 40px;
+  }
+  h2 {
+    font-size: clamp(24px, 4vw, 32px);
+    font-weight: 800;
+  }
+  .desk button,
+  .desk > a {
+    width: 100%;
+    text-align: center;
+  }
+  details {
+    margin: 16px 0;
+    text-align: left;
+    padding: 14px;
+    border-radius: 12px;
+    background: #fff6e8;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .fd-hot,
+  .fd-outline {
+    margin: 5px;
+    min-height: 46px;
+  }
+}

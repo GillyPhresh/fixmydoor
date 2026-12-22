@@ -1,30 +1,27 @@
-import {ClientBell} from "../components/ClientBell";
-import {preferred} from "../components/bookingDates";
-import {VisitTools} from "../components/ServiceDesk";
+import { ClientBell } from "../components/ClientBell";
+import { preferred } from "../components/bookingDates";
+import {priceCode,rateName} from "@shared/service-prices";
+import { VisitTools } from "../components/ServiceDesk";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useRoute } from "wouter";
-import { Calendar, CheckCircle2, Clock, Mail, Phone } from "lucide-react";
+import { Calendar, Clock, Mail, Phone } from "lucide-react";
 import type { Booking } from "@shared/types";
 
-type TrackedBooking = Pick<Booking,"repairType"|"status"|"preferredDate"|"appointmentTime"|"quoteAmount"|"invoiceStatus"|"paymentStatus"> & {statusHistory: {status: string; changedAt: string}[]; completionSummaries?: string[]};
-const statusCopy: Record<Booking["status"], string> = {
-  PENDING: "We received your request and will contact you soon.",
-  CONFIRMED: "Your request is confirmed. Please check the appointment details below.",
-  IN_PROGRESS: "Your job is currently in progress.",
-  COMPLETED: "This request has been marked as completed.",
-  CANCELLED: "This request has been cancelled. Contact us if you need help again.",
+type TrackedBooking = Pick<
+  Booking,
+  | "repairType"
+  | "status"
+  | "preferredDate"
+  | "appointmentTime"
+  | "quoteAmount"
+  | "invoiceStatus"
+  | "paymentStatus"
+> & {
+  statusHistory: { status: string; changedAt: string }[];
+  completionSummaries?: string[];
 };
-
-function formatDate(value?: string) {
-  if (!value) {
-    return "Not scheduled yet";
-  }
-
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
-}
-
+import "./service-tracker.scss";
 export default function TrackBooking() {
   const [, params] = useRoute<{ token: string }>("/track/:token");
   const token = params?.token ?? "";
@@ -39,111 +36,183 @@ export default function TrackBooking() {
       return;
     }
 
-    axios.get<{ booking: TrackedBooking }>(`/api/bookings/track/${token}`)
+    const controller = new AbortController();
+    setLoading(true);
+    setBooking(null);
+    axios
+      .get<{ booking: TrackedBooking }>(
+        `/api/bookings/track/${encodeURIComponent(token)}`,
+        { signal: controller.signal, timeout: 15000 }
+      )
       .then(({ data }) => {
         setBooking(data.booking);
         setError("");
       })
       .catch(() => {
-        setError("We could not find this booking. Please contact FixMyDoor Services if you need help.");
+        if (controller.signal.aborted) return;
+        setError(
+          "We could not find this booking. Please contact FixMyDoor Services if you need help."
+        );
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [token]);
 
+  const [fr, setFr] = useState(
+    () =>
+      new URLSearchParams(location.search).get("lang") === "fr" ||
+      document.documentElement.lang === "fr"
+  );
+  const t = (en: string, f: string) => (fr ? f : en);
+  const label = (s: string) =>
+    ({
+      PENDING: t("Request received", "Demande reçue"),
+      CONFIRMED: t("Appointment confirmed", "Rendez-vous confirmé"),
+      IN_PROGRESS: t("Work in progress", "Travaux en cours"),
+      COMPLETED: t("Work complete", "Travaux terminés"),
+      CANCELLED: t("Request cancelled", "Demande annulée"),
+    })[s] || s;
+  const fmt = (value: string) => {
+    const d = new Date(value);
+    return Number.isFinite(+d)
+      ? d.toLocaleString(fr ? "fr-CA" : "en-CA", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZoneName: "short",
+        })
+      : value;
+  };
   return (
-    <main className="min-h-screen bg-[linear-gradient(135deg,_#f8f1e7,_#ffffff_55%,_#f4e2ca)] px-4 py-8 text-foreground">
-      <div className="mx-auto max-w-3xl">
-        <a href="/" className="inline-flex items-center gap-3 rounded-2xl bg-white px-4 py-2 shadow-sm">
-          <img src="/fixmydoor-official-logo.png?v=20261211" alt="FixMyDoor" className="h-14 w-auto object-contain" />
-          <span className="font-display text-lg font-bold text-secondary">FixMyDoor Services</span>
+    <main className="service-tracker" lang={fr ? "fr" : "en"}>
+      <header>
+        <a href="/">
+          <img src="/email-mark-v1.png" alt="" />
+          <span>
+            FixMyDoor<small>Services</small>
+          </span>
         </a>
-
-        <section className="mt-8 overflow-hidden rounded-[30px] border border-primary/15 bg-white shadow-[0_24px_70px_rgba(66,40,18,0.12)]">
-          <div className="bg-[#2f241c] p-6 text-white sm:p-8">
-            <p className="text-xs font-bold uppercase tracking-[0.32em] text-primary">Request Tracking</p>
-            <h1 className="mt-3 font-display text-3xl font-bold sm:text-4xl">Your FixMyDoor Services request status</h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75">
-              This page shows the latest status we have for your repair, installation, or product request.
-            </p>
+        <button
+          type="button"
+          onClick={() => setFr(!fr)}
+          aria-label={fr ? "English" : "Français"}
+        >
+          {fr ? "EN" : "FR"}
+        </button>
+      </header>
+      {loading ? (
+        <p role="status">
+          {t("Opening your request…", "Ouverture de votre demande…")}
+        </p>
+      ) : error || !booking ? (
+        <p role="alert">
+          {t(
+            error,
+            "Demande introuvable. Vérifiez le lien ou contactez notre équipe."
+          )}
+        </p>
+      ) : (
+        <>
+          <div className="visit-heading">
+            <div>
+              <span>{t("My service request", "Ma demande")}</span>
+              <h1>{rateName(priceCode(booking.repairType)??booking.repairType.replaceAll("-", " "),fr)}</h1>
+              <strong>
+                <Clock size={16} />
+                {label(booking.status)}
+              </strong>
+            </div>
+            <img alt="" src="/email-service-v1.jpg" />
           </div>
-
-          <div className="p-6 sm:p-8">
-            {loading && <p className="text-foreground/70">Loading your request...</p>}
-
-            {!loading && error && (
-              <div className="rounded-2xl bg-red-50 p-5 text-sm font-semibold text-red-700">
-                {error}
-              </div>
-            )}
-
-            {!loading && booking && (
-              <div className="space-y-6">
-                <ClientBell token={token}/>
-                <div className="rounded-[24px] bg-background p-5">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.24em] text-primary">Current Status</p>
-                      <h2 className="mt-2 text-3xl font-bold text-secondary">{booking.status.replace("_", " ")}</h2>
-                      <p className="mt-2 text-sm leading-relaxed text-foreground/70">{statusCopy[booking.status]}</p>
-                    </div>
-                    <CheckCircle2 className="h-14 w-14 text-primary" />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <VisitTools token={token} fr={document.documentElement.lang==="fr"}/>{booking.completionSummaries?.map((summary,i)=><div key={i} className="rounded-2xl border border-primary/10 p-4"><h3>Completed work</h3><p>{summary}</p></div>)}
-                  <div className="rounded-2xl border border-primary/10 p-4">
-                    <Clock className="mb-2 h-5 w-5 text-primary" />
-                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-foreground/50">Request</p>
-                    <p className="mt-1 font-semibold text-secondary">{booking.repairType}</p>
-                  </div>
-                  <div className="rounded-2xl border border-primary/10 p-4">
-                    <Calendar className="mb-2 h-5 w-5 text-primary" />
-                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-foreground/50">Appointment</p>
-                    <p className="mt-1 font-semibold text-secondary">{booking.appointmentTime?formatDate(booking.appointmentTime):"Not scheduled"}</p><p>Preferred visit · {preferred(booking.preferredDate)}</p>
-                  </div>
-                  <div className="rounded-2xl border border-primary/10 p-4">
-                    <CheckCircle2 className="mb-2 h-5 w-5 text-primary" />
-                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-foreground/50">Quote</p>
-                    <p className="mt-1 font-semibold text-secondary">{booking.quoteAmount || "To be confirmed"}</p>
-                    {(booking.invoiceStatus || booking.paymentStatus) && (
-                      <p className="mt-2 text-xs leading-relaxed text-foreground/60">
-                        {booking.invoiceStatus || "Invoice not issued"} | {booking.paymentStatus || "Payment not confirmed"}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {booking.statusHistory && booking.statusHistory.length > 0 && (
-                  <div>
-                    <h3 className="text-xl font-bold text-secondary">Status History</h3>
-                    <div className="mt-3 space-y-3">
-                      {booking.statusHistory.map((entry, index) => (
-                        <div key={`${entry.status}-${entry.changedAt}-${index}`} className="rounded-2xl bg-background p-4">
-                          <p className="font-bold text-secondary">{entry.status.replace("_", " ")}</p>
-                          <p className="text-sm text-foreground/60">{formatDate(entry.changedAt)}</p>
-
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+          <div className="visit-content">
+            <VisitTools key={token} token={token} fr={fr} />
+            <aside>
+              <section>
+                <h2>
+                  <Calendar />
+                  {t("Appointment", "Rendez-vous")}
+                </h2>
+                {booking.status === "CANCELLED" ? (
+                  label(booking.status)
+                ) : booking.appointmentTime ? (
+                  <strong>{fmt(booking.appointmentTime)}</strong>
+                ) : (
+                  <>
+                    <strong>
+                      {t("Preferred date", "Date souhaitée")} ·{" "}
+                      {preferred(booking.preferredDate, fr)}
+                    </strong>
+                    <p>
+                      {t(
+                        "We’ll confirm your time separately.",
+                        "Nous confirmerons l’heure séparément."
+                      )}
+                    </p>
+                  </>
                 )}
-              </div>
-            )}
+              </section>
+              {(booking.quoteAmount ||
+                booking.invoiceStatus ||
+                booking.paymentStatus) && (
+                <section>
+                  <h2>{t("Billing", "Facturation")}</h2>
+                  {booking.quoteAmount && (
+                    <p>
+                      {t("Quote", "Devis")} · {booking.quoteAmount}
+                    </p>
+                  )}
+                  {booking.invoiceStatus && (
+                    <p>
+                      {t("Invoice", "Facture")} · {booking.invoiceStatus}
+                    </p>
+                  )}
+                  {booking.paymentStatus && (
+                    <p>
+                      {t("Payment", "Paiement")} · {booking.paymentStatus}
+                    </p>
+                  )}
+                </section>
+              )}
+              {booking.completionSummaries?.map((summary, i) => (
+                <section key={i}>
+                  <h2>{t("Completed work", "Travaux réalisés")}</h2>
+                  <p>{summary}</p>
+                </section>
+              ))}
+              <details>
+                <summary>{t("Booking alerts", "Notifications")}</summary>
+                <ClientBell token={token} fr={fr} />
+              </details>
+              {!!booking.statusHistory?.length && (
+                <details>
+                  <summary>{t("Status history", "Historique")}</summary>
+                  {booking.statusHistory.map((entry, i) => (
+                    <p key={i}>
+                      <strong>{label(entry.status)}</strong>
+                      <br />
+                      {fmt(entry.changedAt)}
+                    </p>
+                  ))}
+                </details>
+              )}
+            </aside>
           </div>
-        </section>
-
-        <div className="mt-6 grid gap-3 rounded-[24px] bg-white p-5 shadow-sm sm:grid-cols-2">
-          <a href="tel:+14383471823" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white">
-            <Phone className="h-4 w-4" />
-            Call +1 (438) 347-1823
-          </a>
-          <a href="mailto:booking@fixmydoor.ca" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-secondary px-4 py-3 text-sm font-bold text-white">
-            <Mail className="h-4 w-4" />
-            Email FixMyDoor Services
-          </a>
-        </div>
-      </div>
+        </>
+      )}
+      <footer>
+        <a href="tel:+14383471823">
+          <Phone size={18} />
+          +1 (438) 347-1823
+        </a>
+        <a href="mailto:booking@fixmydoor.ca">
+          <Mail size={18} />
+          booking@fixmydoor.ca
+        </a>
+      </footer>
     </main>
   );
 }
