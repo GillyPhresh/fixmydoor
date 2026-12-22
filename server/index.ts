@@ -7,7 +7,7 @@ import {registerFactor,secondFactor} from "./executive-security";
 import { regionalPages,cityPages } from "../shared/service-guide";
 import {registerEarnings} from "./earnings";
 import {registerOperations} from "./operations";
-import {live,retryClientEmail,alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
+import {queueMail,live,retryClientEmail,alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
 import { photoRouter } from "./photo";
 import { inbox } from "./inbox";
 import { mailActivity } from "./mail-activity";
@@ -2215,18 +2215,10 @@ async function startServer() {
       const savedBooking = await saveWithAttachments(booking, req.session.uploadOwner);
       const trackingUrl = savedBooking.customerToken ? `${getPublicBaseUrl()}/track/${savedBooking.customerToken}` : "";
       void alertManagers(savedBooking.id).catch(()=>console.warn("Manager push unavailable"));
-      const emailPromise = sendBookingEmailsWithStatus(savedBooking);
-      const emailStatus = await Promise.race([
-        emailPromise,
-        emailStatusTimeout(9000),
-      ]);
-
-      if (emailStatus.queued) {
-        emailPromise.catch((error) => {
-          console.error("Queued booking email send failed:", error);
-        });
-      }
-
+      const emailStatus=live()?await queueMail(savedBooking.id,req.session).then(()=>({queued:true})).catch(()=>{
+        console.warn("Email queue unavailable, using immediate delivery");
+        return sendBookingEmailsWithStatus(savedBooking);
+      }):await Promise.race([sendBookingEmailsWithStatus(savedBooking),emailStatusTimeout(9000)]);
 
       return res.status(201).json({
         success: true,

@@ -216,6 +216,14 @@ test("customer, organization, technician, AI and membership portal workflows enf
   assert.equal(createdBooking.requestedByPortalAccountId, (await prisma.portalAccount.findUnique({ where: { email: customerEmail } })).id);
   await call("/api/portal/communication-preferences", { method: "PUT", cookie: customerCookie, body: { emailMarketing: false, smsMarketing: false } }).then(result => assert.equal(result.status, 200));
   assert.equal(await prisma.communicationConsent.count({ where: { customerId: individualA.id, purpose: "MARKETING", granted: true } }), 0);
+  const {heldOffers}=await import("../server/offer-mail.ts");
+  const consent=async emailMarketing=>assert.equal((await call("/api/portal/communication-preferences",{method:"PUT",cookie:customerCookie,body:{emailMarketing,smsMarketing:false}})).status,200);
+  assert.equal(await heldOffers(prisma),0);
+  await consent(true);await consent(true);
+  assert.equal(await heldOffers(prisma),1);
+  await consent(false);
+  assert.equal(await heldOffers(prisma),0);
+  assert.equal((await call("/api/admin/operations/offer-preview")).status,401);
 
   const orgAResult = await call("/api/admin/portal/organizations", { method: "POST", staff: true, body: { customerId: businessA.id, name: "Business A Organization", externalId: "FMD-BIZ-A", email: "office.a@example.invalid", phone: "5145550101", status: "ACTIVE" } });
   const orgBResult = await call("/api/admin/portal/organizations", { method: "POST", staff: true, body: { customerId: businessB.id, name: "Business B Organization", externalId: "FMD-BIZ-B", email: "office.b@example.invalid", phone: "5145550102", status: "ACTIVE" } });
@@ -602,6 +610,8 @@ test("customer, organization, technician, AI and membership portal workflows enf
         assert.ok(ref);
       }finally{global.fetch=original}
       await reconcile(key,async()=>Response.json({id:"cs_live_Advance",amount_total:4900,currency:"cad",metadata:{fixmydoor:ref},client_reference_id:ref,livemode:true,status:"complete",payment_status:"paid",payment_intent:"pi_advance"}));
+      const {mailPayment}=await import("../server/service-desk.ts");
+      assert.equal((await mailPayment(visit.id)).kind,"paid");
       const first=await prisma.invoice.findFirstOrThrow({where:{quote:{bookingId:visit.id}},include:{quote:true}});
       assert.equal(first.paidCents,4900);
       const final=await addQuote("final-onsite",first.quote.customerId,visit.id,"ACCEPTED","Full repair");
@@ -610,9 +620,11 @@ test("customer, organization, technician, AI and membership portal workflows enf
       assert.equal((await issue()).status,409);
       assert.equal((await issue(first.id+"-4900-10100")).data.id,first.id);
       assert.equal((await checkout()).data.due,10100);
+      assert.deepEqual(await mailPayment(visit.id),{kind:"balance",cents:10100});
       assert.ok((await request("view",{token:guest})).data.pay);
       await prisma.booking.update({where:{id:visit.id},data:{status:"CANCELLED"}});
       assert.equal((await checkout()).data.canPay,false);
+      assert.equal((await mailPayment(visit.id)).kind,"closed");
       const regular={...info,requestScope:"Repair or service request"};
       const client={name:"Online guest",phone:"5145550102",address:"Fixture",email:individualA.email,customerConsent:true};
       const regularToken="other-normal-guest-123456789";
@@ -647,13 +659,23 @@ test("customer, organization, technician, AI and membership portal workflows enf
       assert.deepEqual(await offerFor("door-repair"),price);
       assert.deepEqual((await call("/api/booking-offer",{method:"POST",body:info})).data.rate,advance);
       const fixedToken="fixed-door-guest-123456";
-      await prisma.booking.create({data:{...regular,...client,customerToken:fixedToken}});
+      const priced=await prisma.booking.create({data:{...regular,...client,customerToken:fixedToken}});
+      assert.equal((await mailPayment(priced.id)).cents,12500);
       assert.equal((await request("buy",{token:fixedToken,rate:advance})).status,409);
       assert.equal((await request("buy",{token:fixedToken,rate:defaultDoor})).status,409);
       const fixedPath=(await request("buy",{token:fixedToken,rate:price})).data.pay;
       const balance=(await call("/api/pay-service",{method:"POST",body:{token:fixedPath.split("#")[1]}})).data;
       assert.equal(balance.due,12500);
+      assert.deepEqual(await mailPayment(priced.id),{kind:"full",cents:12500});
       assert.equal(balance.deposit,null);
+      const order=await prisma.invoice.findFirstOrThrow({where:{quote:{bookingId:priced.id}}});
+      const recovery=await prisma.billingNotice.findUniqueOrThrow({where:{id:"auto-"+order.id+"-0"}});
+      assert.ok(recovery.nextAt.getTime()>Date.now()+5*3600000);
+      await prisma.booking.update({where:{id:priced.id},data:{status:"CANCELLED"}});
+      await prisma.billingNotice.update({where:{id:recovery.id},data:{nextAt:new Date(0)}});
+      let attempts=0;
+      assert.equal(await processBilling(recovery.id,async()=>{attempts++;return true}),"skipped");
+      assert.equal(attempts,0);
     }finally{for(const k in env)if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k]}
   });
   await t.test("client notifications isolate guest links and customer accounts and deduplicate retries",async()=>{
@@ -671,6 +693,39 @@ test("customer, organization, technician, AI and membership portal workflows enf
     }finally{
       await prisma.clientDevice.deleteMany({where:{id:guest.id}});
       await prisma.bookingNotice.deleteMany({where:{status:{startsWith:"CLIENT_PUSH:guest-a:"}}});
+    }
+  });
+  await t.test("checkout queues customer and office independently and rechecks before retry",async()=>{
+    const {queueMail,handleNotice}=await import("../server/booking-alerts.ts");
+    const {emailService}=await import("../server/email.ts");
+    const {sendBookingConfirmation,sendAdminNotification}=emailService;
+    const previous={...process.env};
+    const b=await prisma.booking.create({data:{name:"Synthetic",address:"Fixture",phone:"5145550101",email:"sample@example.invalid",repairType:"door-repair",status:"PENDING"}});
+    const seen=[];
+    try{
+      process.env.NODE_ENV="production";
+      process.env.RAILWAY_SERVICE_ID="3f70cb91-a528-4931-80b3-5b2e47839a48";
+      emailService.sendBookingConfirmation=async()=>{seen.push("customer");return false};
+      emailService.sendAdminNotification=async()=>{seen.push("office");return true};
+      await queueMail(b.id);
+      await queueMail(b.id);
+      const where={bookingId:b.id};
+      for(let tries=0;tries<100;tries++){
+        if(await prisma.bookingNotice.count({where:{...where,state:"accepted"}})===1&&seen.length>=2)break;
+        await new Promise(resolve=>setTimeout(resolve,40));
+      }
+      assert.equal(await prisma.bookingNotice.count({where}),2);
+      assert.deepEqual(seen.sort(),["customer","office"]);
+      const retry=await prisma.bookingNotice.findFirstOrThrow({where:{...where,status:"CLIENT_EMAIL"}});
+      await prisma.booking.update({where:{id:b.id},data:{status:"CANCELLED"}});
+      await prisma.bookingNotice.update({where:{id:retry.id},data:{nextAt:new Date(0)}});
+      assert.equal(await handleNotice(retry.id),"skipped");
+      assert.equal(seen.length,2);
+    }finally{
+      Object.assign(emailService,{sendBookingConfirmation,sendAdminNotification});
+      for(const k of ["NODE_ENV","RAILWAY_SERVICE_ID"])if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k];
+      await prisma.bookingNotice.deleteMany({where:{bookingId:b.id}});
+      await prisma.booking.delete({where:{id:b.id}});
     }
   });
   await t.test("executive alerts retry only the failed recipient", async()=>{

@@ -110,6 +110,15 @@ const receipt = (id: string, key: string) =>
     .digest("hex");
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
+// Persist both deliveries before returning checkout to the browser.
+export async function queueMail(bookingId:string,login?:{portalAccountId?:string;portalCredentialVersion?:number}){
+ const jobs=["CLIENT_EMAIL","OFFICE_EMAIL"].map(status=>({
+   bookingId,status,id:digest((status==="CLIENT_EMAIL"?"client-email:":"office-email:")+bookingId)
+ }));
+ await prisma.$transaction(jobs.map(data=>prisma.bookingNotice.upsert({where:{id:data.id},create:data,update:{}})));
+ void Promise.all(jobs.map(job=>handleNotice(job.id,login))).catch(()=>console.warn("Booking mail deferred"));
+}
+
 export async function retryClientEmail(bookingId: string) {
   if (!live()) return;
   const id = digest("client-email:" + bookingId);
@@ -402,7 +411,7 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
       30000
     ).unref();
 }
-export async function handleNotice(id: string) {
+export async function handleNotice(id: string,login?:{portalAccountId?:string;portalCredentialVersion?:number}) {
   const now = new Date();
   const claim = await prisma.bookingNotice.updateMany({
     where: { id, state: { in: ["queued", "awaiting"] }, nextAt: { lte: now } },
@@ -414,7 +423,7 @@ export async function handleNotice(id: string) {
   const reminder =
     job.status === "REMINDER_24H" ? 24 : job.status === "REMINDER_2H" ? 2 : 0;
   let state = "skipped";
-  if (job.status === "CLIENT_EMAIL") {
+  if (job.status === "CLIENT_EMAIL"||job.status==="OFFICE_EMAIL") {
     if (
       row &&
       row.status === "PENDING" &&
@@ -422,9 +431,10 @@ export async function handleNotice(id: string) {
       !row.emailOptOut &&
       live()
     ) {
-      const sent = await emailService
-        .sendBookingConfirmation(toBooking(row))
-        .catch(() => false);
+      const payment=await (await import("./service-desk")).mailPayment(row.id,login).catch(()=>({kind:"unknown" as const}));
+      const sent = await (job.status==="CLIENT_EMAIL"?
+        emailService.sendBookingConfirmation(toBooking(row),id,payment):
+        emailService.sendAdminNotification(toBooking(row),id,payment)).catch(()=>false);
       state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
     }
   } else if (job.status.startsWith("CLIENT_PUSH:")) {

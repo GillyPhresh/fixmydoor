@@ -3,6 +3,11 @@ import nodemailer from "nodemailer";
 import { setDefaultResultOrder } from "node:dns";
 import { existsSync } from "fs";
 import { resolve } from "path";
+import {bookingMail,card,type PaymentView} from "./mail-design";
+async function paymentFor(booking: Booking):Promise<PaymentView>{
+ try{return await (await import("./service-desk")).mailPayment(booking.id)}
+ catch{console.warn("Payment status unavailable for email");return {kind:"unknown"}}
+}
 import type { Booking, BookingStatus } from "../shared/types";
 import { formatBookingDisplayId } from "../shared/booking-code";
 
@@ -268,8 +273,8 @@ function displayValue(value?: string | null, fallback = "Not specified") {
 
 function getLogoAttachment() {
   const candidates = [
-    resolve(process.cwd(), "client/public/fixmydoor-official-logo.png"),
-    resolve(process.cwd(), "dist/public/fixmydoor-official-logo.png"),
+    resolve(process.cwd(), "client/public/email-mark-v1.png"),
+    resolve(process.cwd(), "dist/public/email-mark-v1.png"),
   ];
   const logoPath = candidates.find((candidate) => existsSync(candidate));
 
@@ -285,7 +290,7 @@ function getLogoAttachment() {
 function renderEmailLogo(logoAttachment: ReturnType<typeof getLogoAttachment>, options: { marginBottom?: string; textSize?: string; hosted?: boolean } = {}) {
   const marginBottom = options.marginBottom ?? "14px";
   const textSize = options.textSize ?? "30px";
-  const logoSrc = options.hosted ? `${getPublicBaseUrl()}/fixmydoor-official-logo.png?v=20261211` : `cid:${LOGO_CID}`;
+  const logoSrc = options.hosted ? `${getPublicBaseUrl()}/email-mark-v1.png` : `cid:${LOGO_CID}`;
   const content = logoAttachment || options.hosted
     ? `<img src="${logoSrc}" alt="FixMyDoor" width="220" style="${EMAIL_LOGO_IMG_STYLE} background:#ffffff; background-color:#ffffff;" />`
     : `<span style="display:block; color:#6B4423; font-size:${textSize}; font-weight:800; line-height:1.1;">FixMyDoor Services</span>`;
@@ -299,15 +304,6 @@ function renderEmailLogo(logoAttachment: ReturnType<typeof getLogoAttachment>, o
       </tr>
     </table>
   `;
-}
-
-function formatSubmittedAt(value: string) {
-  const submittedAt = new Date(value);
-  return Number.isNaN(submittedAt.getTime()) ? escapeHtml(value) : submittedAt.toLocaleString();
-}
-
-function formatOptionalRow(label: string, value?: string | null) {
-  return value ? `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>` : "";
 }
 
 async function sendMailWithRetry(transporter: any, options: Record<string, unknown>, label: string, onError?: (error: unknown) => void) {
@@ -348,21 +344,6 @@ function getPhotoAttachments(booking: Booking) {
       };
     })
     .filter(Boolean);
-}
-
-function statusMessage(status: BookingStatus) {
-  switch (status) {
-    case "CONFIRMED":
-      return "Your request has been confirmed. We will follow the appointment details shared with you.";
-    case "IN_PROGRESS":
-      return "Your request is now in progress.";
-    case "COMPLETED":
-      return "Your request has been marked as completed. Thank you for trusting FixMyDoor Services.";
-    case "CANCELLED":
-      return "Your request has been cancelled. Contact us if you need to reopen it.";
-    default:
-      return "Your request is still pending. Our staff will contact you soon.";
-  }
 }
 
 function getReviewJobLabel(repairType?: string) {
@@ -694,7 +675,7 @@ class EmailService {
     }, "Portal password reset");
   }
 
-  async sendBookingConfirmation(booking: Booking) {
+  async sendBookingConfirmation(booking: Booking, noticeId?:string, payment?:PaymentView) {
     if (!this.canSendEmail()) {
       console.warn("Email service not initialized");
       return false;
@@ -706,87 +687,10 @@ class EmailService {
     }
 
     const businessEmail = getBusinessEmail();
-    const subject = "FixMyDoor Services - Booking Confirmation";
-    const useResend = this.getProviderName() === "resend";
-    const logoAttachment = useResend ? undefined : getLogoAttachment();
-    const trackingUrl = booking.customerToken ? `${getPublicBaseUrl()}/track/${booking.customerToken}` : "";
-    const bookingDisplayId = formatBookingDisplayId(booking);
-    const logoHtml = renderEmailLogo(logoAttachment, { hosted: useResend });
-    const html = `
-      <div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; background:#fffaf2; border:1px solid #ead8bf; border-radius:22px; overflow:hidden;">
-        <div style="background:#2f241c; padding:24px 24px 20px; text-align:center;">
-          ${logoHtml}
-          <p style="margin:0; color:#f7efe4; font-size:13px; letter-spacing:1.5px; text-transform:uppercase;">Door & Furniture Repair Services</p>
-        </div>
-
-        <div style="padding:28px;">
-        <h1 style="color:#6B4423; margin:0 0 14px;">We received your request</h1>
-        <p style="font-size:16px; line-height:1.6; color:#3a281f;">Hi ${escapeHtml(booking.name)},</p>
-        <p style="font-size:16px; line-height:1.6; color:#3a281f;">Thanks for contacting FixMyDoor Services. Your request is now in our system, and our staff will contact you soon to confirm the details.</p>
-
-        <div style="background:#F5F1E8; padding:20px; border-radius:16px; margin:22px 0; color:#3a281f;">
-          <h3 style="margin-top:0; color:#6B4423;">Your request details</h3>
-          <p><strong>Booking ID:</strong> ${escapeHtml(bookingDisplayId)}</p>
-          <p><strong>Request:</strong> ${escapeHtml(booking.repairType)}</p>
-          <p><strong>Address:</strong> ${escapeHtml(booking.address)}</p>
-          ${formatOptionalRow("City / Province", booking.city)}
-          ${formatOptionalRow("Country", booking.country)}
-          ${formatOptionalRow("Time Zone", booking.timeZone)}
-          ${formatOptionalRow("Preferred Contact", booking.preferredContactMethod)}
-          ${formatOptionalRow("Urgency", booking.urgency)}
-          ${formatOptionalRow("Request Type", booking.requestScope)}
-          ${formatOptionalRow("Currency", booking.currency)}
-          <p><strong>Phone:</strong> ${escapeHtml(booking.phone)}</p>
-          <p><strong>Preferred Date:</strong> ${displayValue(booking.preferredDate, "To be scheduled")}</p>
-          ${formatOptionalRow("Size / Measurements", booking.dimensions)}
-          ${formatOptionalRow("Quantity", booking.quantity)}
-          ${formatOptionalRow("Material", booking.material)}
-          ${formatOptionalRow("Color / Finish", booking.color)}
-          ${formatOptionalRow("Swing Direction", booking.swingDirection)}
-          ${formatOptionalRow("Delivery Needed", booking.deliveryNeeded)}
-          ${formatOptionalRow("Installation Needed", booking.installationNeeded)}
-          ${formatOptionalRow("Budget", booking.budget)}
-          ${booking.message ? `<p><strong>Message:</strong> ${escapeHtml(booking.message)}</p>` : ""}
-          ${booking.photos?.length ? `<p><strong>Photos:</strong> ${booking.photos.length} image(s) received</p>` : ""}
-          <p><strong>Status:</strong> ${booking.status}</p>
-        </div>
-
-        ${trackingUrl ? `<p style="font-size:16px; line-height:1.6; color:#3a281f;">Check your appointment and pay eligible charges securely with Stripe. A booking confirmation is not a receipt.</p>
-        <p><a href="${escapeHtml(trackingUrl)}" style="display:inline-block; background:#b46532; color:#ffffff; padding:12px 18px; border-radius:12px; text-decoration:none; font-weight:700;">Track Request &amp; Pay / Suivre et payer</a></p>` : ""}
-
-        <p style="font-size:16px; line-height:1.6; color:#3a281f;">You can reach us here if you need to add anything:</p>
-        <p style="font-size:15px; color:#3a281f;"><strong>Phone:</strong> +1 (438) 347-1823</p>
-        <p style="font-size:15px; color:#3a281f;"><strong>Email:</strong> <a href="mailto:${escapeHtml(businessEmail)}" style="color:#b46532;">${escapeHtml(businessEmail)}</a></p>
-
-        <p style="font-size:16px; line-height:1.6; color:#3a281f;">Thank you for trusting FixMyDoor Services with your repair needs.</p>
-        <p style="font-size:16px; line-height:1.6; color:#3a281f;">Best regards,<br><strong>FixMyDoor Services</strong></p>
-        </div>
-      </div>
-    `;
-
+    const logoAttachment = this.canUseResend()?undefined:getLogoAttachment();
+    const bookingDisplayId=formatBookingDisplayId(booking);
     try {
-      const text = [
-        `Hi ${booking.name},`,
-        "",
-        "Thanks for contacting FixMyDoor Services. Your request is now in our system, and our staff will contact you soon to confirm the details.",
-        "",
-        `Booking ID: ${bookingDisplayId}`,
-        `Request: ${booking.repairType}`,
-        `Address: ${booking.address}`,
-        `City / Province: ${booking.city || "Not specified"}`,
-        `Country: ${booking.country || "Not specified"}`,
-        `Phone: ${booking.phone}`,
-        `Preferred Date: ${booking.preferredDate || "To be scheduled"}`,
-        `Message: ${booking.message || "None"}`,
-        trackingUrl ? `Track request and check payment options: ${trackingUrl}` : "",
-        "",
-        "Phone: +1 (438) 347-1823",
-        `Email: ${businessEmail}`,
-        "",
-        "Best regards,",
-        "FixMyDoor Services",
-      ].filter(Boolean).join("\n");
-
+      const {html,text,subject}=bookingMail(booking,payment||await paymentFor(booking),"new",getPublicBaseUrl(),businessEmail,"",logoAttachment?"cid:"+LOGO_CID:undefined);
       const sent = await this.sendEmail({
         from: this.config?.from,
         to: booking.email,
@@ -794,7 +698,7 @@ class EmailService {
         subject,
         text,
         html,
-        ...getCustomerEmailMetadata("booking", bookingDisplayId),
+        noticeId, ...getCustomerEmailMetadata("booking", bookingDisplayId),
         attachments: logoAttachment ? [logoAttachment] : undefined,
       }, "Customer booking confirmation", (error) => {
         this.lastSendError = summarizeEmailError(error);
@@ -802,7 +706,7 @@ class EmailService {
       if (!sent) {
         return false;
       }
-      console.log(`Booking confirmation email sent to ${booking.email}`);
+      console.log("Booking acknowledgement accepted");
       return true;
     } catch (error) {
       console.error("Failed to send booking confirmation email:", error);
@@ -816,28 +720,24 @@ class EmailService {
     const amount="CAD "+(Math.abs(cents)/100).toFixed(2);
     const title=kind==="Retry"?"Resume payment / Reprendre le paiement":kind==="Deposit"?"Deposit reminder / Rappel d’acompte":kind==="Receipt"?"Payment received / Paiement reçu":kind==="Refund"?"Refund recorded / Remboursement enregistré":kind==="Overdue"?"Invoice reminder / Rappel de facture":"Invoice issued / Facture émise";
     const pay=paymentPath?getPublicBaseUrl()+paymentPath:"";
-    if(guest && pay){
-      const message=title+" · "+number+" · "+amount;
-      const label=kind==="Receipt"||kind==="Refund"?"View statement / Voir le relevé (7 days / 7 jours)":"Pay securely without an account / Payer sans compte (7 days / 7 jours)";
-      return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title,
-        text:[message,label,pay].join("\n"),
-        html:'<h2>FixMyDoor Services</h2><p>'+escapeHtml(message)+'</p><a href="'+escapeHtml(pay)+'">'+label+'</a>'},"Guest invoice");
-    }
-    const text=title+" · "+number+" · "+amount+(pay?"\nPay securely / Payer en ligne (7 days / 7 jours)\n"+pay:"");
-    return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title,
-      text:text+"\nView your invoice and payment history / Consultez votre facture et vos paiements\n"+url,
-      html:'<div style="font-family:Arial;background:#fff7ed;color:#40230f;padding:24px"><strong>FixMyDoor Services</strong><h2>'+escapeHtml(title)+'</h2><p>'+escapeHtml(number)+' · '+amount+'</p>'+(pay?'<p><a style="display:inline-block;padding:14px;background:#ab3909;color:white;border-radius:9px" href="'+escapeHtml(pay)+'">Pay securely / Payer en ligne</a> · 7 days / 7 jours</p>':'')+'<p>Sign in to view your invoice, current balance and receipts.</p><p>Connectez-vous pour consulter votre facture, votre solde et vos reçus.</p><a style="display:inline-block;padding:14px;background:#ab3909;color:white;border-radius:9px" href="'+escapeHtml(url)+'">View invoice / Voir la facture</a></div>'},"Billing notice");
+    const receipt=kind==="Receipt"||kind==="Refund";
+    const summary=card(getPublicBaseUrl(),{
+      title,tag:"FIXMYDOOR · "+amount,contact:getBusinessEmail(),
+      copy:kind==="Retry"?"Payment incomplete. Check your balance before paying. If you’ve already paid, reply for help.\n\nPaiement à terminer. Vérifiez le solde avant de payer. Si vous avez déjà payé, écrivez-nous.":receipt?"Keep this record for your files. / Conservez ce relevé.":kind==="Deposit"?"Deposit due / Acompte à payer":"Payment outstanding / Paiement à effectuer",
+      rows:[["Invoice / Facture",number],["CAD",amount]],
+      url:pay||url,button:pay&&!receipt?"Review and pay / Vérifier et payer":"View statement / Voir le relevé",
+      note:pay?"Private link valid for 7 days. / Lien privé valide pendant 7 jours.":undefined
+    });
+    return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title+" | "+amount,...summary},guest?"Guest invoice":"Billing notice");
   }
 
   async sendExecutiveAlert(to:string,id:string,noticeId?:string){
     if(!this.canSendEmail())return false;
     const url=getAdminDashboardUrl()+"?tab=jobs&booking="+encodeURIComponent(id);
-    return this.sendEmail({from:this.config?.from,to,noticeId,replyTo:getBusinessEmail(),subject:"FixMyDoor Services | New service request",
-      text:"A service request is ready for review. Sign in to manage the appointment: "+url,
-      html:'<div style="font-family:Arial;padding:24px;background:#fff7ed;color:#40230f"><strong>FixMyDoor Services</strong><h2>New service request</h2><p>Sign in to review this request and arrange the appointment.</p><a style="display:inline-block;padding:14px 20px;background:#ad3609;color:white;border-radius:10px" href="'+escapeHtml(url)+'">Review booking</a></div>'},"Executive booking alert");
+    return this.sendEmail({from:this.config?.from,to,noticeId,replyTo:getBusinessEmail(),subject:"FixMyDoor Services | New service request",...card(getPublicBaseUrl(),{contact:getBusinessEmail(),title:"New service request",tag:"OPERATIONS",copy:"Sign in to check the payment status and arrange the appointment.",button:"Review request",url})},"Executive booking alert");
   }
 
-  async sendAdminNotification(booking: Booking) {
+  async sendAdminNotification(booking: Booking,noticeId?:string,payment?:PaymentView) {
     if (!this.canSendEmail()) {
       console.warn("Email service not initialized");
       return false;
@@ -846,97 +746,13 @@ class EmailService {
     const businessEmail = getBusinessEmail();
     const adminEmail = normalizeEnvValue(process.env.ADMIN_EMAIL) || businessEmail || this.config?.auth.user;
     const adminUrl = getAdminDashboardUrl()+"?tab=jobs&booking="+encodeURIComponent(booking.id);
-    const mapQuery = getBookingMapQuery(booking);
-    const mapsUrl = getGoogleMapsUrl(booking);
     const photoAttachments = getPhotoAttachments(booking);
-    const useResend = this.getProviderName() === "resend";
-    const logoAttachment = useResend ? undefined : getLogoAttachment();
-    const logoHtml = `<div style="text-align:center; background:#2f241c; padding:24px; border-radius:18px 18px 0 0;">${renderEmailLogo(logoAttachment, { marginBottom: "0", textSize: "28px", hosted: useResend })}</div>`;
-    const subject = `New FixMyDoor Services Booking: ${cleanSubjectValue(booking.name)} - ${cleanSubjectValue(booking.repairType)}`;
-    const bookingDisplayId = formatBookingDisplayId(booking);
-    const text = [
-      "New FixMyDoor Services booking received",
-      "",
-      `Booking ID: ${bookingDisplayId}`,
-      `Name: ${booking.name}`,
-      `Phone: ${booking.phone}`,
-      `Email: ${booking.email}`,
-      `Address: ${booking.address}`,
-      `City / Province: ${booking.city || "Not specified"}`,
-      `Country: ${booking.country || "Not specified"}`,
-      `Time Zone: ${booking.timeZone || "Not specified"}`,
-      `Preferred Contact: ${booking.preferredContactMethod || "Not specified"}`,
-      `Urgency: ${booking.urgency || "Not specified"}`,
-      `Request Type: ${booking.requestScope || "Not specified"}`,
-      `Currency: ${booking.currency || "Not specified"}`,
-      `Map Search: ${mapQuery}`,
-      `Google Maps: ${mapsUrl}`,
-      `Service: ${booking.repairType}`,
-      `Preferred Date: ${booking.preferredDate || "Not specified"}`,
-      `Size / Measurements: ${booking.dimensions || "Not specified"}`,
-      `Quantity: ${booking.quantity || "Not specified"}`,
-      `Material: ${booking.material || "Not specified"}`,
-      `Color / Finish: ${booking.color || "Not specified"}`,
-      `Swing Direction: ${booking.swingDirection || "Not specified"}`,
-      `Delivery Needed: ${booking.deliveryNeeded || "Not specified"}`,
-      `Installation Needed: ${booking.installationNeeded || "Not specified"}`,
-      `Budget: ${booking.budget || "Not specified"}`,
-      `Photos: ${booking.photos?.length || 0}`,
-      `Message: ${booking.message || "None"}`,
-      `Status: ${booking.status}`,
-      `Submitted: ${formatSubmittedAt(booking.createdAt)}`,
-      "",
-      `Admin Dashboard: ${adminUrl}`,
-    ].join("\n");
-    const html = `
-      <div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; background:#fffaf2; border:1px solid #ead8bf; border-radius:18px; overflow:hidden;">
-        ${logoHtml}
-        <div style="padding:24px;">
-        <h1 style="color: #6B4423; margin-top:0;">New Booking Alert</h1>
-        <p>A new booking has been received. Review the details below and follow up with the customer.</p>
-
-        <div style="background: #F5F1E8; padding: 20px; border-radius: 8px; margin: 20px 0;">
-          <h3>Customer Details:</h3>
-          <p><strong>Booking ID:</strong> ${escapeHtml(bookingDisplayId)}</p>
-          <p><strong>Name:</strong> ${escapeHtml(booking.name)}</p>
-          <p><strong>Phone:</strong> ${escapeHtml(booking.phone)}</p>
-          <p><strong>Email:</strong> <a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a></p>
-          <p><strong>Address:</strong> ${escapeHtml(booking.address)}</p>
-          ${formatOptionalRow("City / Province", booking.city)}
-          ${formatOptionalRow("Country", booking.country)}
-          ${formatOptionalRow("Time Zone", booking.timeZone)}
-          ${formatOptionalRow("Preferred Contact", booking.preferredContactMethod)}
-          ${formatOptionalRow("Urgency", booking.urgency)}
-          ${formatOptionalRow("Request Type", booking.requestScope)}
-          ${formatOptionalRow("Currency", booking.currency)}
-          <p><strong>Map Search:</strong> ${escapeHtml(mapQuery)}</p>
-          <p><a href="${escapeHtml(mapsUrl)}" style="display:inline-block; background:#2f241c; color:#ffffff; padding:10px 14px; border-radius:10px; text-decoration:none; font-weight:700;">Open Customer Location in Google Maps</a></p>
-          <p><strong>Service:</strong> ${escapeHtml(booking.repairType)}</p>
-          <p><strong>Preferred Date:</strong> ${displayValue(booking.preferredDate)}</p>
-          ${formatOptionalRow("Size / Measurements", booking.dimensions)}
-          ${formatOptionalRow("Quantity", booking.quantity)}
-          ${formatOptionalRow("Material", booking.material)}
-          ${formatOptionalRow("Color / Finish", booking.color)}
-          ${formatOptionalRow("Swing Direction", booking.swingDirection)}
-          ${formatOptionalRow("Delivery Needed", booking.deliveryNeeded)}
-          ${formatOptionalRow("Installation Needed", booking.installationNeeded)}
-          ${formatOptionalRow("Budget", booking.budget)}
-          <p><strong>Photos:</strong> ${booking.photos?.length || 0} image(s)${photoAttachments.length ? " attached to this email" : ""}</p>
-          ${booking.message ? `<p><strong>Message:</strong> <span style="white-space: pre-wrap;">${escapeHtml(booking.message)}</span></p>` : "<p><strong>Message:</strong> None</p>"}
-          <p><strong>Status:</strong> ${booking.status}</p>
-          <p><strong>Submitted:</strong> ${formatSubmittedAt(booking.createdAt)}</p>
-        </div>
-
-        <p>Please log in to the admin dashboard to manage this booking.</p>
-        <p><a href="${escapeHtml(adminUrl)}" style="background: #D97706; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View in Admin Dashboard</a></p>
-        </div>
-      </div>
-    `;
-
+    const logoAttachment=this.canUseResend()?undefined:getLogoAttachment();
     try {
+      const {html,text,subject}=bookingMail(booking,payment||await paymentFor(booking),"admin",getPublicBaseUrl(),businessEmail,adminUrl,logoAttachment?"cid:"+LOGO_CID:undefined);
       const sent = await this.sendEmail({
         from: this.config?.from,
-        to: adminEmail,
+        to: adminEmail,noticeId,
         replyTo: booking.email,
         subject,
         text,
@@ -968,50 +784,16 @@ class EmailService {
     }
 
     const businessEmail = getBusinessEmail();
-    const trackingUrl = booking.customerToken ? `${getPublicBaseUrl()}/track/${booking.customerToken}` : "";
-    const confirmed=booking.status==="CONFIRMED";
-    const date=booking.appointmentTime?new Date(booking.appointmentTime):null;
-    let appointment=booking.appointmentTime;
-    if(date&&Number.isFinite(date.getTime())){
-      try{appointment=new Intl.DateTimeFormat("en-CA",{weekday:"long",month:"long",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:booking.timeZone||"UTC",timeZoneName:"short"}).format(date)}catch{appointment=date.toUTCString()}
-    }
-    const subject = reminder?"Appointment reminder / Rappel de rendez-vous | FixMyDoor Services":confirmed?"Appointment confirmation | FixMyDoor Services - "+formatBookingDisplayId(booking):`FixMyDoor Services request update: ${booking.status.replace("_", " ")}`;
-    const useResend = this.getProviderName() === "resend";
-    const logoAttachment = useResend ? undefined : getLogoAttachment();
-    const bookingDisplayId = formatBookingDisplayId(booking);
-    const html = `
-      <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; background:#fffaf2; border:1px solid #ead8bf; border-radius:20px; overflow:hidden;">
-        <div style="background:#2f241c; padding:22px; text-align:center;">
-          ${renderEmailLogo(logoAttachment, { marginBottom: "0", textSize: "28px", hosted: useResend })}
-        </div>
-        <div style="padding:26px; color:#3a281f;">
-          <h1 style="color:#6B4423; margin-top:0;">${reminder?"Appointment reminder / Rappel de rendez-vous":confirmed?"Your appointment is confirmed":"Your request status changed"}</h1>
-          <p>Dear ${escapeHtml(booking.name)},</p>
-          <p>${reminder?"Your appointment is coming up. Reply if you need to reschedule. / Votre rendez-vous approche. Répondez à ce courriel pour demander un changement.":confirmed?"Thank you for choosing FixMyDoor Services. We are pleased to confirm your service appointment. Please review the details below and reply to this email if you need to reschedule.":escapeHtml(statusMessage(booking.status))}</p>
-          ${formatOptionalRow("Service",booking.repairType.replace(/-/g," "))}
-          <div style="background:#F5F1E8; padding:18px; border-radius:14px; margin:20px 0;">
-            <p><strong>Booking ID:</strong> ${escapeHtml(bookingDisplayId)}</p>
-            <p><strong>Current Status:</strong> ${escapeHtml(booking.status.replace("_", " "))}</p>
-            ${formatOptionalRow("Appointment Time", appointment)}
-            ${formatOptionalRow("Quote Amount", booking.quoteAmount)}
-            ${formatOptionalRow("Invoice Status", booking.invoiceStatus)}
-            ${formatOptionalRow("Payment Status", booking.paymentStatus)}
-            ${formatOptionalRow("Staff Assigned", booking.staffAssigned)}
-          </div>
-          ${trackingUrl ? `<p><a href="${escapeHtml(trackingUrl)}" style="display:inline-block; background:#b46532; color:#ffffff; padding:12px 18px; border-radius:12px; text-decoration:none; font-weight:700;">Track Request &amp; Pay / Suivre et payer</a></p>` : ""}
-          <p>You can reach us at <a href="mailto:${escapeHtml(businessEmail)}" style="color:#b46532;">${escapeHtml(businessEmail)}</a> or +1 (438) 347-1823.</p>
-          <p>Best regards,<br><strong>FixMyDoor Services</strong></p>
-        </div>
-      </div>
-    `;
-
+    const logoAttachment=this.canUseResend()?undefined:getLogoAttachment();
+    const bookingDisplayId=formatBookingDisplayId(booking);
     try {
+      const {html,text,subject}=bookingMail(booking,await paymentFor(booking),reminder?"reminder":"status",getPublicBaseUrl(),businessEmail,"",logoAttachment?"cid:"+LOGO_CID:undefined);
       const sent = await this.sendEmail({
         from: this.config?.from,
         to: booking.email,
         replyTo: businessEmail,
         subject,
-        html,
+        html,text,
         noticeId,
         ...getCustomerEmailMetadata("status", bookingDisplayId),
         attachments: logoAttachment ? [logoAttachment] : undefined,

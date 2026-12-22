@@ -8,7 +8,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "./prisma";
-import { emailService } from "./email";
+import {heldOffers,offerPreview} from "./offer-mail";
+import { emailService,getPublicBaseUrl } from "./email";
 import { isStagingMode } from "./staging";
 import { managers } from "./auth";
 import { liveStripe } from "./stripe-test-config";
@@ -93,9 +94,15 @@ export async function processBilling(
     addressHash:createHmac("sha256",process.env.SESSION_SECRET).update(address).digest("hex")
   });
   const guest=approvedAddress && !recipient && !org && customer.category==="Individual" && !!liveStripe();
+  const automatic=job.id.startsWith("auto-");
+  const pending=automatic&&await prisma.paymentAttempt.count({where:{invoiceId:invoice.id,status:"PENDING"}});
+  if(pending&&job.kind==="Retry"&&job.attempts<5&&invoice.paidCents===0&&booking?.status!=="CANCELLED"){
+    await prisma.billingNotice.update({where:{id},data:{nextAt:new Date(Date.now()+24*3600000)}});
+    return "queued";
+  }
   let state = "skipped";
   if (
-    (!job.id.startsWith("auto-") || (booking?.customerConsent && booking.status!=="CANCELLED" && job.id==="auto-"+invoice.id+"-"+invoice.paidCents && !await prisma.invoicePayment.count({where:{invoiceId:invoice.id,cents:{lt:0}}}))) &&
+    (!automatic || (!pending && invoice.quote.status==="ACCEPTED" && booking?.customerConsent && booking.status!=="CANCELLED" && job.id==="auto-"+invoice.id+"-"+invoice.paidCents && !await prisma.invoicePayment.count({where:{invoiceId:invoice.id,cents:{lt:0}}}))) &&
     (!approval || approvedAddress) && (recipient || guest) &&
     (!org || org.status === "ACTIVE") &&
     !booking?.emailOptOut &&
@@ -265,6 +272,7 @@ export async function operationsReport(month: string,owner:string,current:string
         .filter(d => role(d.adminId) === owner)
         .reduce((sum, d) => sum + d._count, 0),
     })),
+    heldOffers: await heldOffers(prisma),
     stripe: !!liveStripe(),
     email: !isStagingMode && !!process.env.RESEND_API_KEY,
     notices: [
@@ -290,6 +298,9 @@ export async function operationsReport(month: string,owner:string,current:string
   };
 }
 export function registerOperations(app: Express, auth: RequestHandler) {
+  app.get("/api/admin/operations/offer-preview",auth,(req,res)=>{
+    res.set("Cache-Control","private, no-store").set("Referrer-Policy","no-referrer").type("html").send(offerPreview(getPublicBaseUrl(),"booking@fixmydoor.ca",req.query.lang==="fr"));
+  });
   registerWorkQueue(app,auth);
   registerVisits(app,auth);
   registerAccountReview(app,auth);

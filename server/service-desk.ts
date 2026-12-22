@@ -12,7 +12,8 @@ import rateLimit from "express-rate-limit";
 import { prisma } from "./prisma";
 import { billingConfig } from "./memberships";
 import { liveStripe } from "./stripe-test-config";
-import { payPath, ready } from "./service-pay";
+import {payable} from "./stripe-invoice";
+import { amounts, payPath, ready } from "./service-pay";
 import { jobTechnicians, regionalTechnicians, daysOff } from "./regions";
 import { bookingCategory } from "../shared/regions";
 import { instant, zoneFor, local } from "../shared/appointment";
@@ -99,6 +100,46 @@ async function fixed(tx:Tx,b:Booking,login?:Login){
  await tx.quotation.count({where:{bookingId:b.id}}))return;
  if(b.customerId&&(!b.requestedByPortalAccountId||!await tx.portalAccount.count({where:{id:b.requestedByPortalAccountId,kind:"CUSTOMER",customerId:b.customerId,status:"ACTIVE"}})))return;
  return reduced(tx,await bookingOffer(tx,b),b.customerId||await owner(tx,b.email,login));
+}
+async function visibleInvoice(tx:Tx,b:Booking){
+  const invoice = await tx.invoice.findFirst({
+    orderBy:{issuedAt:"desc"},
+    where: {
+      OR:[{createdBy:{in:["fixed-service","booking-advance","booking-balance","accepted-online"]}},{quote:{customer:{category:"Individual",organization:null,email:b.email},booking:{email:b.email}}}],
+      quote: { bookingId: b.id,customerId:b.customerId||"",status:"ACCEPTED" },
+      status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] },
+    },
+  });
+  const authorized=invoice && (["fixed-service","booking-advance","booking-balance","accepted-online"].includes(invoice.createdBy)||await tx.auditEvent.findFirst({where:{id:"guest-pay-"+invoice.id,entityId:invoice.id,action:"GUEST_PAYMENT_EMAIL_APPROVED",metadata:JSON.stringify({addressHash:createHmac("sha256",process.env.SESSION_SECRET!).update(b.email.trim().toLowerCase()).digest("hex")})}}));
+  return {invoice,authorized}
+}
+
+export async function mailPayment(id:string,login?:Login):Promise<import("./mail-design").PaymentView>{
+ const b=await prisma.booking.findUnique({where:{id}});
+ if(!b)return {kind:"unknown"};
+ if(b.status==="CANCELLED")return {kind:"closed"};
+ const {invoice:i,authorized}=await visibleInvoice(prisma,b);
+ if(i){
+   if(!authorized||i.currency!=="CAD"||!liveStripe())return {kind:"unknown"};
+   if(i.status==="PAID"&&i.paidCents===i.totalCents)return {kind:"paid"};
+   if(!payable(i,"CUSTOMER")||await prisma.invoicePayment.count({where:{invoiceId:i.id,cents:{lt:0}}}))return {kind:"unknown"};
+   if(await prisma.paymentAttempt.count({where:{invoiceId:i.id,status:"PENDING"}}))return {kind:"processing"};
+   const deposit=await prisma.quotationDeposit.findUnique({where:{quoteId:i.quoteId}});
+   const {due,deposit:advance}=amounts({...i,quote:{depositRequest:deposit,status:"ACCEPTED"}});
+   return {kind:advance?"deposit":i.createdBy==="booking-advance"?"advance":i.paidCents?"balance":"full",cents:advance||due};
+ }
+ if(b.paymentStatus||b.invoiceStatus||b.quoteAmount||await prisma.quotation.count({where:{bookingId:id}}))return {kind:"unknown"};
+ if(b.requestScope==="Quotation request")return {kind:"quote"};
+ const rate=await fixed(prisma,b,login);
+ if(rate&&liveStripe())return {kind:rate.code==="advance"?"advance":"full",cents:rate.cents,scope:rate.scope};
+ return {kind:b.status==="PENDING"?"review":"unknown"};
+}
+
+export function followUpAt(now:Date,zone:string){
+ const next=new Date(+now+6*3600000);
+ const hour=new Intl.DateTimeFormat("en-CA",{hour:"2-digit",hourCycle:"h23",timeZone:zone});
+ while(Number(hour.format(next))<9||Number(hour.format(next))>=19)next.setMinutes(next.getMinutes()+30);
+ return next;
 }
 export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSchema>,login?:Login) {
   const current = await fixed(tx, b,login);
@@ -192,6 +233,11 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSch
         }),
       },
     });
+  // One checkout follow-up per new unpaid order, shared with the overdue worker.
+  if(b.customerConsent&&!b.emailOptOut){
+    const nextAt=followUpAt(new Date(),zoneFor(b.serviceProvince||"",b.timeZone||undefined));
+    await tx.billingNotice.create({data:{id:"auto-"+i.id+"-0",invoiceId:i.id,kind:"Retry",nextAt}});
+  }
   return payPath(i.id);
 }
 const input = z
@@ -363,15 +409,7 @@ export async function visit(tx: Tx, data: z.infer<typeof input>,login?:Login) {
     }
   }
   if (data.action !== "view") throw Error();
-  const invoice = await tx.invoice.findFirst({
-    orderBy:{issuedAt:"desc"},
-    where: {
-      OR:[{createdBy:{in:["fixed-service","booking-advance","booking-balance","accepted-online"]}},{quote:{customer:{category:"Individual",organization:null,email:b.email},booking:{email:b.email}}}],
-      quote: { bookingId: b.id,customerId:b.customerId||"",status:"ACCEPTED" },
-      status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] },
-    },
-  });
-  const authorized=invoice && (["fixed-service","booking-advance","booking-balance","accepted-online"].includes(invoice.createdBy)||await tx.auditEvent.findFirst({where:{id:"guest-pay-"+invoice.id,entityId:invoice.id,action:"GUEST_PAYMENT_EMAIL_APPROVED",metadata:JSON.stringify({addressHash:createHmac("sha256",process.env.SESSION_SECRET!).update(b.email.trim().toLowerCase()).digest("hex")})}}));
+  const {invoice,authorized}=await visibleInvoice(tx,b);
   const eta =
     job?.status === "EN_ROUTE"
       ? await tx.auditEvent.findFirst({
@@ -489,6 +527,7 @@ export async function reminders(now = new Date()) {
     const failed = i.attempts.some(a =>
       ["EXPIRED", "FAILED"].includes(a.status)
     );
+    if(i.attempts.some(a=>a.status==="PENDING"))continue;
     const kind =
       failed && !i.paidCents
         ? "Retry"

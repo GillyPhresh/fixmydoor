@@ -2,7 +2,8 @@ import {acceptFullQuote} from "./full-quote";
 import {wallet} from "./benefits";
 import {history as rewardHistory,request as claimBenefit,decide,requestBenefit,decideBenefit} from "./rewards";
 import {registerClient} from "./client-alerts";
-import {retryClientEmail,live,validEndpoint} from "./booking-alerts";
+import {holdOffer} from "./offer-mail";
+import {queueMail,retryClientEmail,live,validEndpoint} from "./booking-alerts";
 import {defaultStaff} from "./montreal";
 import {ready as paymentReady,startPayment} from "./service-pay";
 import {connectKey,onboard,technicianState} from "./connect";
@@ -665,7 +666,8 @@ export function registerPortal(
     deny(account?.kind === "CUSTOMER" && account.customerId, "A personal customer account is required.");
     await prisma.$transaction(async tx => {
       for (const [channel, granted] of [["EMAIL", input.emailMarketing], ["SMS", input.smsMarketing]] as const) {
-        await tx.communicationConsent.create({ data: { id: randomUUID(), customerId: account.customerId!, channel, purpose: "MARKETING", granted, source: "CUSTOMER_PORTAL" } });
+        const consent=await tx.communicationConsent.create({ data: { id: randomUUID(), customerId: account.customerId!, channel, purpose: "MARKETING", granted, source: "CUSTOMER_PORTAL" } });
+        if(channel==="EMAIL"&&granted)await holdOffer(tx,account.customerId!,consent.id);
       }
       await tx.auditEvent.create({ data: auditData("portal", account.id, "MARKETING_PREFERENCES_UPDATED", "customer", account.customerId!, { email: input.emailMarketing, sms: input.smsMarketing }) });
     });
@@ -724,7 +726,7 @@ export function registerPortal(
     await prisma.auditEvent.create({ data: auditData("portal", account.id, "SERVICE_REQUEST_CREATED", "booking", booking.id, { visitMode: input.visitMode, organizationId: scope.organizationId ?? "" }) });
     if (process.env.NODE_ENV === "production" && !isStagingMode) {
       void alertManagers(booking.id).catch(()=>console.warn("Push unavailable"));
-      try { await Promise.all([emailService.sendBookingConfirmation(toBooking(booking)).catch(()=>false).then(async sent=>{if(!sent)await retryClientEmail(booking.id)}),emailService.sendAdminNotification(toBooking(booking))]); } catch { /* The durable request remains available in the portal; mail is retried by existing operations. */ }
+      try { if(live())await queueMail(booking.id);else await Promise.all([emailService.sendBookingConfirmation(toBooking(booking)).catch(()=>false).then(async sent=>{if(!sent)await retryClientEmail(booking.id)}),emailService.sendAdminNotification(toBooking(booking))]); } catch { /* The durable request remains available in the portal; mail is retried by existing operations. */ }
     }
     res.status(201).json({ coverage,id: booking.id, status: booking.status, trackingUrl: `/track/${customerToken}` });
   }));

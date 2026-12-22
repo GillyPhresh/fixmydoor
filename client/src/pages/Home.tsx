@@ -1079,6 +1079,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       return;
     }
     const payload: BookingRequest = {
+      mailLanguage:language==='fr'?'fr':'en',
       name: data.name.trim(),
       phone: data.phone.trim(),
       email: data.email.trim(),

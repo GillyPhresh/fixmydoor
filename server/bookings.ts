@@ -68,6 +68,7 @@ export function parseStatusHistory(value: string | null | undefined) {
 export function toBooking(record: any): Booking {
   return {
     ...record,
+    mailLanguage: parseStatusHistory(record.statusHistory)[0]?.mailLanguage,
     clientId: record.clientId ?? undefined,
     preferredDate: record.preferredDate ?? undefined,
     message: record.message ?? undefined,
@@ -237,6 +238,7 @@ export async function saveBooking(booking: BookingRequest, db: Pick<typeof prism
       status: "PENDING",
       changedAt: new Date().toISOString(),
       note: "Request received",
+      mailLanguage: booking.mailLanguage==="fr"?"fr":"en",
     },
   ];
 

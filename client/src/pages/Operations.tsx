@@ -536,6 +536,13 @@ export default function Operations() {
         <div className="ops-cols">
           <section>
             <h2>Email activity</h2>
+            <details style={{marginBlock:16,background:"#fff6e7",border:"1px solid #e5c5a2",borderRadius:14,padding:14}}>
+              <summary style={{cursor:"pointer",paddingBlock:8,fontWeight:700}}>Welcome offers · {data.heldOffers} on hold</summary>
+              <p>New customer opt-ins stay here for seven days. Opting out removes the customer. Sending is off pending approval, sender details and unsubscribe setup.</p>
+              <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+                {["en","fr"].map(lang=><a key={lang} href={endpoint+"/offer-preview?lang="+lang} target="_blank" rel="noreferrer" style={{padding:12,background:"#7d310b",borderRadius:8,color:"white"}}>{lang==="fr"?"Aperçu français":"English preview"}</a>)}
+              </div>
+            </details>
             <small>
               Latest 100 booking updates and 100 billing notices. Accepted means
               the provider received the email. Skipped means no message was

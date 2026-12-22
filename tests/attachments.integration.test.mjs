@@ -548,7 +548,7 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     smtpMessages.some(
       message =>
         message.includes("no-photo@example.invalid") &&
-        message.includes("Booking Confirmation")
+        message.includes("Request received")
     ),
     "booking acknowledgement reaches the synthetic SMTP provider"
   );

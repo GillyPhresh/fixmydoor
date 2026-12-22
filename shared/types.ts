@@ -1,4 +1,5 @@
 export interface BookingRequest {
+  mailLanguage?: 'en'|'fr';
   serviceProvince?: string;
   serviceFsa?: string;
   visitMode?: "ONSITE" | "REMOTE";
@@ -75,6 +76,7 @@ export interface Booking extends BookingRequest {
 export type BookingStatus = "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 
 export interface BookingStatusHistoryEntry {
+  mailLanguage?: 'en'|'fr';
   status: BookingStatus;
   changedAt: string;
   note?: string;
