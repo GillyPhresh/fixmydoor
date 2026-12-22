@@ -1,3 +1,5 @@
+import {postalAreas,Suggestions,towns} from "@/components/Choices";
+import {applyLocationDefault} from "@/components/language";
 import {allowsVideo,visitProblem} from "@shared/visit-policy";
 import {packageTerms} from "@shared/service-prices";
 import "./service-tracker.scss";
@@ -612,6 +614,8 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       customerConsent: false,
     },
   });
+  const currentCity=form.watch("city"), currentProvince=form.watch("serviceProvince");
+  useEffect(()=>{applyLocationDefault(currentCity||"",currentProvince)},[currentCity,currentProvince]);
   const reviewForm = useForm<ReviewFormData>({
     resolver: zodResolver(reviewSchema),
     defaultValues: {
@@ -2287,9 +2291,9 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 </label>}
                 {form.watch("visitMode") === "REMOTE" ? <p>{local("We’ll contact you to schedule your video call.","Nous vous contacterons pour planifier votre appel vidéo.")}</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
                 <label>{local("Canadian province or territory","Province ou territoire canadien")}<select {...form.register("serviceProvince")}><option value="">{local("Select if applicable","Sélectionner si applicable")}</option>{provinces.map(p=><option key={p} value={p}>{local(jurisdictionNames[p][0],jurisdictionNames[p][1])} ({p})</option>)}</select></label>
-                <label>{local("First 3 characters of your postal code","3 premiers caractères du code postal")}<input {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/><small>{local("For example, H2X. We use this to check coverage.","Exemple : H2X. Ce code sert à vérifier la couverture.")}</small></label>
-                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Service city","Ville du service")}</FormLabel><FormControl><Input placeholder={local("Where is the service needed?","Où le service est-il requis?")} {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Country","Pays")}</FormLabel><FormControl><Input placeholder="Canada, USA, Ghana..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <label>{local("First 3 characters of your postal code","3 premiers caractères du code postal")}<Suggestions id="visit-postal" items={postalAreas(currentProvince)}/><input list="visit-postal" autoCapitalize="characters" {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/><small>{local("For example, H2X. We use this to check coverage.","Exemple : H2X. Ce code sert à vérifier la couverture.")}</small></label>
+                <Suggestions id="service-cities" items={towns(form.watch("serviceProvince"))}/><FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Service city","Ville du service")}</FormLabel><FormControl><Input list="service-cities" autoComplete="address-level2" placeholder={local("Where is the service needed?","Où le service est-il requis?")} {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <Suggestions id="service-country" items={["Canada","United States","Ghana"]}/><FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Country","Pays")}</FormLabel><FormControl><Input list="service-country" autoComplete="country-name" placeholder="Canada, USA, Ghana..." {...field} /></FormControl><FormMessage /></FormItem>)} />
                 {locationIssue&&(form.watch("city")||form.watch("serviceProvince")||form.watch("serviceFsa"))&&<div role="status" className="sm:col-span-2 rounded-xl bg-orange-50 p-4"><strong>{locationIssue}</strong>
                   {!videoChoice&&canVideo&&<button type="button" className="block underline min-h-12" onClick={()=>{form.setValue("visitMode","REMOTE");form.setValue("requestScope","Repair or service request")}}>{local("Switch to video advice only","Choisir une consultation vidéo")}</button>}
                 </div>}

@@ -138,6 +138,7 @@ function Dashboard({ manager }: { manager: Manager }) {
       .finally(() => setBusy(false));
   }
   useEffect(refresh, []);
+  useEffect(()=>{const at=data?.recentReminderBookings[0]?.reminderAt;if(!at)return;const id=setTimeout(refresh,Math.min(2147483647,Math.max(500,Date.parse(at)-Date.now()+50)));return ()=>clearTimeout(id)},[data]);
   return (
     <>
       <div className="mg-intro">
@@ -218,7 +219,7 @@ function Dashboard({ manager }: { manager: Manager }) {
           (key, i) => (
             <section key={key}>
               <header>
-                <h2>{i ? "Follow-ups" : "Recent requests"}</h2>
+                <h2>{i ? "Upcoming reminders" : "Recent requests"}</h2>
                 <a href={"/admin?tab=jobs" + (i ? "&flow=REMINDERS" : "")}>
                   View all <ArrowRight size={15} />
                 </a>
@@ -351,10 +352,6 @@ export default function Management({ children }: { children?: ReactNode }) {
       <a className="mg-brand" href="/admin">
         <Wordmark />
       </a>
-      <a href="/admin?tab=overview&action=password">
-        <KeyRound size={19} />
-        Change password
-      </a>
       <small>Operations</small>
       {items.slice(0,4)}
       <small>Clients & billing</small>
@@ -362,7 +359,9 @@ export default function Management({ children }: { children?: ReactNode }) {
       <small>Network</small>
       {items.slice(10,14)}
       <small>Communication</small>
-      {items.slice(14)}
+      {items.slice(14,-1)}
+      <small>Settings</small>
+      {items.slice(-1)}
       <button
         onClick={async () => {
           try {

@@ -1,3 +1,5 @@
+import {Suggestions,towns} from "@/components/Choices";
+import {applyLocationDefault} from "@/components/language";
 import { Agreement,Interests,PolicyLink } from "./Policies";
 import {policyVersion,scopes} from "../../../shared/scopes";
 import { PublicHeader, PublicFooter } from "@/components/PublicChrome";
@@ -86,7 +88,7 @@ export function TechnicianApplicationPage() {
               <Field label={local("Full name", "Nom complet")}><input name="name" autoComplete="name" required minLength={2} maxLength={120} /></Field>
               <Field label={local("Email address", "Adresse courriel")}><input name="email" type="email" autoComplete="email" required maxLength={180} /></Field>
               <Field label={local("Phone number", "Téléphone")}><input name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={35} /></Field>
-              <Field label={local("City", "Ville")}><input name="city" autoComplete="address-level2" required minLength={2} maxLength={100} /></Field>
+              <Field label={local("City", "Ville")}><Suggestions id="recruit-cities" items={towns()}/><input name="city" autoComplete="address-level2" list="recruit-cities" required minLength={2} maxLength={100} onChange={e=>applyLocationDefault(e.target.value)}/></Field>
               <Field label={local("Province or territory", "Province ou territoire")}><select name="province" required defaultValue={provinces.find(p=>p===new URLSearchParams(location.search).get("region"))??""}><option value="">{local("Select a province or territory", "Sélectionner une province ou un territoire")}</option>{provinces.map(p => <option key={p} value={p}>{jurisdictionNames[p][language === "en" ? 0 : 1]} ({p})</option>)}</select></Field>
               <Field label={local("First 3 postal code characters", "3 premiers caractères du code postal")}><input name="serviceFsa" autoComplete="postal-code" autoCapitalize="characters" required minLength={3} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]" /></Field>
               <Field label={local("Service radius", "Rayon de service")}><select name="serviceRadiusKm" required defaultValue="50">{[25, 50, 100, 250, 500].map(km => <option value={km} key={km}>{km} km</option>)}</select></Field>

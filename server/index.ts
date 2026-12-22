@@ -1,3 +1,4 @@
+import { upcoming } from "../shared/upcoming";
 import { registerOutreach } from "./outreach";
 import { visitProblem, inMontreal } from "../shared/visit-policy";
 import {queueClient} from "./client-alerts";
@@ -203,15 +204,6 @@ function getBookingReminderTime(booking: Pick<Booking, "reminderAt">) {
   return Number.isFinite(reminderTime) ? reminderTime : Number.NaN;
 }
 
-function isReminderActive(booking: Pick<Booking, "reminderAt" | "status">) {
-  return Boolean(booking.reminderAt) && !["COMPLETED", "CANCELLED"].includes(booking.status);
-}
-
-function isReminderDue(booking: Pick<Booking, "reminderAt" | "status">, now = Date.now()) {
-  const reminderTime = getBookingReminderTime(booking);
-  return isReminderActive(booking) && Number.isFinite(reminderTime) && reminderTime <= now;
-}
-
 function getDateTimeMs(value?: string | null) {
   const text = value?.trim();
   if (!text) {
@@ -277,7 +269,7 @@ function matchesWorkflowFilter(booking: Booking, workflow: string) {
     case "SCHEDULED":
       return Boolean(booking.appointmentTime);
     case "REMINDERS":
-      return isReminderDue(booking);
+      return upcoming(booking);
     case "PAYMENT_PENDING":
       return Boolean(booking.quoteAmount) && !/^\s*paid\s*$/i.test(booking.paymentStatus || "");
     default:
@@ -2324,6 +2316,7 @@ async function startServer() {
           orderBy: { createdAt: "desc" },
         })).map(toBooking).filter((booking) => matchesWorkflowFilter(booking, workflowFilter));
 
+        if(workflowFilter==="REMINDERS")allMatchingBookings.sort((a,b)=>getBookingReminderTime(a)-getBookingReminderTime(b));
         totalCount = allMatchingBookings.length;
         bookings = allMatchingBookings.slice((pageNum - 1) * limitNum, pageNum * limitNum);
       } else {
@@ -2635,7 +2628,7 @@ async function startServer() {
         todayBookings,
         thisWeekBookings,
         thisMonthBookings,
-        dueReminderBookings,
+        futureReminders,
       ] = await Promise.all([
         prisma.booking.count(),
         prisma.booking.count({ where: { status: "PENDING" } }),
@@ -2679,12 +2672,11 @@ async function startServer() {
             },
           },
         }),
-        prisma.booking.count({
-          where: {
-            reminderAt: { lte: new Date().toISOString() },
-            status: { notIn: ["COMPLETED", "CANCELLED"] },
-          },
-        } as any),
+        prisma.booking.findMany({
+          where: { reminderAt: {gt:new Date().toISOString()}, status:{notIn:["COMPLETED","CANCELLED"]} },
+          select:{id:true,status:true,reminderAt:true,appointmentTime:true,name:true,createdAt:true,repairType:true},
+          orderBy:{reminderAt:"asc"}
+        }),
       ]);
 
       // Get recent bookings
@@ -2699,14 +2691,9 @@ async function startServer() {
           repairType: true,
         },
       });
-      const recentReminderBookings = (await prisma.booking.findMany({
-        where: {
-          reminderAt: { not: null },
-          status: { notIn: ["COMPLETED", "CANCELLED"] },
-        },
-        take: 5,
-        orderBy: { reminderAt: "asc" },
-      } as any)).map(toBooking);
+      const pendingReminders=futureReminders.filter(b=>upcoming(b))
+      const dueReminderBookings=pendingReminders.length
+      const recentReminderBookings=pendingReminders.slice(0,5)
 
       res.json({
         totalBookings,

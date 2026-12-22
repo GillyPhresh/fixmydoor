@@ -1,3 +1,5 @@
+import {Choice,Province} from "@/components/Choices";
+import {applyLocationDefault} from "@/components/language";
 import { provinces as CanadianRegions } from "@shared/regions";
 import { allowsVideo,visitProblem } from "@shared/visit-policy";
 import {localizedScope,rateName} from "@shared/service-prices";
@@ -161,6 +163,7 @@ export default function Portal() {
   const language = locale === "fr" ? "FR" : "EN";
   const [account, setAccount] = useState<Account | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  useEffect(()=>{if(dashboard?.profile?.city)applyLocationDefault(dashboard.profile.city,dashboard.profile.province)},[dashboard?.profile?.city,dashboard?.profile?.province]);
   const [organizationId, setOrganizationId] = useState("");
   const [invitationToken, setInvitationToken] = useState("");
   const [recoveryToken, setRecoveryToken] = useState("");
@@ -566,7 +569,7 @@ export default function Portal() {
         <Card id="portal-profile" title={t("Technician portal")}><PolicyLink/><TechnicianDay data={dashboard} fr={locale==="fr"} busy={busy} save={data=>mutate("/api/portal/days-off",data,locale==="fr"?"Calendrier actualisé":"Schedule updated")}/>
           {dashboard.membership && <p>{t("Membership foundation")} · {dashboard.membership.plan}</p>}
           {dashboard.profile?.status === "APPROVED" ? <form className="portal-form" onSubmit={async event => { event.preventDefault(); const f = new FormData(event.currentTarget); setBusy(true); try { await api("/api/portal/technician/profile", "PATCH", { phone: f.get("phone"), city: f.get("city"), province: f.get("province"), experience: f.get("experience"), available: f.get("available") === "on" }); setNotice("Technician profile saved."); if (account) await loadDashboard(account); } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Profile could not be saved." : "Profile could not be saved."); } finally { setBusy(false); } }}>
-            <Field label={t("Phone")}><input name="phone" required defaultValue={dashboard.profile?.phone} /></Field><Field label="City"><input name="city" required defaultValue={dashboard.profile?.city} /></Field><Field label="Province"><input name="province" required defaultValue={dashboard.profile?.province} /></Field><Field label="Skills and experience"><textarea name="experience" maxLength={2000} defaultValue={dashboard.profile?.experience} /></Field><label className="portal-check"><input name="available" type="checkbox" defaultChecked={dashboard.profile?.available} />{t("Available")}</label><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button>
+            <Field label={t("Phone")}><input name="phone" required defaultValue={dashboard.profile?.phone} /></Field><Field label="City"><Choice name="city" required value={dashboard.profile?.city} onPick={v=>applyLocationDefault(v)}/></Field><Field label="Province"><Province value={dashboard.profile?.province}/></Field><Field label="Skills and experience"><textarea name="experience" maxLength={2000} defaultValue={dashboard.profile?.experience} /></Field><label className="portal-check"><input name="available" type="checkbox" defaultChecked={dashboard.profile?.available} />{t("Available")}</label><button className="portal-secondary" disabled={busy}>{t("Save profile")}</button>
           </form> : <p className="portal-empty">{t("Your account is awaiting verification. You can submit documents; job offers and availability stay disabled until staff approves your profile and coverage.")}</p>}
           <div className="portal-membership"><h3>{t("Membership foundation")}</h3>{dashboard.membership ? <><strong>{dashboard.membership.plan}</strong><p><Badge>{dashboard.membership.status}</Badge> · {dashboard.membership.billingPeriod}</p><p>{safeBenefits(dashboard.membership.includedBenefits).join(" · ")}</p></> : <p>{t("No billing is active. Membership plans are records only.")}</p>}</div>
         </Card>

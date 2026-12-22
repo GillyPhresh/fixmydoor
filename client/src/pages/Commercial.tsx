@@ -1,3 +1,4 @@
+import {Choice,Province} from "@/components/Choices";
 import {DepositPreset,MemberQuote} from "@/components/Plans";
 import {discountedUnit} from "@shared/growth";
 import "./canadian.css";
@@ -209,7 +210,7 @@ function Editor({
         );
         return (
           <Field key={k} label={t(en, fr)}>
-            {options ? (
+            {k==="province"?<Province value={initialValue} required={required}/>:k==="city"?<Choice name="city" value={initialValue} required={required}/>:options ? (
               <select name={k} defaultValue={initialValue}>
                 {options.map(o => (
                   <option key={o} value={o}>

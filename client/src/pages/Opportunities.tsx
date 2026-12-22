@@ -1,3 +1,5 @@
+import {Choice} from "@/components/Choices";
+import {provinces} from "../../../shared/regions";
 import Outreach from "./Outreach";
 import { useEffect, useState } from "react";
 import { useDesignLanguage } from "@/components/language";
@@ -89,7 +91,7 @@ export default function Opportunities() {
         ].map(([k, label]) => (
           <label key={k}>
             {label}
-            <input name={k} maxLength={120} />
+            <Choice name={k} options={k==="region"?[...provinces]:k==="serviceFit"?["Door","Furniture","Handyman","Maintenance","Repair","Installation","Commercial","Porte","Meuble","Entretien"]:["Property","Commercial","Residential","Condo","Office","Rental","Hotel","Retail","Housing","Immeuble","Logement"]}/>
           </label>
         ))}
         <button>{local("Search opportunities", "Rechercher")}</button>

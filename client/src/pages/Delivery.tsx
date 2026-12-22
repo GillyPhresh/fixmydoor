@@ -1,3 +1,5 @@
+import {Choice,Province,Suggestions,postalAreas} from "@/components/Choices";
+import {useDesignLanguage} from "@/components/language";
 import {DispatchBoard} from "./Visit";
 import {ComplianceDesk} from "./ComplianceDesk";
 import { useEffect, useState, type FormEvent } from "react";
@@ -41,17 +43,19 @@ function Input({
   type?: string;
   optional?: boolean;
 }) {
+  const {local}=useDesignLanguage();
   return (
     <label className="cm-field">
       {label}
-      <input
+      {name==="province"?<Province value={value} required={!optional}/>:["city","experience","serviceRadiusKm"].includes(name)?<Choice name={name} value={value} required={!optional} type={type} options={name==="serviceRadiusKm"?["10","15","20","25","30","40","50","75","100","150","200","250","300","500"]:name==="experience"?["0–1","1–3","3–5","5–10","10+"].map(n=>n+local(" years"," ans")):undefined}/>:<input
         name={name}
+        list={name==="baseFsa"?"tech-postal":undefined} autoCapitalize={name==="baseFsa"?"characters":undefined} maxLength={name==="baseFsa"?3:undefined}
         defaultValue={value}
         type={type}
         required={!optional}
         min={name === "serviceRadiusKm" ? 10 : type === "number" ? 0 : undefined}
         max={name === "serviceRadiusKm" ? 500 : undefined}
-      />
+      />}
     </label>
   );
 }
@@ -82,6 +86,7 @@ function useList<R>(path: string, rev: number) {
   return { rows, error };
 }
 export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
+  const [area,setArea]=useState<string>()
   const [rev, refresh] = useState(0),
     [error, fail] = useState(""),
     [busy, lock] = useState(false),
@@ -89,6 +94,7 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
     [jobId, selectJob] = useState(""),
     [filter, setFilter] = useState(""),
     [unassigned, onlyOpen] = useState(false);
+  useEffect(()=>setArea(undefined),[techId]);
   const techs = useList<Tech>("/technicians?" + filter, rev),
     jobs = useList<Order>("/jobs", rev);
   const tech = techs.rows.find(x => x.id === techId),
@@ -169,7 +175,7 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
         ))}
       </select>
       <form
-        key={tech?.id || "new"}
+        key={tech?.id || "new"} onChange={e=>{const input=e.target as HTMLSelectElement;if(input.name==="province")setArea(input.value)}}
         onSubmit={e => {
           const f = fields(e);
           void save(async () => {
@@ -201,6 +207,7 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
         />
         <Input name="city" label={t("City", "Ville")} value={tech?.city} />
         <Input name="province" label="Province" value={tech?.province} />
+        <Suggestions id="tech-postal" items={postalAreas(area??tech?.province)}/>
         <Input name="baseFsa" label={t("Technician service postal area (first 3 characters)", "Secteur postal du technicien (3 premiers caractères)")} value={tech?.baseFsa} />
         <Input name="serviceRadiusKm" type="number" label={t("Maximum service radius (km)", "Rayon de service maximal (km)")} value={tech?.serviceRadiusKm ? String(tech.serviceRadiusKm) : "50"} />
         <Input

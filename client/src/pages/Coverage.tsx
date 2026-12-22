@@ -1,3 +1,5 @@
+import {postalAreas,Suggestions,towns} from "@/components/Choices";
+import {applyLocationDefault} from "@/components/language";
 import {regionalPages,cityPages} from "@shared/service-guide";
 import {ServiceGuide,ShareArea} from "./ServiceGuide";
 import { useEffect, useState, type FormEvent } from "react";
@@ -25,6 +27,7 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
   const [selected,select]=useState(code)
   const cityPage=cityPages.find(r=>r.path==="/coverage/"+selected);
   const region=cityPage??regionalPages.find(r=>r.path==="/coverage/"+selected)
+  useEffect(()=>{if(!staff)applyLocationDefault(cityPage?.city||"",region?.code)},[staff,selected]);
   const fr=language==="fr"
   const [demand, setDemand] = useState<
     {
@@ -139,14 +142,14 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
             </label>
             <label>
               {local("City", "Ville")}
-              <input required={!staff} maxLength={100} name="city" key={selected} defaultValue={cityPage?.city??""} list={region?"community-options":undefined}/>{region&&<datalist id="community-options">{region.cities.map(c=><option value={c} key={c}/>)}</datalist>}
+              <input required={!staff} maxLength={100} name="city" onChange={e=>{if(!staff)applyLocationDefault(e.target.value,region?.code)}} key={selected} defaultValue={cityPage?.city??""} list="community-options"/><Suggestions id="community-options" items={towns(region?.code)}/>
             </label>
             <label>
               {local(
                 "First three postal code characters",
                 "Trois premiers caractères du code postal"
               )}
-              <input name="fsa" required={!staff} autoCapitalize="characters" autoComplete="postal-code" maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]" />
+              <Suggestions id="coverage-prefix" items={postalAreas(region?.code)}/><input list="coverage-prefix" name="fsa" required={!staff} autoCapitalize="characters" autoComplete="postal-code" maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]" />
             </label>
             <label>
               {local("Service category", "Catégorie de service")}

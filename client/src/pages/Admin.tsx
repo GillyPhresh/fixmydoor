@@ -1,3 +1,5 @@
+import {postalAreas,Suggestions,towns} from "@/components/Choices";
+import {upcoming} from "../../../shared/upcoming";
 import {preferred as formatPreferredDate, submitted} from "../components/bookingDates";
 import { provinces } from "../../../shared/regions";
 import {MobileDock, Wordmark} from "@/components/PublicChrome";
@@ -638,13 +640,21 @@ export default function Admin() {
   const query = new URLSearchParams(location.search);
   const authenticated = true;
 
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [rawBookings, setBookings] = useState<Booking[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState(query.get("q") || "");
   const [statusFilter, setStatusFilter] = useState<string>(query.get("status")||"ALL");
   const [workflowFilter, setWorkflowFilter] = useState<string>(query.get("flow")||"ALL");
+  const [clock,tick]=useState(Date.now)
+  useEffect(()=>{
+    const next=Math.min(...[...rawBookings,...(stats?.recentReminderBookings||[])].map(b=>Date.parse(b.reminderAt)).filter(d=>d>clock))
+    if(!Number.isFinite(next))return
+    const id=setTimeout(()=>tick(Date.now()),Math.min(2147483647,Math.max(50,next-Date.now()+20)))
+    return ()=>clearTimeout(id)
+  },[clock,rawBookings,stats])
+  const bookings=workflowFilter==="REMINDERS"?rawBookings.filter(b=>upcoming(b)):rawBookings
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [bookingDraft, setBookingDraft] = useState<BookingUpdateRequest>({});
   const [manualBookingDialogOpen, setManualBookingDialogOpen] = useState(query.get("add")==="1");
@@ -1777,7 +1787,7 @@ export default function Admin() {
   ];
   const selectedBookingFilterValue = `${statusFilter}::${workflowFilter}`;
   const reminderWatchBookings: Booking[] = Array.isArray(stats?.recentReminderBookings)
-    ? stats.recentReminderBookings.slice(0, 3)
+    ? stats.recentReminderBookings.filter((b:Booking)=>upcoming(b)).slice(0, 3)
     : [];
   const reminderWatchKey = reminderWatchBookings
     .map((booking) => `${booking.id}:${booking.reminderAt || ""}:${booking.status}`)
@@ -1807,12 +1817,12 @@ export default function Admin() {
                   <p className="text-xs font-black uppercase tracking-[0.18em] text-rose-700">Reminder Watch</p>
                   <h2 className="mt-1 text-lg font-display font-bold text-secondary">Upcoming jobs and follow-ups</h2>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    These are admin-only reminders. A red badge means the job or follow-up needs attention now.
+                    Reminders disappear automatically when their time passes.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" className="h-9 bg-white text-xs font-bold" onClick={() => applyQuickBookingFilter({ status: "ALL", workflow: "REMINDERS" })}>
-                    View reminders due now
+                    View upcoming reminders
                   </Button>
                   <Button
                     type="button"
@@ -1831,7 +1841,7 @@ export default function Admin() {
                   <button
                     key={booking.id}
                     type="button"
-                    onClick={() => applyQuickBookingFilter({ status: "ALL", workflow: "REMINDERS" })}
+                    onClick={() => location.assign("/admin?tab=jobs&booking="+encodeURIComponent(booking.id))}
                     className={`rounded-2xl border bg-white p-3 text-left shadow-sm ${isJobWithinTwoHours(booking) || isReminderDueForAdmin(booking) ? "border-rose-200" : "border-[#ead8bf]"}`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1997,10 +2007,10 @@ export default function Admin() {
                         </div>
                         <div>
                           <label>Province / territoire<select value={manualBookingDraft.serviceProvince || ""} onChange={e=>setManualBookingDraft(d=>({...d,serviceProvince:e.target.value}))}><option value="">—</option>{provinces.map(p=><option key={p}>{p}</option>)}</select></label>
-                          <label>Postal code (optional) / Code postal<Input placeholder="H3G 1H6" maxLength={7} value={manualBookingDraft.serviceFsa || ""} onChange={e=>setManualBookingDraft(d=>({...d,serviceFsa:e.target.value.toUpperCase()}))}/></label>
-                          <Label htmlFor="manual-booking-city">City</Label>
+                          <label>Postal code (optional) / Code postal<Suggestions id="manual-postal" items={postalAreas(manualBookingDraft.serviceProvince)}/><Input list="manual-postal" placeholder="H3G 1H6" maxLength={7} value={manualBookingDraft.serviceFsa || ""} onChange={e=>setManualBookingDraft(d=>({...d,serviceFsa:e.target.value.toUpperCase()}))}/></label>
+                          <Suggestions id="manual-cities" items={towns(manualBookingDraft.serviceProvince)}/><Label htmlFor="manual-booking-city">City</Label>
                           <Input
-                            id="manual-booking-city"
+                            id="manual-booking-city" list="manual-cities"
                             value={manualBookingDraft.city || ""}
                             onChange={(event) => setManualBookingDraft((draft) => ({ ...draft, city: event.target.value }))}
                             placeholder="Montreal"
@@ -2618,7 +2628,7 @@ export default function Admin() {
             <CardContent className="p-3 pt-0 md:p-6 md:pt-0">
               <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                 {stats.recentBookings.slice(0, 6).map((booking: any) => (
-                  <div key={booking.id} className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2">
+                  <a href={"/admin?tab=jobs&booking="+encodeURIComponent(booking.id)} key={booking.id} className="flex hover:bg-amber-50 focus-visible:ring-2 min-w-0 items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-secondary">{booking.name}</p>
                       <p className="truncate text-[0.68rem] font-bold text-primary">{formatBookingDisplayId(booking)}</p>
@@ -2627,7 +2637,7 @@ export default function Admin() {
                     <Badge variant={booking.status === "PENDING" ? "secondary" : booking.status === "COMPLETED" ? "default" : "outline"} className="shrink-0 text-[0.65rem]">
                       {booking.status}
                     </Badge>
-                  </div>
+                  </a>
                 ))}
               </div>
             </CardContent>
@@ -2719,7 +2729,7 @@ export default function Admin() {
                         ["Submitted", submitted(booking.createdAt)],
                         ["Preferred visit", formatPreferredDate(booking.preferredDate)],
                         ["Appointment", booking.appointmentTime || "Not set"],
-                        ["Reminder", formatReminderDisplay(booking.reminderAt)],
+                        ["Reminder", upcoming(booking)?formatReminderDisplay(booking.reminderAt):"None scheduled"],
                         ["Quote", booking.quoteAmount || "Not quoted"],
                         ["Payment", booking.paymentStatus || "Not paid"],
                         ["Urgency", booking.urgency || "Standard"],
@@ -3193,7 +3203,7 @@ export default function Admin() {
                           <div className="text-xs text-muted-foreground mt-1">
                             Submitted: {new Date(booking.createdAt).toLocaleString()}
                           </div>
-                          {booking.reminderAt && (
+                          {upcoming(booking) && (
                             <div className={`mt-1 rounded-lg px-2 py-1 text-xs font-bold ${isReminderDueForAdmin(booking) ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>
                               Reminder: {formatReminderDisplay(booking.reminderAt)}
                             </div>
@@ -3293,7 +3303,7 @@ export default function Admin() {
                                         {selectedBooking.status.replace("_", " ")}
                                       </Badge>
                                     </div>
-                                    {selectedBooking.reminderAt && (
+                                    {upcoming(selectedBooking) && (
                                       <div className="rounded-xl border border-rose-100 bg-[#fffaf2] p-3 sm:col-span-2">
                                         <Label>Admin Reminder</Label>
                                         <p className={`mt-1 font-bold ${isReminderDueForAdmin(selectedBooking) ? "text-rose-700" : "text-secondary"}`}>
