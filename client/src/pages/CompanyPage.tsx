@@ -1,3 +1,4 @@
+import { registration } from "../../../shared/registration";
 import {ServiceGuide} from "./ServiceGuide";
 import {
   PublicHeader,
@@ -105,7 +106,7 @@ export default function CompanyPage({
               </article>
               <article><span className="ux-symbol"><Mail size={23} aria-hidden/></span>
                 <h2>{local("Email", "Courriel")}</h2>
-                <a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a>
+                <a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a><p>{registration}</p>
               </article>
               <article><span className="ux-symbol"><ClipboardList size={23} aria-hidden/></span>
                 <h2>{local("Existing request", "Demande existante")}</h2>
@@ -117,7 +118,7 @@ export default function CompanyPage({
           ) : (
             <>
               <article><span className="ux-symbol"><Wrench size={23} aria-hidden/></span>
-                <h2>{local("Our work", "Notre travail")}</h2>
+                <h2>{local("Our work", "Notre travail")}</h2><p>{local("Proprietor","Propriétaire")} · {registration}</p>
                 <p>
                   {local(
                     "We repair and install doors, furniture and hardware for homeowners, tenants and property teams.",

@@ -1,3 +1,4 @@
+import { registration, businessEmail } from "../../../shared/registration";
 import {Choice,Province} from "@/components/Choices";
 import {applyLocationDefault} from "@/components/language";
 import { provinces as CanadianRegions } from "@shared/regions";
@@ -637,7 +638,7 @@ export default function Portal() {
         { href: "#portal-invoices", label: t("Invoices"), icon: FileText },
       ]),
     ]}/>
-    <footer className="portal-footer">FixMyDoor Services · Montréal, Québec · <a href="/privacy-policy">Privacy</a> · <a href="/terms-and-conditions">Terms</a></footer>
+    <footer className="portal-footer">FixMyDoor Services · {registration} · Montréal, Québec · <a href="/privacy-policy">Privacy</a> · <a href="/terms-and-conditions">Terms</a></footer>
   </main>;
 }
 
@@ -683,6 +684,7 @@ function printInvoice(i:Invoice,customer:string,t:(s:string)=>string){
   }
   const cad=(n:number)=>money(n,i.currency)+" CAD";
   row("FixMyDoor Services",i.number,true);
+  row(registration,businessEmail);
   row(customer,t(invoiceStatuses[i.status]??i.status));
   row(t("Issued on")+" · "+i.issuedAt?.slice(0,10),t("Due date")+" · "+i.dueOn);
   row(i.description,"",true);

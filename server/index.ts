@@ -1,3 +1,4 @@
+import { registration } from "../shared/registration";
 import { upcoming } from "../shared/upcoming";
 import { registerOutreach } from "./outreach";
 import { visitProblem, inMontreal } from "../shared/visit-policy";
@@ -1278,7 +1279,7 @@ function renderQuoteInvoiceHtml(booking: Booking, nonce: string) {
         <h3>Notes</h3>
         <p>Prepared from the booking details. Final cost may change if measurements, parts, delivery, or installation requirements change.</p>
         <p>Thank you for choosing FixMyDoor Services. We appreciate your trust.</p>
-        <p><strong>FixMyDoor Services</strong><br>booking@fixmydoor.ca<br>+1 (438) 347-1823</p>
+        <p><strong>FixMyDoor Services</strong><br>${registration}<br>booking@fixmydoor.ca<br>+1 (438) 347-1823</p>
       </div>
       <div class="approval-block">
         <p>Sincerely,</p>

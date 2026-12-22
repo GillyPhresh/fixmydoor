@@ -1,3 +1,4 @@
+import { businessLine } from "../../../shared/registration";
 import {Choice,Province} from "@/components/Choices";
 import {DepositPreset,MemberQuote} from "@/components/Plans";
 import {discountedUnit} from "@shared/growth";
@@ -869,6 +870,7 @@ export default function Commercial() {
               </>}
             </section>}
             <article className="cm-print">
+              <small>FixMyDoor Services · {businessLine}</small>
               <h2>
                 {t("Invoice", "Facture")} {invoice.data.number}
               </h2>
@@ -1686,7 +1688,7 @@ export default function Commercial() {
         {view === "quote" && est && (
           <>
             <article className="cm-print">
-              <small>FixMyDoor Services</small>
+              <small>FixMyDoor Services · {businessLine}</small>
               <h2>{t("Quotation", "Devis")} · CAD</h2>
               <p>{est.id}</p>
               <p>

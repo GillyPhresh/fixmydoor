@@ -1,3 +1,4 @@
+import { registration } from "../../../shared/registration";
 import InstallApp from "./InstallApp";
 import {ServiceFinder} from "./Interface";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
@@ -297,7 +298,7 @@ export function PublicFooter() {
         </section>
       </div>
       <div className="fd-footer-bottom">
-        <small className="fd-copyright">© {new Date().getFullYear()} FixMyDoor Services · {local("All rights reserved.", "Tous droits réservés.")}</small>
+        <small className="fd-copyright">© {new Date().getFullYear()} FixMyDoor Services<br />{registration}</small>
         <nav aria-label={local("Legal links", "Liens juridiques")}>
           <a href="/privacy-policy">{local("Privacy policy", "Confidentialité")}</a>
           <a href="/terms-and-conditions">{local("Terms of service", "Conditions d’utilisation")}</a>

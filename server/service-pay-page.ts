@@ -1,3 +1,4 @@
+import { registration } from "../shared/registration";
 export function paymentPage(nonce: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FixMyDoor Services · Payment / Paiement</title>
 <style nonce="${nonce}">
@@ -26,7 +27,7 @@ export function paymentPage(nonce: string) {
  footer a{padding:12px 0}
  @media print{section,section small,#ref{color:black;background:white}}
  </style></head><body><header><strong><img alt="" width="66" height="36" src="/email-mark-v1.png"><span><b>FixMyDoor</b><span>Services</span></span></strong><button id="lang">FR</button></header>
-<main><small id="label"></small><h1 id="title"></h1><div class="sheet"><section><div id="summary"></div><p id="ref"></p></section><aside><div id="state" role="status" class="state"></div><p id="hint"></p><div id="package"></div><div id="buttons"></div><p id="note" role="alert"></p></aside></div><footer><a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a> <a href="tel:+14383471823">+1 (438) 347-1823</a></footer></main>
+<main><small id="label"></small><h1 id="title"></h1><div class="sheet"><section><div id="summary"></div><p id="ref"></p></section><aside><div id="state" role="status" class="state"></div><p id="hint"></p><div id="package"></div><div id="buttons"></div><p id="note" role="alert"></p></aside></div><footer><a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a> <a href="tel:+14383471823">+1 (438) 347-1823</a><small>${registration}</small></footer></main>
 <script nonce="${nonce}">
 const el=id=>document.getElementById(id), params=new URLSearchParams(location.search),ref=params.get("attempt");
 let token=location.hash.slice(1),fr=params.get("lang")==="fr"||navigator.language.startsWith('fr'),busy=false,timer,tries=0;

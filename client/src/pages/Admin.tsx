@@ -1,3 +1,4 @@
+import { registration, businessLine } from "../../../shared/registration";
 import {postalAreas,Suggestions,towns} from "@/components/Choices";
 import {upcoming} from "../../../shared/upcoming";
 import {preferred as formatPreferredDate, submitted} from "../components/bookingDates";
@@ -1306,6 +1307,7 @@ export default function Admin() {
     const draft = securityAuthorizationDraft;
     return [
       "FixMyDoor Services - Security Service Authorization Agreement",
+      businessLine,
       "",
       `Client: ${draft.clientName || "[Client name]"}`,
       `Phone: ${draft.clientPhone || "[Phone]"}`,
@@ -1387,7 +1389,7 @@ export default function Admin() {
       footer { margin-top:14px; border-top:1px solid #ead8bf; padding-top:7px; color:#6b5a50; font-size:9.2px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
       @media print { body { background:#fff; } }
     </style></head><body>
-      <header class="top"><img class="logo" src="/fixmydoor-official-logo.png?v=20261211" /><div><h1>FixMyDoor Services</h1><div class="tag">Door & Furniture Repair Services</div><div>10158 Rue Berri, Montreal, QC H3L 2G6, Canada<br>+1 (438) 347-1823 | booking@fixmydoor.ca | www.fixmydoor.ca</div></div></header>
+      <header class="top"><img class="logo" src="/fixmydoor-official-logo.png?v=20261211" /><div><h1>FixMyDoor Services</h1><div class="tag">Door & Furniture Repair Services</div><div>${registration}</div><div>10158 Rue Berri, Montreal, QC H3L 2G6, Canada<br>+1 (438) 347-1823 | booking@fixmydoor.ca | www.fixmydoor.ca</div></div></header>
       <h2>Security Service Authorization Agreement</h2><p class="sub">For unlocking, rekeying, lock replacement, entry repair, and related security services.</p>
       <section class="box"><h3>Client and Service Details</h3><div class="body grid">
         <div><span class="label">Client name</span><div class="value">${htmlEscape(draft.clientName)}</div></div>

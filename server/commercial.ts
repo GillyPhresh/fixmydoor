@@ -1,3 +1,4 @@
+import { businessLine } from "../shared/registration";
 import {applyQuote} from "./benefits";
 import {payPath,registerPayments,cleared} from "./service-pay";
 import {liveStripe} from "./stripe-test-config";
@@ -698,7 +699,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         "'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     });
     res.type("html")
-      .send(`<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FixMyDoor · Invoice / Facture</title><main><h1>FixMyDoor Services</h1><h2>Invoice / Facture</h2><section id="details"></section><button id="print">Print / Imprimer</button></main><script nonce="${nonce}">
+      .send(`<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FixMyDoor · Invoice / Facture</title><main><h1>FixMyDoor Services</h1><p>${businessLine}</p><h2>Invoice / Facture</h2><section id="details"></section><button id="print">Print / Imprimer</button></main><script nonce="${nonce}">
     const token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
     document.getElementById("print").onclick=()=>window.print();
     function line(text){const p=document.createElement("p");p.textContent=text;document.getElementById("details").append(p)}

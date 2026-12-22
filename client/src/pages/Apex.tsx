@@ -1,3 +1,4 @@
+import { registration } from "../../../shared/registration";
 import { useEffect } from "react";
 import {
   ArrowDown,
@@ -304,7 +305,7 @@ export default function Apex() {
       </main>
       <footer className="wrap">
         <strong>FixMyDoor Services</strong>
-        <span>Canada</span>
+        <span>{registration}</span>
         <a href="/portal/login">
           {local("Client portal", "Espace client")} <ArrowUpRight size={15} />
         </a>

@@ -1,3 +1,4 @@
+import { registration } from "../../../shared/registration";
 import {postalAreas,Suggestions,towns} from "@/components/Choices";
 import {applyLocationDefault} from "@/components/language";
 import {allowsVideo,visitProblem} from "@shared/visit-policy";
@@ -3857,7 +3858,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
             </div>
             <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-white/10 pt-2.5">
               <div className="min-w-0 text-[0.68rem] leading-relaxed text-white/58">
-                <p>&copy; 2017-2026 FixMyDoor Services.</p>
+                <p>&copy; 2017-2026 FixMyDoor Services · {registration}</p>
                 <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-1">
                   <a href="/privacy-policy" className="font-bold text-white/78 underline-offset-4 hover:text-primary hover:underline">Privacy Policy</a>
                   <a href="/terms-and-conditions" className="font-bold text-white/78 underline-offset-4 hover:text-primary hover:underline">Terms & Conditions</a>
@@ -3970,7 +3971,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
           </div>
 
           <div className="mt-5 hidden flex-col gap-2 border-t border-white/10 pt-4 text-xs text-white/60 md:flex md:flex-row md:items-center md:justify-between">
-            <p>&copy; 2017-2026 FixMyDoor Services. Door and furniture repair support from Canada.</p>
+            <p>&copy; 2017-2026 FixMyDoor Services · {registration} Door and furniture repair support from Canada.</p>
             <div className="flex items-center gap-3">
               <a href="/privacy-policy" className="font-bold text-white/78 underline-offset-4 hover:text-primary hover:underline">Privacy Policy</a>
               <a href="/terms-and-conditions" className="font-bold text-white/78 underline-offset-4 hover:text-primary hover:underline">Terms & Conditions</a>
