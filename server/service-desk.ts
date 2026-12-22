@@ -1,3 +1,5 @@
+import {invoicePackage} from "../shared/service-prices";
+import { visitProblem } from "../shared/visit-policy";
 import {syncFees} from "./receipts";
 import {wallet,best,label,reserve} from "./benefits";
 import {serviceCodes as services, standardRate, priceCode} from "../shared/service-prices";
@@ -69,6 +71,7 @@ const preview=z.object({email:z.string().max(320).optional(),
  requestScope:z.string().max(120).optional(),message:z.string().max(4000)
 }).strict();
 export async function bookingOffer(tx:Tx,b:Pick<Booking,"repairType"> & Partial<Pick<Booking,"requestScope"|"visitMode"|"country"|"serviceProvince"|"serviceFsa"|"city"|"currency"|"message"|"id"|"staffAssigned"|"appointmentTime">>){
+ if(visitProblem(b))return;
  if(b.requestScope==="Quotation request"||!billingConfig()?.smallSupplier||b.currency&&b.currency!=="CAD")return;
  const rates=await catalogue(tx);
  if(b.visitMode==="REMOTE")return rates.find(r=>r.code==="remote"&&r.enabled);
@@ -121,17 +124,18 @@ export async function mailPayment(id:string,login?:Login):Promise<import("./mail
  const {invoice:i,authorized}=await visibleInvoice(prisma,b);
  if(i){
    if(!authorized||i.currency!=="CAD"||!liveStripe())return {kind:"unknown"};
-   if(i.status==="PAID"&&i.paidCents===i.totalCents)return {kind:"paid"};
+   const pack=invoicePackage(i,b.visitMode==="REMOTE");
+   if(i.status==="PAID"&&i.paidCents===i.totalCents)return {kind:"paid",...pack};
    if(!payable(i,"CUSTOMER")||await prisma.invoicePayment.count({where:{invoiceId:i.id,cents:{lt:0}}}))return {kind:"unknown"};
-   if(await prisma.paymentAttempt.count({where:{invoiceId:i.id,status:"PENDING"}}))return {kind:"processing"};
+   if(await prisma.paymentAttempt.count({where:{invoiceId:i.id,status:"PENDING"}}))return {kind:"processing",...pack};
    const deposit=await prisma.quotationDeposit.findUnique({where:{quoteId:i.quoteId}});
    const {due,deposit:advance}=amounts({...i,quote:{depositRequest:deposit,status:"ACCEPTED"}});
-   return {kind:advance?"deposit":i.createdBy==="booking-advance"?"advance":i.paidCents?"balance":"full",cents:advance||due};
+   return {...pack,kind:advance?"deposit":i.createdBy==="booking-advance"?"advance":i.paidCents?"balance":"full",cents:advance||due};
  }
  if(b.paymentStatus||b.invoiceStatus||b.quoteAmount||await prisma.quotation.count({where:{bookingId:id}}))return {kind:"unknown"};
  if(b.requestScope==="Quotation request")return {kind:"quote"};
  const rate=await fixed(prisma,b,login);
- if(rate&&liveStripe())return {kind:rate.code==="advance"?"advance":"full",cents:rate.cents,scope:rate.scope};
+ if(rate&&liveStripe())return {kind:rate.code==="advance"?"advance":"full",cents:rate.cents,scope:rate.scope,code:rate.code};
  return {kind:b.status==="PENDING"?"review":"unknown"};
 }
 

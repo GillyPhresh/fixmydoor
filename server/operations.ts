@@ -1,3 +1,5 @@
+import {invoicePackage} from "../shared/service-prices";
+import {parseStatusHistory} from "./bookings";
 import {registerPaymentReview} from "./payment-review";
 import {registerAccountReview} from "./account-review";
 import {registerVisits} from "./visits";
@@ -120,7 +122,10 @@ export async function processBilling(
       invoice.number,
       payment?.cents ?? (job.kind==="Deposit"&&invoice.quote.depositRequest?invoice.quote.depositRequest.amountCents:invoice.totalCents - invoice.paidCents),
       org?.id || "",
-      (!payment || guest) && liveStripe()?payPath(invoice.id):undefined,guest
+      (!payment || guest) && liveStripe()?payPath(invoice.id):undefined,guest,
+      job.kind==="Refund"?undefined:invoicePackage(invoice,booking?.visitMode==="REMOTE"),
+      parseStatusHistory(booking?.statusHistory)[0]?.mailLanguage==="fr",
+      booking?.status==="PENDING"
     ).catch(() => false);
     state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
   }

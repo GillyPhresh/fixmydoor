@@ -1,3 +1,4 @@
+import { visitProblem, inMontreal } from "../shared/visit-policy";
 import {queueClient} from "./client-alerts";
 import {assignOpen,defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
 import {registerDesk,bookingOffer} from "./service-desk";
@@ -1601,7 +1602,14 @@ async function startServer() {
     const input = regionInput.safeParse(req.query);
     res.set("Cache-Control","no-store");
     if (!input.success || !input.data.city) return res.sendStatus(400);
-    try { return res.json({available:(await regionalTechnicians(prisma,input.data)).length > 0}); }
+    try {
+      const {province,city,fsa,category}=input.data;
+      const location={serviceProvince:province,city,serviceFsa:fsa};
+      const available=inMontreal(location) && !!defaultStaff(location) && !(await ownerSlotProblem(prisma,{
+        ...location,repairType:category==="ASSEMBLY"?"furniture-assembly":"door-repair"
+      },new Date(),false));
+      return res.json({available});
+    }
     catch { return res.sendStatus(503); }
   });
   registerOpportunities(app, requireAuth);
@@ -2210,6 +2218,8 @@ async function startServer() {
     }
 
     try {
+      const problem = visitProblem(booking,booking.mailLanguage==="fr");
+      if(problem) return res.status(422).json({success:false,error:problem});
       const coverage = booking.visitMode === "REMOTE" ? "REMOTE" : booking.country && !["CANADA","CA"].includes(cityKey(booking.country)) ? "ENQUIRY" :
         (await regionalTechnicians(prisma,{province:booking.serviceProvince || "",city:booking.city || "",fsa:booking.serviceFsa,category:bookingCategory(booking.repairType)})).length ? "AVAILABLE" : "ENQUIRY";
       const savedBooking = await saveWithAttachments(booking, req.session.uploadOwner);

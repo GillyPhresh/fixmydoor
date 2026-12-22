@@ -1,3 +1,4 @@
+import { allowsVideo,visitProblem } from "@shared/visit-policy";
 import {localizedScope,rateName} from "@shared/service-prices";
 import {openPayment} from "../components/ServiceDesk";
 import {Rewards} from "../components/Rewards";
@@ -150,6 +151,9 @@ function StripeReadiness({fr}:{fr:boolean}){
  return <p role="status">{(messages[state]??messages.unavailable)[fr?1:0]}</p>
 }
 export default function Portal() {
+  const [requestedService,setRequestedService]=useState("");
+  const [siteId,setSiteId]=useState("");
+  const [video,setVideo]=useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [location, setLocation] = useLocation();
   const { language: locale, setLanguage } = useDesignLanguage();
@@ -395,11 +399,13 @@ export default function Portal() {
   const role = dashboard.scope?.role || "CUSTOMER";
   const canRequest = !technician && role !== "BILLING";
 
+  const site=properties.find(p=>p.id===siteId);
+  const siteProblem=site?visitProblem({...site,serviceProvince:site.province,serviceFsa:site.postalCode?.slice(0,3),visitMode:video?"REMOTE":"ONSITE",repairType:requestedService},locale==="fr"):"";
   const submitRequest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); const formElement = event.currentTarget; const form = new FormData(formElement);
     const response = await api<{ trackingUrl: string; coverage:string }>("/api/portal/requests", "POST", { propertyId: String(form.get("propertyId") || ""), service: String(form.get("service") || ""), visitMode: String(form.get("visitMode") || "ONSITE"), preferredDate: String(form.get("preferredDate") || "") || undefined, message: String(form.get("message") || ""), ...(organizationId ? { organizationId } : {}) }).catch(e => { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Request could not be saved." : "Request could not be saved."); return null; });
     if(response && !organizationId && /^\/track\/[\w-]+$/.test(response.trackingUrl)){window.location.assign(response.trackingUrl);return}
-    if (response) { setError(""); setNotice((response.coverage==="ENQUIRY" ? (locale==="fr" ? "Demande reçue. La couverture sur place reste à confirmer. " : "Enquiry received. On-site coverage is unconfirmed. ") : (locale==="fr" ? "Demande reçue. " : "Request received. ")) + response.trackingUrl); formElement.reset(); if (account) await loadDashboard(account, organizationId); }
+    if (response) { setError(""); setNotice((response.coverage==="ENQUIRY" ? (locale==="fr" ? "Demande reçue. La couverture sur place reste à confirmer. " : "Enquiry received. On-site coverage is unconfirmed. ") : (locale==="fr" ? "Demande reçue. " : "Request received. ")) + response.trackingUrl); formElement.reset(); setSiteId("");setVideo(false);setRequestedService(""); if (account) await loadDashboard(account, organizationId); }
   };
   const submitProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); const form = new FormData(event.currentTarget);
@@ -432,13 +438,13 @@ export default function Portal() {
   const accountPanels = technician ? <></> : <>
         <Card id="portal-requests" title={t("Request a service")}>
           {properties.length === 0 ? <p className="portal-empty">{t("No properties are linked to this account yet.")} {t("Contact FixMyDoor to add a property before requesting service.")}</p> : canRequest ? <form className="portal-form" onSubmit={submitRequest}>
-            <Field label={t("Choose a property")}><select name="propertyId" required defaultValue=""><option value="" disabled>{t("Choose a property")}</option>{properties.map(property => <option key={property.id} value={property.id}>{property.label} · {property.address}</option>)}</select></Field>
-            <Field label={t("Service type")}><input name="service" required minLength={2} maxLength={160} list="portal-services" placeholder="e.g. Door alignment" /><PortalPriceList fr={locale==="fr"}/></Field>
-            <Field label={t("Visit type")}><select name="visitMode"><option value="ONSITE">{t("On-site service")}</option><option value="REMOTE">{t("Remote consultation")}</option></select></Field>
+            <Field label={t("Choose a property")}><select name="propertyId" required defaultValue="" onChange={e=>setSiteId(e.target.value)}><option value="" disabled>{t("Choose a property")}</option>{properties.map(property => <option key={property.id} value={property.id}>{property.label} · {property.address}</option>)}</select></Field>
+            <Field label={t("Service type")}><input name="service" onChange={e=>{setRequestedService(e.target.value);if(!allowsVideo(e.target.value))setVideo(false)}} required minLength={2} maxLength={160} list="portal-services" placeholder="e.g. Door alignment" /><PortalPriceList fr={locale==="fr"}/></Field>
+            <Field label={t("Visit type")}><select name="visitMode" value={video?"REMOTE":"ONSITE"} onChange={e=>setVideo(e.target.value==="REMOTE")}><option value="ONSITE">{t("On-site service")}</option>{allowsVideo(requestedService)&&<option value="REMOTE">{t("Remote consultation")}</option>}</select></Field>
+            {siteProblem&&<p role="alert">{siteProblem}</p>}
             <Field label={t("Preferred date")}><input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} /></Field>
             <Field label={t("Describe the work")}><textarea name="message" maxLength={5000} /></Field>
-            <button className="portal-primary" disabled={busy}>{t("Submit")}</button>
-          </form> : <p className="portal-empty">This account has billing-only access. Ask an organization administrator to submit requests.</p>}
+            <button className="portal-primary" disabled={busy||!!siteProblem}>{t("Submit")}</button></form> : <p className="portal-empty">This account has billing-only access. Ask an organization administrator to submit requests.</p>}
         </Card>
         <Card id="portal-bookings" title={t("Service requests")}>
           {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" key={booking.id}><div><strong>{isBusiness ? booking.repairType : <a href={"#portal-booking/"+booking.id}>{booking.repairType} →</a>}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${locale==="fr"?"Visite souhaitée":"Preferred visit"} ${preferred(booking.preferredDate,locale==="fr")}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}

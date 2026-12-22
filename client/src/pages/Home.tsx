@@ -1,3 +1,5 @@
+import {allowsVideo,visitProblem} from "@shared/visit-policy";
+import {packageTerms} from "@shared/service-prices";
 import "./service-tracker.scss";
 import {priceCode,rateName,localizedScope} from "@shared/service-prices";
 import {ClientBell} from "../components/ClientBell";
@@ -1057,6 +1059,13 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   },[bookingOnly]);
   const findPrice=(value:string)=>prices.find(r=>r.code===priceCode(value));
   const moneyCAD=(rate:Rate)=>new Intl.NumberFormat(language==="fr"?"fr-CA":"en-CA",{style:"currency",currency:"CAD"}).format(rate.cents/100)+" CAD";
+  const serviceChoice=form.watch("repairType")||"";
+  const videoChoice=form.watch("visitMode")==="REMOTE";
+  const canVideo=allowsVideo(serviceChoice);
+  const locationIssue=visitProblem({city:form.watch("city"),country:form.watch("country"),serviceProvince:form.watch("serviceProvince"),serviceFsa:form.watch("serviceFsa"),visitMode:form.watch("visitMode"),repairType:serviceChoice},language==="fr");
+  useEffect(()=>{
+    if(videoChoice&&serviceChoice&&!canVideo) form.setValue("visitMode","ONSITE");
+  },[videoChoice,serviceChoice,canVideo,form]);
   const currentPrice=form.watch("visitMode")==="REMOTE"?prices.find(r=>r.code==="remote"):findPrice(form.watch("repairType")||"");
   const inspection=prices.find(r=>r.code==="advance");
   const [offer,setOffer]=useState<Rate>();
@@ -1074,6 +1083,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   },[step,bookingOnly,isQuote,form]);
   const onSubmit = async (data: BookingFormData) => {
     if(submitting.current)return;
+    if(locationIssue){toast.error(locationIssue);if(bookingOnly)moveStep(2);return}
     const purchase=!!offer;
     if (photoUploadPendingRef.current || photoUploadError) {
       toast.error("Wait for photos to finish uploading, or clear the photo selection and try again.");
@@ -2147,6 +2157,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     });
   }
   async function advance() {
+    if(step===2&&locationIssue){toast.error(locationIssue);return}
     const fields: (keyof BookingFormData)[][] = [["repairType","visitMode"], [], ["address"], [], ["name","email","phone"]];
     if (step < 5 && (!fields[step].length || await form.trigger(fields[step], {shouldFocus:true}))) {try{if(bookingOnly&&!selectedArea)sessionStorage.setItem("fmd-preference",JSON.stringify({until:Date.now()+3600000,service:form.getValues("repairType"),mode:form.getValues("visitMode"),date:form.getValues("preferredDate")}))}catch{} moveStep(step + 1);}
   }
@@ -2166,7 +2177,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
               <li><CheckCircle2 aria-hidden="true" /> Confirm next steps</li>
             </ol>}
             {resume&&step===0&&<div className="desk"><button type="button" onClick={()=>{try{const d=JSON.parse(sessionStorage.getItem("fmd-preference")||"null");if(d?.until>Date.now()){form.setValue("repairType",d.service);form.setValue("visitMode",d.mode);if(d.date)form.setValue("preferredDate",d.date)}}catch{}showResume(false)}}>{local("Restore previous service and date","Rétablir le service et la date")}</button><button type="button" className="light" onClick={()=>{showResume(false);try{sessionStorage.removeItem("fmd-preference")}catch{}}}>{local("Discard","Effacer")}</button></div>}
-            {bookingOnly && step===5 && <><div className="rounded-xl border border-orange-200 bg-orange-50 p-4 my-3"><strong>{local("Book as a guest","Réserver sans compte")}</strong><p>{local("No account needed. Pay with Stripe at review for eligible services or request a quote first.","Sans compte. Payez avec Stripe à la dernière étape pour les services admissibles ou demandez un devis.")}</p></div><PaymentNotice/></>}
+
             <Form {...form}>
               <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
                 {bookingOnly && step === 0 && (!selectedArea || selectedTypes) && <div className="fd-book-choices">
@@ -2193,15 +2204,13 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     </button>
                   ))}
                 </div>}
-                {bookingOnly&&step===0&&!isQuote&&currentPrice&&<div className="sm:col-span-2 rounded-xl border p-4 bg-orange-50" aria-live="polite">
-                  <strong>{rateName(currentPrice.code,language==="fr")} · {moneyCAD(currentPrice)}</strong>
-                  <p>{localizedScope(currentPrice.scope,language==="fr")}</p>
-                  {currentPrice.code!=="remote"&&<small>{local("Local visit and labour included where available. Parts and materials excluded. For larger jobs, choose a custom quote at the address step.","Visite locale et main-d’œuvre incluses selon disponibilité. Pièces et matériaux exclus. Pour plus de travaux, demandez un devis à l’étape de l’adresse.")}</small>}
+                {bookingOnly&&step===0&&!isQuote&&currentPrice&&(selectedArea||videoChoice)&&<div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-b py-2" aria-live="polite">
+                  <strong>{rateName(currentPrice.code,language==="fr")}</strong><b>{moneyCAD(currentPrice)}</b>
                 </div>}
                 {bookingOnly && step === 5 && <dl className="fd-review">{[
-                  ["Service", form.getValues("repairType")], ["Details", form.getValues("message")],
-                  ["Location", form.getValues("visitMode") === "REMOTE" ? "Remote consultation" : form.getValues("address")],
-                  ["Preferred date", slot || form.getValues("preferredDate") || "To be arranged"],
+                  ["Service", rateName(priceCode(serviceChoice)??serviceChoice.replace(/-/g," "),language==="fr")], [local("Details","Détails"), form.getValues("message")],
+                  [local("Location","Lieu"), videoChoice ? local("Video assessment","Évaluation vidéo") : [form.getValues("address"),form.getValues("city"),form.getValues("serviceProvince")].filter(Boolean).join(", ")],
+                  [local("Preferred date","Date souhaitée"), (!videoChoice&&slot) || form.getValues("preferredDate") || local("To be arranged","À convenir")],
                   ["Contact", [form.getValues("name"), form.getValues("email"), form.getValues("phone")].join(" · ")]
                 ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>}
                 <input
@@ -2212,7 +2221,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                   aria-hidden="true"
                   className="hidden"
                 />
-                {bookingContext && (
+                {bookingContext && !bookingOnly && (
                   <div className="sm:col-span-2 overflow-hidden rounded-[22px] border border-primary/12 bg-[#fffaf2] p-3 shadow-sm">
                     <div className="flex gap-3">
                       <img
@@ -2261,8 +2270,8 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 <FormField control={form.control} name="visitMode" render={({ field }) => (
                   <FormItem><FormLabel>{local("Appointment preference","Type de rendez-vous")}</FormLabel><Select disabled={selectedArea?.slug === "remote"} value={field.value} onValueChange={field.onChange}>
                     <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent><SelectItem value="ONSITE">On-site visit</SelectItem><SelectItem value="REMOTE">Remote consultation</SelectItem></SelectContent>
-                  </Select><FormMessage /></FormItem>
+                    <SelectContent><SelectItem value="ONSITE">{local("On-site visit","Sur place")}</SelectItem>{(canVideo||(!serviceChoice&&videoChoice))&&<SelectItem value="REMOTE">{local("Video assessment","Évaluation vidéo")}</SelectItem>}</SelectContent>
+                  </Select><FormMessage /><small>{videoChoice?local("Advice by video only. No technician will visit.","Conseils vidéo seulement. Aucune visite sur place."):local("On-site visits are currently available in Montréal only.","Visites sur place à Montréal seulement pour le moment.")}</small></FormItem>
                 )} />
                 </>}
                 {(!bookingOnly || step === 2) && <>
@@ -2274,13 +2283,16 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     {inspection&&<option value="On-site inspection">{local("Inspection needed before pricing","Inspection requise avant devis")} · {moneyCAD(inspection)}</option>}
                     <option value="Quotation request">{local("Custom work · request a quote","Travaux sur mesure · demander un devis")}</option>
                   </select>
-                  <small>{local("An inspection covers a separate assessment visit. The deposit is credited toward your final bill. For multiple items or work outside the package, request a quote.","Une inspection est une visite d’évaluation distincte. L’acompte est déduit de la facture. Pour plusieurs articles ou travaux hors forfait, demandez un devis.")}</small>
+                  <small>{local("For larger jobs, choose a custom quote. An inspection deposit counts toward your final bill.","Pour de grands travaux, demandez un devis. L’acompte sera déduit de la facture finale.")}</small>
                 </label>}
-                {form.watch("visitMode") === "REMOTE" ? <p>We will contact you to arrange your consultation.</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
+                {form.watch("visitMode") === "REMOTE" ? <p>{local("We’ll contact you to schedule your video call.","Nous vous contacterons pour planifier votre appel vidéo.")}</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
                 <label>{local("Canadian province or territory","Province ou territoire canadien")}<select {...form.register("serviceProvince")}><option value="">{local("Select if applicable","Sélectionner si applicable")}</option>{provinces.map(p=><option key={p} value={p}>{local(jurisdictionNames[p][0],jurisdictionNames[p][1])} ({p})</option>)}</select></label>
-                <label>{local("First 3 postal code characters (helps us match a nearby technician)","3 premiers caractères du code postal (pour trouver un technicien à proximité)")}<input {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/><small>{local("You can still submit without this; on-site availability will remain unconfirmed.","Vous pouvez envoyer la demande sans ces renseignements; la disponibilité sur place restera à confirmer.")}</small></label>
-                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("City or community","Ville ou communauté")}</FormLabel><FormControl><Input placeholder={local("Where is the service needed?","Où le service est-il requis?")} {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <label>{local("First 3 characters of your postal code","3 premiers caractères du code postal")}<input {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/><small>{local("For example, H2X. We use this to check coverage.","Exemple : H2X. Ce code sert à vérifier la couverture.")}</small></label>
+                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Service city","Ville du service")}</FormLabel><FormControl><Input placeholder={local("Where is the service needed?","Où le service est-il requis?")} {...field} /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Country","Pays")}</FormLabel><FormControl><Input placeholder="Canada, USA, Ghana..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                {locationIssue&&(form.watch("city")||form.watch("serviceProvince")||form.watch("serviceFsa"))&&<div role="status" className="sm:col-span-2 rounded-xl bg-orange-50 p-4"><strong>{locationIssue}</strong>
+                  {!videoChoice&&canVideo&&<button type="button" className="block underline min-h-12" onClick={()=>{form.setValue("visitMode","REMOTE");form.setValue("requestScope","Repair or service request")}}>{local("Switch to video advice only","Choisir une consultation vidéo")}</button>}
+                </div>}
                 {(showInternationalRequestDetails || form.watch("visitMode") === "REMOTE") && (
 <FormField control={form.control} name="preferredContactMethod" render={({ field }) => (
                       <FormItem>
@@ -2499,26 +2511,31 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                         />
                       </FormControl>
                       <div>
-                        <FormLabel className="font-semibold text-foreground">{local("I am a real customer and I agree that FixMyDoor Services can contact me about this request.","Je confirme ma demande et j’accepte que FixMyDoor Services communique avec moi à ce sujet.")}</FormLabel>
-                        <p className="mt-1 text-xs leading-relaxed text-foreground/65">
-                          Your details are used to respond to your booking, quote, repair, or product request. This also confirms the protected request verification while the form keeps spam checks, rate limits, and secure server validation active.
-                        </p>
+                        <FormLabel className="font-semibold text-foreground">{local("I agree that FixMyDoor Services may contact me about this request.","Je confirme ma demande et j’accepte que FixMyDoor Services communique avec moi à ce sujet.")}</FormLabel>
+
                         <FormMessage />
                       </div>
                     </div>
                   </FormItem>
                 )} />
-                {bookingOnly&&<div className="sm:col-span-2 rounded-xl border p-4 space-y-3" aria-live="polite">
-                  <h3>{local("Payment","Paiement")}</h3>
-                  {checkingPrice?local("Checking price…","Vérification du prix…"):offer?<><p>{offer.code==="advance"?local("Inspection deposit credited to your final invoice. You’ll approve the full quote before work begins.","Acompte d’inspection déduit de votre facture. Vous approuverez le devis avant les travaux."):localizedScope(offer.scope,language==="fr")}</p>
-                  {offer.saving&&<strong>{offer.saving.kind==="ReferralUse"?local("Referral credit","Crédit de parrainage"):local("Member savings","Économie membre")} −{moneyCAD({...offer,cents:offer.saving.cents})}</strong>}
-                  {offer.code!=="remote"&&offer.code!=="advance"&&<p>{local("Fixed labour package including local visit. Parts, materials and extra work require separate approval.","Forfait de main-d’œuvre incluant le déplacement local. Pièces, matériaux et travaux supplémentaires sur autorisation.")}</p>}
-                  <p>{local("Appointment confirmed separately. Refunds require review.","Rendez-vous confirmé séparément. Remboursements sur demande.")}</p>
-                  <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Please wait…","Patientez…"):(offer.code==="advance"?local("Pay deposit CA$","Verser l’acompte de "):local("Pay in full CA$","Payer en totalité "))+(offer.cents/100).toFixed(2)+local(" with Stripe"," $ CA avec Stripe")}</Button></>:local("Request a quote now. Pay the full agreed price before dispatch.","Demandez un devis. Réglez le prix convenu avant l’affectation.")}</div>}
+                {bookingOnly&&<div className="sm:col-span-2 min-w-0 overflow-hidden rounded-2xl border border-orange-200" aria-live="polite">
+                  {checkingPrice?<p className="p-4">{local("Checking price…","Vérification du prix…")}</p>:offer?<><div className="bg-[#452412] p-4 text-white">
+                    <span className="text-sm text-orange-100">{offer.code==="advance"?local("Inspection deposit","Acompte d’inspection"):local("Total due today","Total à payer")}</span>
+                    <b className="block text-3xl">{moneyCAD(offer)}</b>
+                    {offer.saving&&<span>{offer.saving.kind==="ReferralUse"?local("Referral credit","Crédit de parrainage"):local("Member savings","Économie membre")} −{moneyCAD({...offer,cents:offer.saving.cents})}</span>}
+                  </div>
+                  <div className="space-y-3 p-4">
+                    <strong className="block text-lg">{rateName(offer.code,language==="fr")}</strong>
+                    <p>{localizedScope(offer.scope,language==="fr")}</p>
+                    <p className="text-sm">{packageTerms(offer.code,language==="fr")}</p>
+                    <p className="border-t pt-3 text-sm">{local("Pay securely on Stripe without an account. We’ll confirm your appointment separately. Refund requests are reviewed by our team.","Payez sur Stripe sans créer de compte. Nous confirmerons le rendez-vous séparément et examinerons toute demande de remboursement.")}</p>
+                    <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal min-h-12 h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Opening Stripe…","Ouverture de Stripe…"):offer.code==="advance"?local("Pay deposit with Stripe","Payer l’acompte avec Stripe"):local("Pay in full with Stripe","Payer en totalité avec Stripe")}</Button>
+                  </div></>:<p className="p-4">{local("Nothing due today. We’ll review your request and confirm the price with you before you pay.","Rien à payer aujourd’hui. Nous confirmerons le prix avec vous avant le paiement.")}</p>}</div>}
+                {bookingOnly&&<details className="guest-safety sm:col-span-2"><summary>{local("Payment safety and reporting","Sécurité du paiement et signalement")}</summary><PaymentNotice/></details>}
                 {!offer&&<Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={(bookingOnly&&checkingPrice)||form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? local("Sending…","Envoi…") : local("Send Request","Envoyer la demande")}</Button>}
                 </>}
-                {bookingOnly && step===0 && <details className="guest-safety sm:col-span-2"><summary>{local("Pay only through FixMyDoor · Safety tips","Payez uniquement via FixMyDoor · Conseils")}</summary><PaymentNotice/></details>}
-                {bookingOnly && step < 5 && <Button className="btn-primary sm:col-span-2" type="button" disabled={photoUploading || photoUploadError} onClick={() => void advance()}>{local("Continue to","Continuer vers")} {steps[step + 1]}</Button>}
+
+                {bookingOnly && step < 5 && <Button className="btn-primary sm:col-span-2" type="button" disabled={photoUploading || photoUploadError || (step===2&&!!form.watch("city")&&!!locationIssue)} onClick={() => void advance()}>{local("Continue to","Continuer vers")} {steps[step + 1]}</Button>}
                 {bookingOnly && step > 0 && <button type="button" onClick={() => moveStep(step - 1)}>{local("Back to","Retour à")} {steps[step - 1]}</button>}
               </form>
             </Form>
@@ -2527,7 +2544,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   if (bookingOnly) {
     const request = <>
 
-    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Use your private link to check your appointment and balance. No account needed.","Consultez le paiement et le rendez-vous avec votre lien privé, sans compte.")}</p>{confirmation.tracking&&<VisitTools short token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/>}{confirmation.tracking&&<details><summary>{local("Booking alerts","Notifications")}</summary><ClientBell token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/></details>}{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} <a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a></p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking+(language==="fr"?"?lang=fr":"")}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
+    {confirmation ? <section className="fd-confirm fd-bound" role="status"><CheckCircle2/><h2>{local("Request received","Demande reçue")}</h2><p>{local("Use your private link to check your appointment and balance. No account needed.","Consultez le paiement et le rendez-vous avec votre lien privé, sans compte.")}</p>{confirmation.tracking&&<VisitTools short token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/>}{confirmation.tracking&&<details><summary>{local("Booking alerts","Notifications")}</summary><ClientBell token={confirmation.tracking.split("/").pop()!} fr={language==="fr"}/></details>}{confirmation.enquiry && <p>{local("On-site coverage is unconfirmed. Your request is recorded as an enquiry.","La disponibilité sur place reste à confirmer. Votre demande est enregistrée à titre de renseignement.")} {canVideo&&!videoChoice&&<a href="/request-a-repair?visit=remote">{local("Request a remote consultation","Demander une consultation à distance")}</a>}</p>}{confirmation.tracking && <a className="fd-hot" href={confirmation.tracking+(language==="fr"?"?lang=fr":"")}>{local("Track my request","Suivre ma demande")}</a>} <a className="fd-outline" href="/">{local("Return home","Retour à l’accueil")}</a></section> :
     <div className="fd-wizard fd-bound">
       {!selectedArea && <aside className="booking-reasons">
         <h2>{local("Why book with FixMyDoor?","Pourquoi choisir FixMyDoor?")}</h2>
@@ -2546,7 +2563,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       {request}
     </div>;
     return <div className="fd-public"><PublicHeader/><main>
-      <section className="fd-book-banner"><div className="fd-bound"><h1>{isQuote ? local("Request a quotation","Demander un devis") : local("Request a Repair","Demander une réparation")}</h1><p>{local("Book as a guest anywhere in Canada. We’ll check local availability.","Réservez sans compte au Canada. Nous vérifierons la disponibilité locale.")}</p></div></section>
+      <section className="fd-book-banner"><div className="fd-bound"><h1>{isQuote ? local("Request a quotation","Demander un devis") : local("Request a Repair","Demander une réparation")}</h1><p>{local("Book as a guest. Montréal visits and select video consultations across Canada.","Sans compte. Visites à Montréal et certaines consultations vidéo partout au Canada.")}</p></div></section>
       {request}
     </main><PublicFooter/></div>;
   }

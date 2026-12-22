@@ -19,12 +19,14 @@ export function paymentPage(nonce: string) {
  .state{font-size:20px;color:#421f0f;letter-spacing:-.4px}.ok{color:#17663c}
  button.main{background:#c33b08;border-color:#c33b08;min-height:54px}
  button:hover{box-shadow:0 3px 12px #5a230b18}button.main:hover{background:#9e2d04}
+ #package:not(:empty){margin:16px 0;border-block:1px solid #ebdfd3;padding:14px 0;overflow-wrap:anywhere}
+ #package p{margin:5px 0 0;font-size:14px}
  #buttons p{font-size:14px}
  footer{display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;font-weight:600}
  footer a{padding:12px 0}
  @media print{section,section small,#ref{color:black;background:white}}
  </style></head><body><header><strong><img alt="" width="66" height="36" src="/email-mark-v1.png"><span><b>FixMyDoor</b><span>Services</span></span></strong><button id="lang">FR</button></header>
-<main><small id="label"></small><h1 id="title"></h1><div class="sheet"><section><div id="summary"></div><p id="ref"></p></section><aside><div id="state" role="status" class="state"></div><p id="hint"></p><div id="buttons"></div><p id="note" role="alert"></p></aside></div><footer><a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a> <a href="tel:+14383471823">+1 (438) 347-1823</a></footer></main>
+<main><small id="label"></small><h1 id="title"></h1><div class="sheet"><section><div id="summary"></div><p id="ref"></p></section><aside><div id="state" role="status" class="state"></div><p id="hint"></p><div id="package"></div><div id="buttons"></div><p id="note" role="alert"></p></aside></div><footer><a href="mailto:booking@fixmydoor.ca">booking@fixmydoor.ca</a> <a href="tel:+14383471823">+1 (438) 347-1823</a></footer></main>
 <script nonce="${nonce}">
 const el=id=>document.getElementById(id), params=new URLSearchParams(location.search),ref=params.get("attempt");
 let token=location.hash.slice(1),fr=params.get("lang")==="fr"||navigator.language.startsWith('fr'),busy=false,timer,tries=0;
@@ -45,10 +47,18 @@ function render(i){
  add(el('summary'),'b',money(i.due||i.paid));
  for(const [label,c] of [[t('Invoice total','Total de la facture'),i.total],[t('Received','Paiements reçus'),i.paid]]){
  const row=add(el('summary'),'div','','row');add(row,'span',label);add(row,'strong',money(c))}
+ el('package').replaceChildren();
+ const pack=i.packageInfo?.[fr?1:0];
+ if(pack){add(el('package'),'strong',pack.scope);add(el('package'),'p',pack.terms)}
  const checking=ref&&params.get('payment')==='return'&&i.pending;
  el('state').className=i.cleared?'state ok':'state';
  el('state').textContent=checking?t('Verifying payment…','Vérification du paiement…'):i.advance&&!i.due?t('Booking deposit received','Acompte reçu'):!i.due?t('Paid in full','Payée en totalité'):i.cleared?t('Deposit received','Acompte reçu'):i.pending?t('Checkout in progress','Paiement en cours'):t('Secure payment with Stripe','Paiement sécurisé avec Stripe');
  el('hint').textContent=checking?t('Please wait for confirmation before paying again.','Attendez la confirmation avant de payer à nouveau.'):i.advance?t('This deposit counts toward your final invoice. Approve the quote before work begins.','Cet acompte sera déduit de votre facture. Approuvez le devis avant les travaux.'):i.cleared?t('Thank you. Contact us to confirm your appointment details.','Merci. Contactez-nous pour confirmer votre rendez-vous.'):i.prepay?t('Once payment is confirmed, our team can arrange your service.','Une fois le paiement confirmé, notre équipe peut organiser le service.'):t('Check your invoice number before continuing.','Vérifiez le numéro de facture avant de continuer.');
+ if(pack&&!checking){
+   if(!i.due)el('hint').textContent=t('Thank you. Save this receipt for your records.','Merci. Conservez ce reçu.');
+   else if(!i.pending)el('hint').textContent=t('Check the details below before continuing to Stripe. No account needed.','Vérifiez les détails avant de passer à Stripe. Aucun compte requis.');
+   if(i.awaitingVisit)el('hint').textContent+=' '+t('We’ll confirm your appointment separately.','Nous confirmerons votre rendez-vous séparément.');
+ }
  if(checking&&tries++<8)timer=setTimeout(load,3000);
  if(i.canPay&&!checking){
  if(!i.pending&&i.deposit)add(el('buttons'),'p',t('After the deposit, the remaining balance will be ','Après cet acompte, le solde sera de ')+money(i.due-i.deposit)+'.');
@@ -70,7 +80,7 @@ async function pay(cents,deposit){
 async function load(){
  if(busy)return;busy=true;clearTimeout(timer);
  el('lang').textContent=fr?'EN':'FR';document.documentElement.lang=fr?'fr':'en';el('label').textContent=t('SERVICE INVOICE','FACTURE DE SERVICE');el('title').textContent=t('Your service payment','Votre paiement');
- try{if(!token)throw Error('403');render(await request())}catch(e){el('buttons').replaceChildren();el('ref').textContent='';el('note').textContent='';el('summary').textContent=t('Payment unavailable','Paiement indisponible');el('state').textContent=t('Reopen your original payment link or request a new link from FixMyDoor.','Rouvrez votre lien de paiement original ou demandez un nouveau lien à FixMyDoor.');el('hint').textContent='';if(token)button(t('Retry','Réessayer'),load)}finally{busy=false}
+ try{if(!token)throw Error('403');render(await request())}catch(e){el('buttons').replaceChildren();el('package').replaceChildren();el('ref').textContent='';el('note').textContent='';el('summary').textContent=t('Payment unavailable','Paiement indisponible');el('state').textContent=t('Reopen your original payment link or request a new link from FixMyDoor.','Rouvrez votre lien de paiement original ou demandez un nouveau lien à FixMyDoor.');el('hint').textContent='';if(token)button(t('Retry','Réessayer'),load)}finally{busy=false}
 }
 el('lang').onclick=()=>{if(!busy){fr=!fr;load()}};window.onpageshow=e=>{if(e.persisted){busy=false;el('lang').disabled=false;load()}};load()
 </script></body></html>`;

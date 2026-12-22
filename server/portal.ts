@@ -1,3 +1,4 @@
+import { visitProblem } from "../shared/visit-policy";
 import {acceptFullQuote} from "./full-quote";
 import {wallet} from "./benefits";
 import {history as rewardHistory,request as claimBenefit,decide,requestBenefit,decideBenefit} from "./rewards";
@@ -721,6 +722,8 @@ export function registerPortal(
     deny(property, "Choose a property authorized for this account.");
     const customer = await prisma.customer.findUniqueOrThrow({ where: { id: scope.customerId }, select: { name: true, email: true, phone: true } });
     const customerToken = randomBytes(32).toString("base64url");
+    const problem = visitProblem({ ...property, serviceProvince:property.province, serviceFsa:property.postalCode.slice(0,3), repairType:input.service, visitMode:input.visitMode });
+    if(problem) return res.status(422).json({error:problem});
     const coverage = input.visitMode==="REMOTE" ? "REMOTE" : (await propertyTechnicians(prisma,property,bookingCategory(input.service))).length ? "AVAILABLE":"ENQUIRY";
     const booking = await prisma.booking.create({ data: { staffAssigned:defaultStaff({...property,serviceProvince:property.province}),serviceProvince:property.province,serviceFsa:property.postalCode.slice(0,3),name: customer.name, phone: customer.phone, email: customer.email, address: property.address, city: property.city, country: property.country, repairType: input.service, visitMode: input.visitMode, preferredDate: input.preferredDate, message: input.message, customerConsent: false, status: "PENDING", customerToken, clientId: getClientIdForContact({ phone: customer.phone, email: customer.email }), customerId: scope.customerId, propertyId: property.id, requestedByPortalAccountId: account.id } });
     await prisma.auditEvent.create({ data: auditData("portal", account.id, "SERVICE_REQUEST_CREATED", "booking", booking.id, { visitMode: input.visitMode, organizationId: scope.organizationId ?? "" }) });

@@ -1,3 +1,4 @@
+import {packageTerms,localizedScope} from "../shared/service-prices";
 import { postTransactionalEmail } from "./transactional-email";
 import nodemailer from "nodemailer";
 import { setDefaultResultOrder } from "node:dns";
@@ -714,12 +715,27 @@ class EmailService {
     }
   }
 
-  async sendBillingNotice(to:string,noticeId:string,kind:string,number:string,cents:number,org:string,paymentPath?:string,guest=false){
+  async sendBillingNotice(to:string,noticeId:string,kind:string,number:string,cents:number,org:string,paymentPath?:string,guest=false,pack?:{code:string;scope:string},fr=false,awaitingVisit=false){
     if(!this.canSendEmail())return false;
     const url=getPublicBaseUrl()+"/portal"+(org?"?org="+encodeURIComponent(org):"")+"#portal-invoices";
     const amount="CAD "+(Math.abs(cents)/100).toFixed(2);
-    const title=kind==="Retry"?"Resume payment / Reprendre le paiement":kind==="Deposit"?"Deposit reminder / Rappel d’acompte":kind==="Receipt"?"Payment received / Paiement reçu":kind==="Refund"?"Refund recorded / Remboursement enregistré":kind==="Overdue"?"Invoice reminder / Rappel de facture":"Invoice issued / Facture émise";
     const pay=paymentPath?getPublicBaseUrl()+paymentPath:"";
+    if(pack&&(kind==="Receipt"||kind==="Retry")){
+      const t=(en:string,f:string)=>fr?f:en;
+      const received=kind==="Receipt";
+      const title=received?(pack.code==="advance"?t("Inspection deposit received","Acompte d’inspection reçu"):t("Payment received","Paiement reçu")):t("Payment incomplete","Paiement à terminer");
+      const message=card(getPublicBaseUrl(),{
+        title:title+" · "+amount,fr,amount,received,tag:received?t("RECEIPT","REÇU"):t("INVOICE","FACTURE"),contact:getBusinessEmail(),
+        copy:(received?t("Thank you for choosing FixMyDoor. Keep this receipt for your records.","Merci d’avoir choisi FixMyDoor. Conservez ce reçu."):t("Check your balance before paying on Stripe. If you’ve already paid, reply for help.","Vérifiez votre solde avant de payer sur Stripe. Si vous avez déjà payé, écrivez-nous."))+
+          (awaitingVisit?t(" We’ll confirm your appointment separately."," Nous confirmerons votre rendez-vous séparément."):""),
+        rows:[[t("Service","Service"),localizedScope(pack.scope,fr)],[t("What’s covered","Ce qui est inclus"),packageTerms(pack.code,fr)],[t("Invoice","Facture"),number]],
+        url:pay||url,button:received?t("View receipt","Voir le reçu"):t("Review and pay","Vérifier et payer"),
+        note:pay?t("Your private link is valid for 7 days.","Votre lien privé est valide pendant 7 jours."):undefined
+      });
+      return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title+" | "+amount,...message},"Service invoice");
+    }
+    const title=kind==="Retry"?"Resume payment / Reprendre le paiement":kind==="Deposit"?"Deposit reminder / Rappel d’acompte":kind==="Receipt"?"Payment received / Paiement reçu":kind==="Refund"?"Refund recorded / Remboursement enregistré":kind==="Overdue"?"Invoice reminder / Rappel de facture":"Invoice issued / Facture émise";
+
     const receipt=kind==="Receipt"||kind==="Refund";
     const summary=card(getPublicBaseUrl(),{
       title,tag:"FIXMYDOOR · "+amount,contact:getBusinessEmail(),

@@ -1,3 +1,4 @@
+import { invoicePackage,localizedScope,packageTerms } from "../shared/service-prices";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import type { Express } from "express";
@@ -195,7 +196,7 @@ export function registerPayments(app: Express) {
       const i = await prisma.invoice.findFirst({
         where: { id, status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] } },
         include: {
-          quote: { include: { depositRequest: true,booking:{select:{status:true}} } },
+          quote: { include: { depositRequest: true,booking:{select:{status:true,visitMode:true}} } },
           attempts: {
             where: { status: "PENDING" },
             select: { cents: true },
@@ -208,7 +209,10 @@ export function registerPayments(app: Express) {
       const rule = await prisma.auditEvent.findUnique({
         where: { id: "prepay-" + i.quoteId },
       });
+      const pack=invoicePackage(i,i.quote.booking?.visitMode==="REMOTE");
       res.json({
+        packageInfo:pack?[false,true].map(fr=>({scope:localizedScope(pack.scope,fr),terms:packageTerms(pack.code,fr)})):undefined,
+        awaitingVisit:i.quote.booking?.status==="PENDING",
         number: i.number,
         advance:i.createdBy==="booking-advance",
         total: i.totalCents,

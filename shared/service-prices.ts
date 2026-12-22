@@ -42,3 +42,16 @@ export function localizedScope(scope:string,fr=false){
  const parts=scope.split(" / ");
  return parts.length===2?parts[fr?1:0]:scope;
 }
+
+export function packageTerms(code:string,fr:boolean) {
+  if(code==="remote") return fr ? "Consultation vidéo uniquement. Les travaux sur place sont exclus." : "Video advice only. On-site work is separate.";
+  if(code==="advance") return fr ? "Nous déduirons cet acompte de la facture finale. Vous approuverez le devis avant les travaux." : "We’ll credit this deposit to your final invoice. You’ll approve the quote before repairs begin.";
+  return fr ? "La visite locale et la main-d’œuvre sont incluses. Les pièces, matériaux et travaux supplémentaires exigent votre accord et sont facturés séparément." : "Includes the local visit and labour. Parts, materials and extra work cost more and need your approval.";
+}
+
+export function invoicePackage(i:{createdBy:string;description:string},remote:boolean) {
+  if(!["fixed-service","booking-advance"].includes(i.createdBy))return;
+  const code=i.createdBy==="booking-advance"?"advance":remote?"remote":"visit";
+  const scope=i.description.replace(/ · (Member \/ Membre|Referral \/ Parrainage) −CA\$[0-9.]+$/,"");
+  return {code,scope};
+}

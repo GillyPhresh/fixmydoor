@@ -88,7 +88,7 @@ test("postal coverage check does not promise unapproved areas", async ({ page })
   await page.getByLabel("Service category").selectOption("MAINTENANCE");
   await page.getByRole("button", { name: "Check availability" }).click();
   await expect(page.getByRole("status")).toContainText(
-    "On-site availability is unconfirmed for this request."
+    "No technician is available here for this service."
   );
   expect(
     await page.evaluate(
@@ -98,13 +98,13 @@ test("postal coverage check does not promise unapproved areas", async ({ page })
   await page.screenshot({ path: "test-results/national-coverage-375.png", fullPage: true });
 });
 
-test("customer can submit a Canadian request outside active coverage as an enquiry", async ({
+test("outside Montréal, offer eligible video advice and prevent on-site submission", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/request-a-repair");
   await expect(page.getByRole("heading", { name: "Request a Repair" })).toBeVisible();
-  await page.getByRole("button", { name: "Door repair", exact: true }).click();
+  await page.locator(".fd-book-choices button").first().click();
   await page.getByRole("button", { name: /Continue to Details/ }).click();
   await page.locator('textarea[name="message"]').fill(
     "Synthetic browser request: door is sticking and needs an inspection."
@@ -116,35 +116,12 @@ test("customer can submit a Canadian request outside active coverage as an enqui
   await page.locator('input[name="serviceFsa"]').fill("V5K");
   await page.getByPlaceholder("Where is the service needed?").fill("Vancouver");
   await page.locator('input[name="country"]').fill("Canada");
-  await page.getByRole("button", { name: /Continue to Schedule/ }).click();
-  await page.getByRole("button", { name: /Continue to Your information/ }).click();
-  await page.getByPlaceholder("Your full name").fill("Synthetic Browser Customer");
-  await page.locator('input[name="phone"]').fill("6045550110");
-  await page.getByPlaceholder("your.email@example.com").fill(
-    `browser-customer-${Date.now()}@example.invalid`
-  );
-  await page.getByRole("button", { name: /Continue to Review/ }).click();
-  await page.getByRole("checkbox").check();
-
-  const responsePromise = page.waitForResponse(
-    response =>
-      response.url().endsWith("/api/bookings") &&
-      response.request().method() === "POST"
-  );
-  await page.getByRole("button", { name: "Send Request", exact: true }).click();
-  const response = await responsePromise;
-  expect(response.status()).toBe(201);
-  const result = await response.json();
-  expect(result.coverage).toBe("ENQUIRY");
-  await expect(page.getByRole("status")).toContainText(
-    "On-site coverage is unconfirmed. Your request is recorded as an enquiry."
-  );
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth + 1
-    )
-  ).toBe(true);
-  await page.screenshot({ path: "test-results/national-request-confirmation-375.png", fullPage: true });
+  await expect(page.getByText(/No technician is available/).first()).toBeVisible();
+  await expect(page.getByRole("button",{name:/Continue to Schedule/})).toBeDisabled();
+  await expect(page.getByPlaceholder("Where is the service needed?")).toBeVisible();
+  await page.getByRole("button",{name:/Switch to video advice/}).click();
+  await expect(page.getByPlaceholder("Where is the job located?")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/national-request-video-375.png", fullPage: true });
 });
 
 test("technician applications accept a Canadian service region and remain pending review", async ({

@@ -470,6 +470,7 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
   );
 
   const bookingBody = (overrides = {}) => ({
+    city:"Montréal",serviceProvince:"QC",serviceFsa:"H2X",
     name: "Synthetic Booking",
     phone: "5145550101",
     email: "synthetic@example.invalid",
@@ -482,6 +483,11 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     website: "",
     ...overrides,
   });
+  for(const overrides of [{city:"Toronto", serviceProvince:"ON",serviceFsa:"M5V"},{visitMode:"REMOTE",repairType:"door-installation"}]){
+    const blocked=await fetch(appUrl+"/api/bookings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(bookingBody(overrides))});
+    assert.equal(blocked.status,422);
+    assert.match((await blocked.json()).error,/No technician|on-site visit/);
+  }
   const noPhoto = await fetch(`${appUrl}/api/bookings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -505,6 +511,7 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     ).photos,
     null
   );
+  assert.equal((await prisma.booking.findUniqueOrThrow({where:{customerToken:noPhotoConfirmation.trackingUrl.split("/").at(-1)}})).staffAssigned,"Richard");
   const legacyToken = "legacy".padEnd(64, "a");
   await prisma.booking.create({
     data: {

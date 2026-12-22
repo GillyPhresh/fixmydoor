@@ -13,7 +13,7 @@ export async function verifyIntake(base,cookie){
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  };
  await page.goto(base+"/request-a-repair");
- await page.getByText("Book as a guest",{exact:true}).first().waitFor();
+ await page.locator(".fd-book-choices").first().waitFor();
  await check("guest");
  const i=cookie.indexOf("=");
  await ctx.addCookies([{name:cookie.slice(0,i),value:cookie.slice(i+1),url:base}]);

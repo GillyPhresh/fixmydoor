@@ -1,3 +1,5 @@
+import { emailService } from "../server/email.ts";
+import { standardRate } from "../shared/service-prices.ts";
 import { chromium } from "@playwright/test";
 import { bookingMail } from "../server/mail-design.ts";
 import { offerPreview } from "../server/offer-mail.ts";
@@ -40,6 +42,21 @@ try {
       assert.ok(hr >= 9 && hr < 19 && after - d >= 21600000);
     }
   const page = await browser.newPage();
+  const receipts = {};
+  for (const fr of [false,true]) {
+    const stub = {
+      canSendEmail:()=>true,
+      sendEmail:async msg=>{
+        receipts[fr?"recu":"receipt"]=msg.html.replace(/https?:\/\/[^/"]+\/email-/g,base+"/email-");
+        assert.match(msg.html,fr?/Montant reçu/:/Amount received/);
+        assert.match(msg.text,/159.00/);
+        assert.match(msg.text,/75 min/);
+        assert.doesNotMatch(msg.html,/Amount due|Montant à payer|Review and pay/);
+        return true;
+      }
+    };
+    await emailService.sendBillingNotice.call(stub,"demo@example.invalid","fixture","Receipt","INV-DEMO",15900,"","/api/pay-service#sample",true,standardRate("door-repair"),fr,true);
+  }
   await page.route("**/*", route =>
     route.request().url() === base + "/email-service-v1.jpg"
       ? route.fulfill({ path: "client/public/email-service-v1.jpg" })
@@ -50,16 +67,17 @@ try {
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     for (const [name, html] of Object.entries({
+      ...receipts,
       booking: bookingMail(
         b,
-        { kind: "full", cents: 15900 },
+        { kind: "full", ...standardRate("door-repair") },
         "new",
         base,
         address
       ).html,
       fr: bookingMail(
         { ...b, mailLanguage: "fr" },
-        { kind: "advance", cents: 4900 },
+        { kind: "advance", ...standardRate("advance") },
         "new",
         base,
         address
@@ -93,7 +111,7 @@ try {
         });
     }
   }
-  console.log("20 layouts and 72 local reminder times passed");
+  console.log("28 layouts and 72 local reminder times passed");
 } finally {
   await browser.close();
 }

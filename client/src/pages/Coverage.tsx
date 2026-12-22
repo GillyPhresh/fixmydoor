@@ -224,16 +224,10 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
           {state === "unavailable" && (
             <p>
               {local(
-                "On-site availability is unconfirmed for this request.",
-                "La disponibilité sur place reste à confirmer pour cette demande."
+                "No technician is available here for this service.",
+                "Aucun technicien disponible ici pour ce service."
               )}{" "}
-              <a href="/request-a-repair?visit=remote">
-                {local(
-                  "Request a remote consultation",
-                  "Demander une consultation à distance"
-                )}
-              </a>{" "}
-              ·{" "}
+
               <a href="/contact">
                 {local("Enquire about service", "Contacter notre équipe")}
               </a>

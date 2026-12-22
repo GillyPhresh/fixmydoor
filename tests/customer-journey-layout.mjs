@@ -16,6 +16,7 @@ const browser = await chromium.launch();
 const dir = process.env.MAIL_PREVIEW_DIR;
 try {
   const page = await browser.newPage({ serviceWorkers: "block" });
+  page.setDefaultTimeout(16000);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.addInitScript(() => {
@@ -43,6 +44,8 @@ try {
       return route.fulfill({
         json: {
           number: "INV-DEMO-0105",
+          packageInfo:[{scope:"One door · minor repairs up to 75 min",terms:"Includes the local visit and labour. Parts, materials and extra work cost more and need your approval."},{scope:"Une porte · réparations mineures, 75 min max.",terms:"La visite locale et la main-d’œuvre sont incluses. Les pièces, matériaux et travaux supplémentaires exigent votre accord et sont facturés séparément."}],
+          awaitingVisit:true,
           total: 15900,
           paid: paid ? 15900 : 0,
           due: paid ? 0 : 15900,
@@ -52,6 +55,7 @@ try {
         },
       });
     }
+    if(url.pathname==="/api/booking-offer")return route.fulfill({json:{rate:{code:"door-repair",cents:15900,scope:"One door · minor repairs up to 75 min",enabled:true}}});
     if (url.pathname === "/api/visit")
       return route.fulfill({
         json: {
@@ -99,11 +103,35 @@ try {
     await page.goto(base + "/request-a-repair");
     await page.locator(".fd-book-choices").first().waitFor({ timeout: 12000 });
     await inspect("request");
+    const next=async name=>page.getByRole("button",{name:new RegExp("Continue to "+name)}).click();
+    await page.locator(".fd-book-choices button").first().click();
+    await next("Details");
+    await page.locator('textarea[name="message"]').fill("My door is sticking.");
+    await next("Address");
+    await page.getByPlaceholder("Where is the job located?").fill("123 Sample Street");
+    await page.locator('[name="serviceProvince"]').selectOption("BC");
+    await page.locator('[name="serviceFsa"]').fill("V5K");
+    const city=page.getByPlaceholder("Where is the service needed?");
+    await city.fill("Vancouver");
+    await page.getByText(/No technician is available/).first().waitFor();
+    await inspect("unavailable");
+    await page.locator('[name="serviceProvince"]').selectOption("QC");
+    await page.locator('[name="serviceFsa"]').fill("H2X");
+    await city.fill("Montréal");
+    await next("Schedule");
+    await next("Your information");
+    await page.getByPlaceholder("Your full name").fill("Alex Sample");
+    await page.locator('input[name="phone"]').fill("5145550100");
+    await page.getByPlaceholder("your.email@example.com").fill("example@example.invalid");
+    await next("Review");
+    await page.getByText("Pay in full with Stripe").waitFor();
+    await inspect("review");
+    if(dir&&width===390)await page.locator(".fd-booking [aria-live=polite]").filter({hasText:"Total due today"}).last().screenshot({path:dir+"/before.png"});
     await page.goto(base + "/track/sample");
     await page
       .getByText(/Pay with Stripe/)
       .first()
-      .waitFor({ timeout: 10000 });
+      .waitFor({ timeout: 20000 });
     await inspect("tracking");
     await page.locator("header button").first().click();
     await page
@@ -129,10 +157,11 @@ try {
         { timeout: 3000 }
       );
     assert.equal(await page.locator("#buttons .main").count(), 0);
+    assert.match(await page.locator("#package").innerText(),/75 min/);
     await inspect("paid");
   }
   assert.deepEqual(errors, []);
-  console.log("24 customer layouts passed");
+  console.log("32 customer layouts passed");
 } finally {
   await browser.close();
   service.close();

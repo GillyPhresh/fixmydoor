@@ -1777,3 +1777,12 @@ dl.fd-review div {
   box-sizing: border-box;
   padding: 8%;
 }
+
+.fd-wizard .fd-booking form.fd-booking-fields{border:0;box-shadow:none;background:transparent;padding:0}
+.fd-wizard .fd-booking button[role="checkbox"]{min-width:24px;min-height:24px;width:24px;height:24px;border:2px solid #935422;padding:0;border-radius:6px}
+.fd-wizard .fd-booking button[role="checkbox"][data-state="checked"]{background:#96320b;color:white}
+.fd-wizard .fd-booking label{line-height:1.4}
+.fd-wizard .fd-booking [role="status"] button{padding:10px 0;text-align:left;font-weight:650;color:#952e09}
+.fd-wizard .fd-booking .btn-primary:disabled{box-shadow:none;opacity:.55}
+.fd-wizard .fd-booking dl.fd-review{border:1px solid #eadac8;border-radius:14px;overflow:hidden}
+.fd-wizard .fd-booking dl.fd-review div:last-child{border:0}

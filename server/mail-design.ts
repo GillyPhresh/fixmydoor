@@ -1,6 +1,6 @@
 import type { Booking } from "../shared/types";
 import { zoneFor } from "../shared/appointment";
-import { priceCode, rateName, localizedScope } from "../shared/service-prices";
+import { packageTerms,priceCode, rateName, localizedScope } from "../shared/service-prices";
 import { formatBookingDisplayId } from "../shared/booking-code";
 
 export type PaymentView = {
@@ -17,6 +17,7 @@ export type PaymentView = {
     | "processing";
   cents?: number;
   scope?: string;
+  code?: string;
 };
 export function escapeMail(v: unknown) {
   return String(v ?? "").replace(
@@ -65,6 +66,7 @@ export function card(
   base: string,
   o: {
     amount?: string;
+    received?: boolean;
     service?: string;
     title: string;
     tag: string;
@@ -114,7 +116,7 @@ ${o.service ? `<span style="color:#664127;font-size:15px">${e(o.service)}</span>
 <td width="40%" background="${e(base)}/email-service-v1.jpg" style="background-image:url('${e(base)}/email-service-v1.jpg');background-position:65% center;background-size:cover;background-repeat:no-repeat;border-left:4px solid #e7a139"></td>
 </tr></table></td></tr>
 <tr><td class="panel" style="padding:26px 30px">
-${amount ? `<p style="font-size:13px;color:#795439;margin:0 0 2px">${tr("Amount due", "Montant à payer")}</p><strong style="font-size:30px;letter-spacing:-1px">${e(amount)}</strong>` : ""}
+${amount ? `<p style="font-size:13px;color:#795439;margin:0 0 2px">${o.received?tr("Amount received","Montant reçu"):tr("Amount due", "Montant à payer")}</p><strong style="font-size:30px;letter-spacing:-1px">${e(amount)}</strong>` : ""}
 <p style="margin:${amount ? "10px" : "0"} 0 16px;line-height:1.55">${detail(o.copy)}</p>
 ${cta}
 ${o.note ? `<p style="font-size:13px;color:#705543;line-height:1.45;text-align:center;margin:10px 0 0">${e(o.note)}</p>` : ""}
@@ -263,6 +265,7 @@ export function bookingMail(
   const rows: Row[] = [
     [t("Payment", "Paiement"), admin ? payment : undefined],
     [t("Scope", "Travaux"), p.scope && localizedScope(p.scope,fr)],
+    [t("What’s covered","Ce qui est inclus"),p.code&&packageTerms(p.code,fr)],
     [t("Status", "État"), status],
     [t("Appointment", "Rendez-vous"), admin ? when : undefined],
     [

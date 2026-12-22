@@ -666,7 +666,10 @@ test("customer, organization, technician, AI and membership portal workflows enf
       const fixedPath=(await request("buy",{token:fixedToken,rate:price})).data.pay;
       const balance=(await call("/api/pay-service",{method:"POST",body:{token:fixedPath.split("#")[1]}})).data;
       assert.equal(balance.due,12500);
-      assert.deepEqual(await mailPayment(priced.id),{kind:"full",cents:12500});
+      assert.deepEqual(await mailPayment(priced.id),{kind:"full",cents:12500,code:"visit",scope:price.scope});
+      assert.equal(balance.packageInfo[0].scope,"Adjust door hinges");
+      assert.equal(balance.packageInfo[1].scope,"Ajuster les charnières");
+      assert.match(balance.packageInfo[0].terms,/labour/);
       assert.equal(balance.deposit,null);
       const order=await prisma.invoice.findFirstOrThrow({where:{quote:{bookingId:priced.id}}});
       const recovery=await prisma.billingNotice.findUniqueOrThrow({where:{id:"auto-"+order.id+"-0"}});
