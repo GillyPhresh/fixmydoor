@@ -8,13 +8,47 @@ export function connectKey() {
     ? key
     : undefined;
 }
+// Only a dedicated platform key may initiate hosted onboarding. All status probes use GET.
+export async function inspectPlatform(key=connectKey(), read=stripe) {
+  if (!key) return "missing";
+  try {
+    const p=await read(key,"account");
+    if(p.id!=="acct_1Uf1Np0ejcQw6HhB"||p.country!=="CA"||p.default_currency!=="cad") return "mismatch";
+    if(!p.payouts_enabled||!p.charges_enabled)return "restricted";
+    const lists=await Promise.all(["accounts?limit=1","transfers?limit=1"].map(path=>read(key,path)));
+    return lists.every(l=>l.object==="list"&&Array.isArray(l.data))?"verified":"unavailable";
+  }catch{return "unavailable"}
+}
+export function destinationState(a:any,tech:string,id:string){
+  if(!/^acct_[a-zA-Z0-9]+$/.test(id)||a?.id!==id||a.country!=="CA"||a.type!=="express"||a.metadata?.technician!==tech)throw Error("Account mismatch");
+  if(a.requirements?.currently_due?.length||a.requirements?.past_due?.length)return "action";
+  if(a.requirements?.disabled_reason||!a.details_submitted||a.capabilities?.transfers!=="active"||!a.payouts_enabled)return "pending";
+  return "ready";
+}
+async function linkedAccount(tech:string){
+ const row=await prisma.auditEvent.findUnique({where:{id:"connect-"+tech}});
+ if(!row)return;
+ const id=JSON.parse(row.metadata).account;
+ if(row.entityType!=="ConnectAccount"||row.entityId!==tech||!/^acct_[a-zA-Z0-9]+$/.test(id))throw Error("Check account");
+ return String(id);
+}
+export async function technicianState(tech:string,key=connectKey()){
+ if(!key)return "missing";
+ try{
+  if(await inspectPlatform(key)!=="verified")return "unavailable";
+  const id=await linkedAccount(tech);
+  if(!id)return "start";
+  return destinationState(await stripe(key,"accounts/"+id),tech,id);
+ }catch{return "unavailable"}
+}
 export async function connectAccount(key: string, tech: string) {
-  const platform = await stripe(key, "account");
-  if (platform.id !== "acct_1Uf1Np0ejcQw6HhB" || !platform.payouts_enabled)
-    throw Error("Check platform");
+  if(await inspectPlatform(key)!=="verified")throw Error("Check platform");
   const id = "connect-" + tech;
-  const previous = await prisma.auditEvent.findUnique({ where: { id } });
-  if (previous) return JSON.parse(previous.metadata).account as string;
+  const previous=await linkedAccount(tech);
+  if(previous){
+    destinationState(await stripe(key,"accounts/"+previous),tech,previous);
+    return previous;
+  }
   const account = await stripe(
     key,
     "accounts",
@@ -31,6 +65,7 @@ export async function connectAccount(key: string, tech: string) {
     account.metadata.technician !== tech
   )
     throw Error("Account mismatch");
+  destinationState(account,tech,account.id);
   await prisma.auditEvent.create({
     data: {
       id,

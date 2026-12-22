@@ -1,6 +1,6 @@
 import {policy} from "./benefits";
 import {registerReceipts} from "./receipts";
-import { connectKey, transferMatches } from "./connect";
+import { connectKey, transferMatches, inspectPlatform, destinationState } from "./connect";
 import { stripe } from "./memberships";
 export function eligibleLabour(lines: string, subtotal: number) {
   try {
@@ -303,8 +303,9 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
       const link=await prisma.auditEvent.findUniqueOrThrow({where:{id:"connect-"+row.technicianId}});
       const account=JSON.parse(link.metadata).account;
       if(!/^acct_[A-Za-z0-9]+$/.test(account))throw Error();
+      if(await inspectPlatform(key)!=="verified")throw Error();
       const destination=await stripe(key,"accounts/"+account);
-      if(destination.id!==account||destination.metadata?.technician!==row.technicianId||destination.capabilities?.transfers!=="active"||!destination.payouts_enabled)throw Error();
+      if(destinationState(destination,row.technicianId!,account)!=="ready")throw Error();
       const list=await stripe(key,"transfers?limit=100&destination="+account);
       const matches=list.data.filter((t:unknown)=>transferMatches(t,account,row.job,row.approved!.technician));
       if(matches.length!==1)throw Error();
@@ -326,6 +327,7 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
     }
     try {
       const { transfer, id } = input.data;
+      if(await inspectPlatform(key)!=="verified")throw Error();
       const result = await stripe(key, "transfers/" + transfer);
       await prisma.$transaction(async db => {
         const [row] = await records(db, id);

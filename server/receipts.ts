@@ -3,7 +3,7 @@ import {prisma} from "./prisma";
 import {z} from "zod";
 import {stripe,billingConfig} from "./memberships";
 import {liveStripe} from "./stripe-test-config";
-import {connectKey} from "./connect";
+import {connectKey,inspectPlatform} from "./connect";
 import {policy,settings} from "./benefits";
 
 export function chargeFee(c:any,amount:number,refund:number){
@@ -30,6 +30,17 @@ async function receipts(){
 }
 export function registerReceipts(app:Express,auth:RequestHandler){
  const path="/api/admin/earnings/benefits";
+ app.get(path+"/connect",auth,async(_,res,next)=>{
+   try{
+    const [platform,approved,links]=await Promise.all([
+      inspectPlatform(),
+      prisma.technician.findMany({where:{status:"APPROVED"},select:{id:true}}),
+      prisma.auditEvent.findMany({where:{entityType:"ConnectAccount"},select:{entityId:true}})
+    ]);
+    const linked=new Set(links.map(l=>l.entityId));
+    res.set("Cache-Control","private,no-store").json({platform,approved:approved.length,linked:approved.filter(t=>linked.has(t.id)).length});
+   }catch(e){next(e)}
+ });
  app.get(path,auth,async(_,res,next)=>{
    try{
     const {missing,...summary}=await receipts();

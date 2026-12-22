@@ -4,6 +4,7 @@ type Rules={revision:string;commission:number;credit:number;limit:number};
 type Report={rules:Rules;connect:boolean;summary:{gross:number;refunds:number;net:number;processing:number;pending:number;count:number}};
 const url="/api/admin/earnings/benefits";
 export function BenefitPanel({fr,reload,rev}:{fr:boolean;reload:()=>void;rev:number}){
+ const [status,show]=useState<{platform:string;approved:number;linked:number}>();
  const [info,set]=useState<Report>(),[busy,lock]=useState(false),[note,say]=useState("");
  const t=(a:string,b:string)=>fr?b:a;
  const money=(n:number)=>(n/100).toLocaleString(fr?"fr-CA":"en-CA",{currency:"CAD",style:"currency"});
@@ -27,7 +28,12 @@ export function BenefitPanel({fr,reload,rev}:{fr:boolean;reload:()=>void;rev:num
   </dl>
   <p>{t("Net includes fee-verified charges only, before technician shares and account-level adjustments.","Net des paiements vérifiés, avant parts des techniciens et ajustements du compte.")}</p>
   {s.pending>0&&<p role="status">{s.pending} {t("awaiting fee verification","en attente de vérification")} <button disabled={busy} onClick={()=>update()}>{t("Check fees","Vérifier les frais")}</button></p>}
-  <p className="my-3 font-semibold">Stripe Connect · {info.connect?t("Verify transfers per job","Vérifiez les transferts par travail"):t("Setup required","Configuration requise")}</p>
+  <div className="my-3 rounded-xl border p-3">
+   <b>Stripe Connect</b>
+   <p role="status">{!info.connect?t("Production setup required","Configuration requise en production"):status?.platform==="verified"?t("Platform and read permissions verified","Plateforme et accès en lecture vérifiés"):status?t("Check the platform, payout eligibility and restricted key permissions.","Vérifiez la plateforme, les versements et les droits de la clé restreinte."):t("Check access before onboarding.","Vérifiez les accès avant l’inscription.")}</p>
+   {status&&<p>{status.linked} / {status.approved} {t("approved technicians linked. Each technician must complete Stripe verification.","techniciens approuvés liés. Chaque technicien doit terminer la vérification Stripe.")}</p>}
+   <button type="button" disabled={busy} onClick={async()=>{lock(true);show(undefined);say("");try{show((await axios.get(url+"/connect",{timeout:28000})).data)}catch{say(t("Unable to check Stripe","Vérification Stripe impossible"))}finally{lock(false)}}}>{t("Check Connect access","Vérifier les accès Connect")}</button>
+  </div>
   <details>
    <summary className="cursor-pointer py-3 font-semibold">{t("Commission and referral rules","Commission et parrainage")}</summary>
    <form key={r.revision} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void update({revision:r.revision,commission:Number(f.get("commission")),credit:Math.round(Number(f.get("credit"))*100),limit:Math.round(Number(f.get("limit"))*100)})}}>

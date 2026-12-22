@@ -136,6 +136,19 @@ function Card({ title, children, action, id }: { title: string; children: ReactN
   return <section className="portal-card" id={id}><div className="portal-card-head"><h2>{title}</h2>{action}</div>{children}</section>;
 }
 
+function StripeReadiness({fr}:{fr:boolean}){
+ const [state,set]=useState("loading");
+ useEffect(()=>{const abort=new AbortController();axios.get("/api/portal/connect/status",{signal:abort.signal,timeout:40000}).then(r=>set(r.data.state)).catch(()=>{if(!abort.signal.aborted)set("unavailable")});return()=>abort.abort()},[]);
+ const messages:Record<string,string[]>={
+  loading:["Checking Stripe…","Vérification Stripe…"],
+  ready:["Stripe verification complete. Transfers and payouts enabled.","Vérification Stripe terminée. Transferts et versements activés."],
+  pending:["Stripe verification pending.","Vérification Stripe en attente."],
+  action:["Continue with Stripe to complete your details.","Complétez vos renseignements sur Stripe."],
+  start:["Use Stripe to securely enter your bank details.","Saisissez vos coordonnées bancaires directement sur Stripe."],
+  unavailable:["Stripe status unavailable. Contact management.","État Stripe indisponible. Contactez la direction."]
+ };
+ return <p role="status">{(messages[state]??messages.unavailable)[fr?1:0]}</p>
+}
 export default function Portal() {
   const [searchTerm, setSearchTerm] = useState("");
   const [location, setLocation] = useLocation();
@@ -562,6 +575,7 @@ export default function Portal() {
         </Card>
         <Card id="portal-statement" title={locale==="fr"?"Relevé des gains":"Earnings statement"}>
           <p>{locale==="fr"?"Parts approuvées en CAD, avant versement.":"Approved CAD shares. Payouts are tracked separately."}</p>
+          {dashboard.connectReady&&<StripeReadiness fr={locale==="fr"}/>}
           {dashboard.connectReady&&<button className="portal-primary" disabled={busy} onClick={async()=>{
  if(!confirm(locale==="fr"?"Continuer vers Stripe pour configurer les versements ?":"Continue to Stripe to set up payouts?"))return;
  setBusy(true);try{const r=await axios.post("/api/portal/connect/onboard",{confirmed:true});window.location.assign(r.data.url)}catch{alert(locale==="fr"?"Stripe indisponible":"Stripe unavailable")}finally{setBusy(false)}

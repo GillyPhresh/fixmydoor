@@ -5,7 +5,7 @@ import {registerClient} from "./client-alerts";
 import {retryClientEmail,live,validEndpoint} from "./booking-alerts";
 import {defaultStaff} from "./montreal";
 import {ready as paymentReady,startPayment} from "./service-pay";
-import {connectKey,onboard} from "./connect";
+import {connectKey,onboard,technicianState} from "./connect";
 import {billingConfig,catalogue,selection,preflight,reserve,manage,launch,returnUrl,stripe} from "./memberships";
 import {technicianStatement} from "./earnings";
 import {alertManagers} from "./booking-alerts";
@@ -533,6 +533,11 @@ export function registerPortal(
     res.json({ referral:account.kind==="CUSTOMER"?"FMD-"+tokenHash("referral:"+scope.customerId).slice(0,12).toUpperCase():undefined, receipts:receipts.map(r=>r.entityId),kind: account.kind, scope, customer, properties, bookings, quotations: quotations.map(({ invoice, ...quote }) => ({ ...quote, testCheckoutAvailable: Boolean(isStagingMode && stripeTestWebhookSecret() && /^(?:sk|rk)_test_[a-zA-Z0-9]+$/.test(process.env.FMD_STRIPE_TEST_SECRET_KEY ?? "") && ["CUSTOMER", "ORG_ADMIN", "BILLING"].includes(scope.role) && quote.status === "ACCEPTED" && quote.currency === "CAD" && quote.depositRequest && quote.depositRequest.amountCents >= 50 && quote.depositRequest.dueOn >= new Date().toISOString().slice(0, 10) && invoice?.status === "ISSUED" && invoice.paidCents === 0) })), invoices: invoices.map(({quote,attempts,...i}) => ({ ...i, ...(liveStripe() && payable(i,scope.role)?{pendingCents:attempts[0]?.cents,depositCents:!i.paidCents && quote.status==="ACCEPTED" && quote.depositRequest && quote.depositRequest.dueOn>=new Date().toISOString().slice(0,10) ? quote.depositRequest.amountCents:undefined}:{}), payments: i.issuedAt && ["ISSUED", "PARTIALLY_PAID", "PAID"].includes(i.status) ? i.payments : [], balanceCents: Math.max(0, i.totalCents - i.paidCents), onlinePaymentAvailable: Boolean(liveStripe() && !isStagingMode && payable(i,scope.role)) })), jobs, agreements, communicationPreferences: currentConsent, memberships: account.organizationMemberships.map(m => ({ id: m.organization.id, name: m.organization.name, role: m.role })) });
   }));
 
+  portal.get("/connect/status",rateLimit({windowMs:60000,max:12,standardHeaders:true,legacyHeaders:false}),safeRoute(async(req,res)=>{
+    const a=await accountFor(req);
+    deny(a?.kind==="TECHNICIAN"&&a.technician?.status==="APPROVED"&&a.technicianId,"Technician approval required");
+    res.set("Cache-Control","private,no-store").json({state:await technicianState(a.technicianId)});
+  }));
   portal.post("/connect/onboard",authLimit,safeRoute(async(req,res)=>{
     const a=await accountFor(req),key=connectKey();
     deny(key&&a?.kind==="TECHNICIAN"&&a.technician?.status==="APPROVED"&&a.technicianId&&req.is("application/json")&&req.body?.confirmed===true,"Onboarding unavailable");

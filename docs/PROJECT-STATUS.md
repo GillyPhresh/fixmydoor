@@ -1,5 +1,12 @@
 # Engineering status
 
+## Stripe Connect readiness
+
+The management earnings page checks platform identity, Canadian currency, platform charges and payouts, and read access to connected accounts and transfers. It counts linked approved technicians separately. It cannot certify write access or successful payouts. Approved technicians can review their own verification on the earnings statement. Express accounts must match the stored technician ID, country and account ID. The read-only checks never register accounts or initiate funds movement.
+
+Owner activation requires the Stripe platform profile and a dedicated restricted live key in the production fixmydoorservices service only. Use FMD_CONNECT_KEY as a raw value, with platform account read, connected accounts read/write, account links write and transfers read. No payout or transfer writes. Do not replace payment or subscription keys. Only an approved technician may request a hosted onboarding link. Verify a linked account through that technician's portal. Complete onboarding privately with Stripe. Readiness and transfer reconciliation do not send funds or verify bank arrival. To disable the integration, remove only the Connect variable and redeploy.
+
+
 ## Payments and rewards automation
 
 - /admin?tab=earnings shows service receipts and paid subscription invoices in CAD. Net includes only verified Stripe charge balance transactions, after recorded service refunds and original charge fees. It excludes separate Billing fees, disputes, payouts, subscription refunds and other balance adjustments. Review Stripe for settlement totals. Every 15 minutes the worker retries missing fee data, eight records at a time. On access denial, review restricted key read permissions for Payment Intents, Charges and Balance Transactions, plus Invoices for billing. Never expose credentials to the client.

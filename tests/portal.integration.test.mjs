@@ -1188,6 +1188,10 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal((await call(route,{cookie:customerCookie})).status,401);
     const rules=(await call(route,{staff:true})).data.rules;
     assert.equal(rules.commission,20);
+    assert.equal((await call(route+"/connect",{cookie:customerCookie})).status,401);
+    assert.equal((await call(route+"/connect",{staff:true})).data.platform,"missing");
+    assert.equal((await call("/api/portal/connect/status",{cookie:customerCookie})).status,409);
+    assert.equal((await call("/api/portal/connect/status",{cookie:techCookie})).data.state,"missing");
     const update=body=>call(route,{staff:true,method:"POST",body});
     assert.equal((await update({...rules,credit:-1})).status,400);
     assert.equal((await update({...rules,credit:1500})).status,204);

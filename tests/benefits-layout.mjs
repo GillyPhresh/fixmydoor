@@ -24,9 +24,11 @@ try{
    const url=new URL(route.request().url());
    if(url.origin!==base)return route.abort();
    if(!url.pathname.startsWith("/api/"))return route.continue();
-   return route.fulfill({json:url.pathname==="/api/auth/status"?{manager:{name:"Demo Manager",title:"CEO"}}:url.pathname.endsWith("/benefits")?{rules:{revision:"initial",credit:1000,limit:1000,commission:20},summary:{gross:15900,refunds:0,net:15400,processing:500,pending:0,count:1},connect:false}:[]});
+   return route.fulfill({json:url.pathname==="/api/auth/status"?{manager:{name:"Demo Manager",title:"CEO"}}:url.pathname.endsWith("/benefits/connect")?{platform:"missing",approved:0,linked:0}:url.pathname.endsWith("/benefits")?{rules:{revision:"initial",credit:1000,limit:1000,commission:20},summary:{gross:15900,refunds:0,net:15400,processing:500,pending:0,count:1},connect:false}:[]});
  });
  await page.goto(base+"/admin?tab=earnings");
+ await page.getByRole("button",{name:"Check Connect access"}).click({timeout:15000});
+ await page.getByText(/0 \/ 0 approved technicians linked/).waitFor({timeout:5000});
  const panel=page.locator("section").filter({has:page.locator("summary")}).last();
  await page.locator("summary").first().click({timeout:12000});
  for(const width of [320,390,768,1440]){
