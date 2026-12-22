@@ -21,3 +21,9 @@ Before activating, review the signup disclosure and public contact information w
 The launch limit is 50 claims in a rolling 24 hours. Each recipient has a one-time reservation including known Gmail aliases. Cancellations, failed sends and expired reservations stay reserved. No automatic resend after a provider error. Check provider logs for uncertain outcomes. Provider acceptance does not establish delivery or inbox placement. Addresses shared across unrelated accounts or aliases can represent the same person. The dashboard shows the latest 200 eligible contacts. This is a limited rollout, not a bulk campaign infrastructure.
 
 Source: https://open.canada.ca/data/en/dataset/6abd20d4-7a1c-4b38-baa2-9525d0bb2fd2 . Contains information licensed under the Open Government Licence – Canada.
+
+## Local leads
+
+Choose a province and source in Local leads. Pending requests and new technician applications are limited to the newest 200 per list across Canada before filtering. Respond to those specific requests in their own workflows. The Job Bank link opens an external employer tool for recruitment. It does not import applicant profiles.
+
+The production worker checks an allowlist of supplier websites once per 24 hours per running process. Restarting resets the cache. A match means registration language appeared on the page. Check the source for actual demand, vendor requirements, service location and submission instructions. National networks appear in every region. Offer on-site work only where dispatch is available. Review opt-in drafts carries the region into the separate marketing audience. Directory entries, requests and job applications never grant marketing permission.

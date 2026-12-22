@@ -24,6 +24,7 @@ test("outreach requires management and rejects approval while paused",async()=>{
  try{
  const url="http://127.0.0.1:"+s.address().port+"/api/admin/outreach";
  assert.equal((await fetch(url)).status,401);
+ assert.equal((await fetch(url+"/market")).status,401);
  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",authorization:"demo"},body:JSON.stringify({action:"approve",targets:[{key:"a".repeat(64),revision:"test"}]})});
  assert.equal(res.status,409);
  }finally{s.close()}

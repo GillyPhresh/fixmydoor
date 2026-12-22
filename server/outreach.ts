@@ -6,6 +6,7 @@ import { isStagingMode } from "./staging";
 import { zoneFor } from "../shared/appointment";
 import { provinces } from "../shared/regions";
 import { card, escapeMail } from "./mail-design";
+import { market, scan } from "./market";
 import { signals } from "./tenders";
 import rateLimit from "express-rate-limit";
 
@@ -356,6 +357,12 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
     res.set("Cache-Control", "private, no-store");
     next();
   });
+  app.get(route+"/market",async (_,res)=>{
+    try{
+      if(!isStagingMode && process.env.NODE_ENV==="production") void scan();
+      res.json(await market());
+    }catch{res.sendStatus(503)}
+  });
   app.get(route+"/alerts",(_,res)=>{
     const feed=signals();
     res.json({ids:feed.failed?[]:feed.rows.map(r=>r.id),loading:feed.loading});
@@ -477,6 +484,7 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
   if (process.env.NODE_ENV === "production" && !isStagingMode) {
     setInterval(() => {
       signals();
+      void scan();
       void tick().catch(() => console.warn("Outreach check failed"));
     }, 60000).unref();
   }

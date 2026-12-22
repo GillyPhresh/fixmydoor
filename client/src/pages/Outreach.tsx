@@ -8,6 +8,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import "./outreach.css";
+import Market from "./Market";
 type Draft = {
   title: string;
   body: string;
@@ -55,7 +56,7 @@ type Board = {
 export default function Outreach({ fr }: { fr: boolean }) {
   const t = (a: string, b: string) => (fr ? b : a);
   const [data, set] = useState<Board>(),
-    [page, tab] = useState(0),
+    [page, tab] = useState(3), [area,setArea]=useState(""),
     [filter, search] = useState(""),
     [fit, choose] = useState(""),
     [error, say] = useState(""),
@@ -107,7 +108,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
   const notices = data?.feed.rows || [],
     unread = notices.filter(n => !seen.includes(n.id));
   const people =
-    data?.people.filter(p => p.topic === topic && p.draft.fr === fr) || [];
+    data?.people.filter(p => p.topic === topic && p.draft.fr === fr && (!area||p.province===area)) || [];
   const targets = people.filter(p => selected.includes(p.revision));
   async function act(
     action: string,
@@ -177,7 +178,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
         {[
           t("Tenders", "Appels"),
           t("Drafts", "Brouillons"),
-          t("Schedule", "Envois"),
+          t("Schedule", "Envois"), t("Local leads","Pistes"),
         ].map((name, i) => (
           <button key={name} aria-pressed={page === i} onClick={() => tab(i)}>
             {name}
@@ -195,6 +196,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
       {!data && !error && (
         <p>{t("Checking opportunities…", "Recherche en cours…")}</p>
       )}
+      {page===3 && <Market fr={fr} area={area} setArea={v=>{setArea(v);pick([])}} review={v=>{select(v);pick([]);tab(1)}}/>}
       {data && page === 0 && (
         <>
           <h2>
@@ -353,6 +355,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
               </option>
             ))}
           </select>
+          {area&&<button onClick={()=>{setArea("");pick([])}}>{area} · {t("Clear region","Effacer la région")} ×</button>}
           {sample && (
             <article>
               <small>{t("Sample · Québec", "Exemple · Québec")}</small>
