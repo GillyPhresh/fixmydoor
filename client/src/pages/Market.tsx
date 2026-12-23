@@ -2,7 +2,10 @@ import Discovery from "./Discovery";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Search, MapPin } from "lucide-react";
 import { provinces, jurisdictionNames } from "../../../shared/regions";
+import { LeadReply, Enquiry, type DraftReply } from "./LeadReply";
 type Entry = {
+  id?: string;
+  reply?: DraftReply;
   name: string;
   province: string;
   city: string;
@@ -14,6 +17,7 @@ type Entry = {
   rank: number;
 };
 type Results = {
+  canReply: boolean;
   scanning: boolean;
   directory: Array<{
     name: string;
@@ -27,6 +31,7 @@ type Results = {
     fr: string;
   }>;
   leads: Array<{
+    reply?: DraftReply;
     id: string;
     kind: string;
     name: string;
@@ -50,6 +55,7 @@ export default function Market({
   const t = (en: string, frText: string) => (fr ? frText : en);
   const [data, set] = useState<Results>(),
     [kind, choose] = useState(""),
+    [stage, filterStage] = useState(""),
     [query, search] = useState(""),
     [error, fail] = useState(false),
     [retry, bump] = useState(0);
@@ -94,7 +100,7 @@ export default function Market({
     });
   const norm = (s: string) =>
     s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const entries: Entry[] = [
+  const all: Entry[] = [
     ...(data?.leads || []).map(l => ({
       ...l,
       city: l.city || "",
@@ -123,13 +129,22 @@ export default function Market({
       label: t("Visit supplier page", "Voir la page fournisseur"),
       rank: (d.province === "CA" ? 4 : 1) + (d.state === "matched" ? 0 : 1),
     })),
-  ]
+  ];
+  const entries = all
+    .filter(e => !stage || e.reply?.status === stage)
     .filter(
       e =>
         (!kind || kind === e.kind) &&
         (!area || e.province === area || e.province === "CA") &&
         norm(
-          [e.name, e.city, e.detail, e.province, labels[e.kind]].join(" ")
+          [
+            e.name,
+            e.reply?.email,
+            e.city,
+            e.detail,
+            e.province,
+            labels[e.kind],
+          ].join(" ")
         ).includes(norm(query.trim()))
     )
     .sort((a, b) => a.rank - b.rank);
@@ -139,6 +154,25 @@ export default function Market({
         <MapPin />
         {t("Local opportunities", "Occasions locales")}
       </h2>
+      <div className="reply-tabs">
+        {["", "READY", "ACCEPTED", "REVIEW"].map((v, n) => (
+          <button
+            key={v}
+            aria-pressed={stage === v}
+            onClick={() => filterStage(v)}
+          >
+            {
+              [
+                t("All", "Tout"),
+                t("To reply", "À traiter"),
+                t("Sent", "Envoyé"),
+                t("Check", "À vérifier"),
+              ][n]
+            }{" "}
+            <b>{all.filter(e => !v || e.reply?.status === v).length}</b>
+          </button>
+        ))}
+      </div>
       <div className="reach-tools market-tools">
         <select
           aria-label={t("Province or territory", "Province ou territoire")}
@@ -178,7 +212,12 @@ export default function Market({
           />
         </label>
       </div>
-      <Discovery fr={fr} area={area}/>
+      <details className="source-tools">
+        <summary>
+          {t("Listing search & imports", "Recherche et importations")}
+        </summary>
+        <Discovery fr={fr} area={area} />
+      </details>
       {kind === "application" && (
         <article>
           <h3>{t("Find local candidates", "Trouver des candidats")}</h3>
@@ -197,7 +236,7 @@ export default function Market({
           </a>
         </article>
       )}
-      <div className="reach-note">
+      <details className="reach-note"><summary>{t('Supplier checks & campaigns','Fournisseurs et campagnes')}</summary>
         {t(
           "Supplier pages are checked daily for registration language. Confirm local coverage and demand directly. Only opted-in contacts appear in drafts.",
           "Vérification quotidienne des mentions d’inscription. Confirmez les besoins et la couverture locale. Seuls les abonnés figurent dans les brouillons."
@@ -216,7 +255,7 @@ export default function Market({
         >
           {t("Review opt-in drafts", "Vérifier les brouillons")} {area}
         </button>
-      </div>
+      </details>
       {error ? (
         <button onClick={() => bump(n => n + 1)}>
           {t("Unable to load. Retry", "Erreur. Réessayer")}
@@ -234,9 +273,9 @@ export default function Market({
                   "200 derniers par liste interne et pages fournisseurs"
                 )}
           </p>
-          <div className="reach-grid">
+          {!entries.length&&<p>{t("No matching leads. Try another filter.","Aucune piste. Essayez un autre filtre.")}</p>}<div className="reach-grid">
             {entries.map(e => (
-              <article key={e.href + e.name}>
+              <article key={e.id || e.href}>
                 <small>
                   {labels[e.kind]} ·{" "}
                   {e.province === "CA" ? t("National", "National") : e.province}
@@ -245,6 +284,18 @@ export default function Market({
                 <strong>{e.city}</strong>
                 <p>{e.detail}</p>
                 <small>{e.stamp}</small>
+                {e.id ? (
+                  <LeadReply
+                    key={e.reply?.revision}
+                    id={e.id}
+                    draft={e.reply}
+                    kind={e.kind}
+                    fr={fr}
+                    enabled={data.canReply}
+                  />
+                ) : (
+                  <Enquiry fr={fr} name={e.name} />
+                )}
                 <a
                   href={e.href}
                   target={e.rank ? "_blank" : undefined}

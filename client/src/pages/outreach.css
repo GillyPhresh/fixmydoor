@@ -33,3 +33,15 @@
 .discovery-links{display:flex;flex-wrap:wrap;gap:0 16px}
 .discovery-links a{padding:12px 0;text-decoration:underline}
 .reach .discovery .reach-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.reach .reply-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+.cm-shell .reach .reply-tabs button{padding:6px;gap:6px;flex-wrap:wrap;font-size:14px}
+.reach .reach-grid{align-items:start}
+.reach .reply-box{margin:14px 0;padding:12px;background:#fff9ee;border:1px solid #e9d8c6;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.reply-box strong{font-size:14px}.reply-box svg{display:inline;vertical-align:middle}
+.reach .reply-box summary,.reach .source-tools summary,.reach .reach-note summary{cursor:pointer;min-height:44px;padding:10px 0;color:#833408;font-weight:650}
+.cm-shell .reach .reply-box button,.cm-shell .reach button.reply-action{display:flex;gap:8px;width:100%;margin-top:10px}
+.cm-shell .reach button.reply-action{background:#a93508;color:white}
+.cm-shell .reach details.reach-note{padding:0 12px;margin:5px 0}
+.reach .reply-box [role=status]:not(:empty){font-size:14px;font-weight:600}
+.reach .reply-box :focus-visible{outline:3px solid #b54800;outline-offset:3px}
+@media(max-width:540px){.reach .reply-tabs{grid-template-columns:1fr 1fr}.cm-shell .reach nav{grid-template-columns:repeat(4,minmax(0,1fr))}.cm-shell .reach nav button{font-size:12px}.reach .reach-head{padding:14px;margin-top:6px}.reach .reach-head h1{font-size:24px;margin:4px 0}.reach .reach-head small{display:none}.reach select{font-size:16px}.reach .market-tools{gap:6px;margin:8px 0}.reach .reply-box{padding:10px}}

@@ -1,5 +1,6 @@
 import {Choice} from "@/components/Choices";
 import {provinces} from "../../../shared/regions";
+import {Enquiry} from "./LeadReply";
 import Outreach from "./Outreach";
 import { useEffect, useState } from "react";
 import { useDesignLanguage } from "@/components/language";
@@ -132,7 +133,7 @@ export default function Opportunities() {
                 </p>
                 <p>{x.readiness==="LOCAL_CAPACITY" ? local("Local capacity verified · review bid requirements","Capacité locale vérifiée · examiner les exigences") : x.readiness==="EXPANSION" ? local("Regional coverage or recruitment needed","Couverture régionale ou recrutement nécessaire") : local("Service scope requires review","Périmètre du service à vérifier")}</p>
                 <p>{x.signal}</p><p>{[x.businessPhone,x.businessEmail].filter(Boolean).join(" · ")}</p>
-                <small>{x.source}</small>
+                <small>{x.source}</small><Enquiry fr={language==="fr"} name={x.name}/>
               </article>
             ))}
           </>

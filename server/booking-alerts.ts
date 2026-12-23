@@ -52,10 +52,14 @@ export async function financeAlert(kind:"paid"|"unpaid"){
 const devices=await prisma.managementDevice.findMany();
 return (await Promise.all(devices.map(d=>deliver(d,undefined,undefined,kind).catch(()=>false)))).some(Boolean);
 }
+export async function managementPush(update:{title:string;fr:string;url:string}){
+ const devices=await prisma.managementDevice.findMany();
+ await Promise.allSettled(devices.map(d=>deliver(d,undefined,undefined,undefined,update)));
+}
 async function deliver(
   device: { endpoint: string; keys: string; adminId: string; stamp: string },
   booking?: string,
-  notice?: string,finance?:string
+  notice?: string,finance?:string,update?:{title:string;fr:string;url:string}
 ) {
   const vapid = keys();
   if (!vapid || !validEndpoint(device.endpoint)) return false;
@@ -84,10 +88,10 @@ async function deliver(
         JSON.stringify({
           booking: booking || null,
           notice,
-          finance,proof: notice ? receipt(notice, vapid.privateKey) : undefined,
+          update,finance,proof: notice ? receipt(notice, vapid.privateKey) : undefined,
         }),
         {
-          TTL: booking ? 3600 : 120,
+          TTL: update?1800:booking ? 3600 : 120,
           urgency: "high",
           timeout: 9000,
           vapidDetails: { subject: "mailto:booking@fixmydoor.ca", ...vapid },

@@ -756,6 +756,12 @@ class EmailService {
     return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title+" | "+amount,...summary},guest?"Guest invoice":"Billing notice");
   }
 
+  canReply(){return this.canSendEmail()}
+  async sendLeadReply(d:import("./lead-replies").Reply,noticeId:string){
+    if(!this.canSendEmail())return false;
+    const contact="booking@fixmydoor.ca";
+    return this.sendEmail({from:this.config?.from,to:d.email,noticeId,replyTo:contact,subject:d.title,...card(getPublicBaseUrl(),{fr:d.fr,contact,title:d.title,tag:"FIXMYDOOR SERVICES",copy:d.body,button:d.fr?"Répondre à notre équipe":"Reply to our team",url:"mailto:"+contact})},"Requested follow-up");
+  }
   async sendExecutiveAlert(to:string,id:string,noticeId?:string){
     if(!this.canSendEmail())return false;
     const url=getAdminDashboardUrl()+"?tab=jobs&booking="+encodeURIComponent(id);

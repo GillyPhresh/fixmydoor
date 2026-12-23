@@ -42,7 +42,8 @@ type Notice = {
   link: string;
   published: string;
 };
-type Board = {
+import {Enquiry} from "./LeadReply";
+type Board = {reply:string;
   ready: boolean;
   postal: string;
   total: number;
@@ -56,7 +57,7 @@ type Board = {
 export default function Outreach({ fr }: { fr: boolean }) {
   const t = (a: string, b: string) => (fr ? b : a);
   const [data, set] = useState<Board>(),
-    [page, tab] = useState(3), [area,setArea]=useState(""),
+    [result,report]=useState(""),[page, tab] = useState(()=>({tenders:0,drafts:1,schedule:2,leads:3} as Record<string,number>)[new URLSearchParams(location.search).get("view")||""]??3), [area,setArea]=useState(""),
     [filter, search] = useState(""),
     [fit, choose] = useState(""),
     [error, say] = useState(""),
@@ -108,14 +109,14 @@ export default function Outreach({ fr }: { fr: boolean }) {
   const notices = data?.feed.rows || [],
     unread = notices.filter(n => !seen.includes(n.id));
   const people =
-    data?.people.filter(p => p.topic === topic && p.draft.fr === fr && (!area||p.province===area)) || [];
+    data?.people.filter(p => p.topic === topic && (!area||p.province===area)) || [];
   const targets = people.filter(p => selected.includes(p.revision));
   async function act(
     action: string,
     items: { key: string; revision: string }[]
   ) {
     if (busy || !items.length) return;
-    if (
+    if (action!=="send"&&
       !confirm(
         action === "approve"
           ? t(
@@ -140,6 +141,9 @@ export default function Outreach({ fr }: { fr: boolean }) {
         }),
       });
       if (!r.ok) throw Error();
+      if(action==="send"){
+       const d=await r.json();report(d.status==="ACCEPTED"?t("Accepted by provider","Accepté par le fournisseur"):d.status==="QUEUED"?t("Queued for delivery","En attente d’envoi"):t("Delivery needs review","Envoi à vérifier"))
+      }
       pick([]);
       refresh(n => n + 1);
     } catch {
@@ -185,6 +189,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
           </button>
         ))}
       </nav>
+      {result&&<p role="status">{result}</p>}
       {error && (
         <p role="alert">
           {error}{" "}
@@ -249,6 +254,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
               {t("Scanning CanadaBuys…", "Analyse de CanadaBuys…")}
             </p>
           )}
+          {data.feed.failed&&<a href="https://canadabuys.canada.ca/" target="_blank" rel="noreferrer">{t("Search CanadaBuys directly","Voir les appels sur AchatsCanada")} ↗</a>}
           {data.feed.failed && (
             <p role="alert">
               {t(
@@ -299,7 +305,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
                     {n.phone}
                   </p>
                 </details>
-                <p>{n.id}</p>
+                <p>{n.id}</p><Enquiry fr={fr} name={n.buyer} reference={n.id}/>
                 <a href={n.link} target="_blank" rel="noreferrer">
                   CanadaBuys <ArrowUpRight size={17} />
                 </a>
@@ -321,10 +327,10 @@ export default function Outreach({ fr }: { fr: boolean }) {
           </p>
         </>
       )}
-      {data && page !== 0 && !data.ready && (
+      {data && (page===1||page===2) && !data.ready && (
         <p className="reach-note">
           {t(
-            "Sending paused. Review drafts now. A postal address, verified sender and delivery activation are required.",
+            "Marketing is paused. A postal address, verified sender and activation are required. Service replies are separate.",
             "Envois suspendus. Vérifiez les brouillons. Adresse postale, expéditeur vérifié et activation requis."
           )}
         </p>
@@ -371,7 +377,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
           )}
           <h3>
             {people.length} {people.length===1?t("eligible contact","contact admissible"):t("eligible contacts", "contacts admissibles")} ·{" "}
-            {fr ? "FR" : "EN"}
+            EN / FR
           </h3>
           <p>
             {t(
@@ -382,7 +388,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
           {people.map(p => (
             <details key={p.revision}>
               <summary>
-                {p.name} · {p.province}
+                {p.name} · {p.province} · {p.draft.fr?"FR":"EN"} · {p.email}
               </summary>
               <p>
                 {p.email} · {p.zone}
@@ -393,6 +399,8 @@ export default function Outreach({ fr }: { fr: boolean }) {
               <h3>{p.draft.title}</h3>
               <p>{p.draft.body}</p>
               <a href={p.draft.url}>{p.draft.button}</a>
+              <p>FixMyDoor Services · {data.reply} · {data.postal} · {p.draft.fr?"Se désabonner":"Unsubscribe"}</p>
+              <button type="button" className="reply-action" disabled={!data.ready||busy} onClick={()=>act("send",[p])}>{t("Approve & send now","Approuver et envoyer")}</button>
               <label>
                 <input
                   type="checkbox"

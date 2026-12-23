@@ -13,30 +13,39 @@ const base="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch();
 try{
 const page=await browser.newPage({serviceWorkers:"block"});
-page.setDefaultTimeout(60000);
+page.setDefaultTimeout(15000);
 const samples=["home","business","trade"].flatMap(topic=>[false,true].map(fr=>({topic,fr,...draft({topic,province:"QC",fr})})));
 const data={feed:{checked:Date.now(),rows:[{id:"DEMO-1",fit:"Doors",title:"Door repairs and accessibility upgrades",fr:"Réparation des portes",buyer:"Example Housing Society",region:"Montréal · Québec",address:"123 Example Road",email:"procurement@example.invalid",close:"2027-03-20",link:"https://canadabuys.canada.ca"}]},ready:false,total:1,accepted:0,review:0,people:[{topic:"home",province:"QC",name:"Alex Sample",draft:samples[0],captured:new Date().toISOString(),revision:"demo"}],samples,queue:[]};
+let sent=0;
 await page.route("**/*",r=>{
 const u=new URL(r.request().url());
 if(u.origin!==base)return r.abort();
 if(!u.pathname.startsWith("/api"))return r.continue();
-return r.fulfill({json:u.pathname==="/api/auth/status"?{authenticated:true,manager:{name:"Demo Manager",role:"CEO",initials:"DM"}}:u.pathname==="/api/admin/outreach"?data:u.pathname.endsWith("/discovery")?[{province:"QC",kind:"business",city:"Montréal",id:"test",need:"Door alignment for two suites",date:new Date().toISOString().slice(0,10),url:"https://example.invalid/doors"}]:u.pathname.endsWith("/market")?{directory:publicDirectory(),leads:[],scanning:false}:{configured:false,opportunities:[]}});
+if(u.pathname.endsWith("/outreach/reply")){
+ assert.deepEqual(r.request().postDataJSON(),{id:"fixture",kind:"request",revision:"fixture-revision"});sent++;return r.fulfill({json:{accepted:true}})
+}
+return r.fulfill({json:u.pathname==="/api/auth/status"?{authenticated:true,manager:{name:"Demo Manager",role:"CEO",initials:"DM"}}:u.pathname==="/api/admin/outreach"?data:u.pathname.endsWith("/discovery")?[{province:"QC",kind:"business",city:"Montréal",id:"test",need:"Door alignment for two suites",date:new Date().toISOString().slice(0,10),url:"https://example.invalid/doors"}]:u.pathname.endsWith("/market")?{directory:publicDirectory(),canReply:true,leads:[{id:"fixture",kind:"request",province:"QC",city:"Montréal",detail:"Door repair",date:new Date().toISOString(),name:"Alex Sample",reply:{email:"alex@example.invalid",fr:false,status:"READY",title:"A quick question about your service request",body:"Hello Alex, could you confirm whether you still need assistance and suggest two convenient times to reach you?",revision:"fixture-revision"}}],scanning:false}:{configured:false,opportunities:[]}});
 });
 for(const width of [320,390,768,1366]){
 await page.setViewportSize({width,height:852});await page.goto(base+"/admin/opportunities");
-await page.locator(".reach article").first().waitFor();
+await page.getByText("Alex Sample",{exact:true}).waitFor();
 for(const [index,name] of ["tenders","drafts","schedule","local"].entries()){
 await page.locator(".reach nav button").nth(index).click();
 if(index===3){
  await page.locator(".market-tools select").first().selectOption("QC");
  await page.getByText("Ville de Montréal",{exact:true}).waitFor();
  assert.equal(await page.getByText("Ridgely",{exact:true}).count(),0);
+ await page.getByText("Review reply · EN",{exact:true}).click()
+ await page.getByText("Send email",{exact:true}).waitFor()
+ if(dir&&width===390)await page.locator(".reach article").filter({hasText:"Alex Sample"}).first().screenshot({path:dir+"/reply.png"})
+ await page.getByText("Send email",{exact:true}).click()
+ await page.getByText("Accepted by email provider").waitFor()
 }
 if(index===1)assert.ok(await page.locator(".reach .approve").isDisabled());
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
 if(dir&&[390,1366].includes(width))await page.screenshot({path:dir+"/"+name+width+".png",fullPage:true});
-if(index===3){await page.locator(".reach .reach-note .approve").click();await page.getByText(/QC.*Clear region/).waitFor();}
+if(index===3){await page.getByText("Supplier checks & campaigns",{exact:true}).click();await page.locator(".reach .reach-note .approve").click();await page.getByText(/QC.*Clear region/).waitFor();}
 }
 }
-console.log("16 layouts passed");
+assert.equal(sent,4);console.log("16 layouts and four simulated sends passed");
 }finally{await browser.close();server.close()}

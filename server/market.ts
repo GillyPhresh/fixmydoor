@@ -246,6 +246,7 @@ export function region(value: string | null) {
     ) || ""
   );
 }
+import {replyDraft,liveReplies} from "./lead-replies";
 export async function market() {
   const [jobs, trade] = await Promise.all([
     prisma.booking.findMany({
@@ -257,7 +258,7 @@ export async function market() {
         name: true,
         city: true,
         serviceProvince: true,
-        repairType: true,
+        repairType: true,email:true,customerConsent:true,emailOptOut:true,statusHistory:true,
         createdAt: true,
         customer: { select: { category: true } },
       },
@@ -272,17 +273,26 @@ export async function market() {
         city: true,
         province: true,
         createdAt: true,
-        requestedCategories: true,
+        requestedCategories: true,email:true,
       },
     }),
   ]);
+  const history=await prisma.auditEvent.findMany({where:{entityType:"LeadReply"},select:{entityId:true,action:true,createdAt:true}});
+  const sent=new Map(history.map(h=>[h.entityId,h]));
+  function compose(l:Parameters<typeof replyDraft>[0],kind:string){
+   const draft=replyDraft(l,kind);
+   if(!draft)return;
+   const event=sent.get(draft.key);
+   return {...draft,status:event?.action||"READY",at:event?.createdAt}
+  }
   return {
+    canReply:liveReplies(),
     directory,
     scanning,
     leads: [
       ...jobs.map(j => ({
         id: j.id,
-        kind: "request",
+        kind: "request",reply:compose(j,'request'),
         name: j.name,
         city: j.city,
         province: region(j.serviceProvince),
@@ -293,7 +303,7 @@ export async function market() {
       })),
       ...trade.map(t => ({
         id: t.id,
-        kind: "application",
+        kind: "application",reply:compose(t,"application"),
         name: t.name,
         city: t.city,
         province: region(t.province),

@@ -96,6 +96,7 @@ type Counts = {
   recentBookings: Entry[];
   recentReminderBookings: Entry[];
 } & Record<string, number>;
+import {UpdateBell,UpdateList} from "./UpdateBell";
 function BookingAlerts(){
   const [rows,update]=useState<Counts["recentBookings"]>();
   useEffect(()=>{
@@ -104,7 +105,7 @@ function BookingAlerts(){
     const timer=setInterval(()=>{if(!document.hidden)void refresh()},30000);
     return ()=>clearInterval(timer);
   },[]);
-  return <><h1>Booking notifications</h1><PhoneAlerts/><section className="mg-lists"><div><header><h2>Latest requests</h2><a href="/admin?tab=jobs&flow=REMINDERS">Reminders</a></header>
+  return <><h1>Notifications</h1><UpdateList/><PhoneAlerts/><section className="mg-lists"><div><header><h2>Latest requests</h2><a href="/admin?tab=jobs&flow=REMINDERS">Reminders</a></header>
     {rows?.map(b=><a className="mg-line" key={b.id} href={"/admin?tab=jobs&booking="+encodeURIComponent(b.id)}><b>{b.name[0]}</b><span>{b.name}<small>{b.repairType} · {new Date(b.createdAt).toLocaleString()}</small></span><em>{b.status}</em></a>)}
     {rows?.length===0&&<p>No requests yet.</p>}<a href="/admin?tab=jobs">All requests →</a>
   </div></section></>
@@ -408,9 +409,7 @@ export default function Management({ children }: { children?: ReactNode }) {
           />
         </form>
         <AccountTools staff/>
-        <a href="/admin/notify" aria-label="Booking notifications">
-          <Bell size={21} />
-        </a>
+        <UpdateBell/>
         <button
           onClick={() => drawer.current?.showModal()}
           aria-label="Account menu"

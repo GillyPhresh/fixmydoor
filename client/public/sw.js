@@ -89,8 +89,8 @@ function requestUrl(id){
  return typeof id==="string"&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"/admin?tab=jobs&booking="+encodeURIComponent(id):"/admin";
 }
 self.addEventListener("push",event=>{
- let finance,id,notice,proof,client,status,guest,kind,period,role,time,count;
- try{({finance,booking:id,notice,proof,client,status,guest,kind,period,role,time,count}=event.data.json())}catch{}
+ let update,finance,id,notice,proof,client,status,guest,kind,period,role,time,count;
+ try{({update,finance,booking:id,notice,proof,client,status,guest,kind,period,role,time,count}=event.data.json())}catch{}
  const automatic=["week","day","prepare"].includes(period)&&["owner","guest","customer","tech"].includes(role);
  const staff=role==="owner"||role==="tech";
  const fr=self.navigator?.language?.startsWith("fr");
@@ -103,14 +103,14 @@ self.addEventListener("push",event=>{
  const booking=requestUrl(id)!=="/admin";
  event.waitUntil((async()=>{
  await self.registration.showNotification("FixMyDoor Services",{
-  body:finance==='paid'?'Payment recorded. Review payments.':finance==='unpaid'?'Outstanding payment. Open recovery centre.':automatic?message:client?clientBody:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
+  body:update?(fr?update.fr:update.title):finance==='paid'?'Payment recorded. Review payments.':finance==='unpaid'?'Outstanding payment. Open recovery centre.':automatic?message:client?clientBody:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
   badge:"/icons/fixmydoor-app-96.png",silent:false,
-  icon:"/icons/fixmydoor-app-192.png",tag:finance|| (automatic?"appointment-"+notice:client?"client-"+notice:booking?"request-"+id:"test"),data:{finance,id,client,guest,role,period}
+  icon:"/icons/fixmydoor-app-192.png",tag:update?'ops-'+update.url:finance|| (automatic?"appointment-"+notice:client?"client-"+notice:booking?"request-"+id:"test"),data:{ops:update?.url,finance,id,client,guest,role,period}
  });
  if((automatic||booking||client)&&/^[a-f0-9]{64}$/.test(notice)&&/^[a-f0-9]{64}$/.test(proof)){
    try{await fetch("/api/push/received",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({notice,proof})})}catch{}
  }
- if(!automatic&&!booking&&!client){
+ if(!update&&!finance&&!automatic&&!booking&&!client){
    for(const tab of await self.clients.matchAll({type:"window",includeUncontrolled:true})){
      if(new URL(tab.url).pathname.startsWith("/admin"))tab.postMessage({type:"FMD_TEST_RECEIVED"});
    }
@@ -120,7 +120,8 @@ self.addEventListener("push",event=>{
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
  const {client,guest,role,period,id}=event.notification.data||{};
- const url=new URL(event.notification.data?.finance==='unpaid'?'/admin?tab=recovery':event.notification.data?.finance==='paid'?'/admin?tab=payments':role==="owner"&&period!=="prepare"?"/admin?tab=visits"+(period==="week"?"&schedule=week":""):role==="tech"?"/portal#"+(id&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"visit-"+id:"portal-work"):client||role==="guest"||role==="customer"?(guest&&/^[a-f0-9]{64}$/.test(guest)?"/api/client-push/open/"+guest:"/portal#portal-bookings"):requestUrl(event.notification.data?.id),self.location.origin);
+ const ops=event.notification.data?.ops;
+ const url=new URL(typeof ops==='string'&&/^\/admin(?:[/?#]|$)/.test(ops)&&new URL(ops,self.location.origin).origin===self.location.origin?ops:event.notification.data?.finance==='unpaid'?'/admin?tab=recovery':event.notification.data?.finance==='paid'?'/admin?tab=payments':role==="owner"&&period!=="prepare"?"/admin?tab=visits"+(period==="week"?"&schedule=week":""):role==="tech"?"/portal#"+(id&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"visit-"+id:"portal-work"):client||role==="guest"||role==="customer"?(guest&&/^[a-f0-9]{64}$/.test(guest)?"/api/client-push/open/"+guest:"/portal#portal-bookings"):requestUrl(event.notification.data?.id),self.location.origin);
  event.waitUntil((async()=>{
  const tabs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
  const same=tabs.find(t=>t.url===url.href);

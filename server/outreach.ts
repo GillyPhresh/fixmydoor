@@ -6,6 +6,8 @@ import { isStagingMode } from "./staging";
 import { zoneFor } from "../shared/appointment";
 import { provinces } from "../shared/regions";
 import { card, escapeMail } from "./mail-design";
+import {registerReplies} from "./lead-replies";
+import {collect,registerSignals} from "./management-signals";
 import {registerDiscovery} from "./discovery";
 import { market, scan } from "./market";
 import { signals } from "./tenders";
@@ -274,7 +276,7 @@ function render(t: Target, token: string) {
   };
 }
 let running = false;
-async function tick() {
+async function tick(immediate?:string) {
   if (!ready() || running) return;
   running = true;
   try {
@@ -285,7 +287,7 @@ async function tick() {
       ).length >= 50
     )
       return;
-    const item = queue[0];
+    const item = immediate?queue.find(q=>q.key===immediate):queue[0];
     if (!item || item.due > Date.now()) return;
     const t = people.get(item.key);
     if (
@@ -358,6 +360,8 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
     res.set("Cache-Control", "private, no-store");
     next();
   });
+  registerReplies(app,route);
+  registerSignals(app,route+"/updates");
   registerDiscovery(app,route+"/discovery");
   app.get(route+"/market",async (_,res)=>{
     try{
@@ -401,7 +405,7 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
   app.post(route, async (req, res) => {
     const input = z
       .object({
-        action: z.enum(["approve", "cancel"]),
+        action: z.enum(["approve", "cancel","send"]),
         targets: z
           .array(
             z.object({
@@ -416,7 +420,8 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
     if (!input.success || !req.is("application/json") || !req.session?.adminId)
       return res.sendStatus(400);
     const { action, targets } = input.data;
-    if (action === "approve" && !ready()) return res.sendStatus(409);
+    if(action==="send"&&targets.length!==1)return res.sendStatus(400);
+    if (action !== "cancel" && !ready()) return res.sendStatus(409);
     try {
       const { fresh, queue } = await outreachState();
       const list = targets.flatMap(({ key, revision }) => {
@@ -428,7 +433,7 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
         }
         const t = fresh.find(e => e.key === key);
         if (!t || signature(t) !== revision) throw Error();
-        const due = nextWindow(
+        const due = action==='send'?Date.now():nextWindow(
           Date.now(),
           t.zone,
           parseInt(key.slice(0, 4), 16) % 60
@@ -447,6 +452,11 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
         ];
       });
       await prisma.$transaction(list.map(data=>prisma.auditEvent.create({data})));
+      if(action==="send"){
+        await tick(targets[0].key).catch(()=>{});
+        const delivery=await prisma.auditEvent.findUnique({where:{id:"result-"+targets[0].key}});
+        return res.status(202).json({status:delivery?.action||"QUEUED"});
+      }
       res.sendStatus(201);
     } catch {
       res.sendStatus(409);
@@ -484,8 +494,16 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
     }
   });
   if (process.env.NODE_ENV === "production" && !isStagingMode) {
+    let polling=false;
+    const monitor=async()=>{
+      if(polling)return;
+      polling=true;
+      try{const {fresh}=await outreachState();await collect(signals(),fresh.map(t=>t.key))}
+      catch{console.warn("Management signal check delayed")}finally{polling=false}
+    };
+    void monitor();
     setInterval(() => {
-      signals();
+      void monitor();
       void scan();
       void tick().catch(() => console.warn("Outreach check failed"));
     }, 60000).unref();
