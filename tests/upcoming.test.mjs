@@ -9,6 +9,7 @@ test("upcoming excludes elapsed, malformed, closed and stale appointments", () =
     { reminderAt: "bad" },
     { reminderAt: null },
     { reminderAt: "2026-12-22T09:00:00-05:00" },
+    { reminderAt: "2026-12-22T08:59:59-05:00", appointmentTime: "2026-12-23T15:00:00Z" },
     { status: "COMPLETED" },
     { status: "CANCELLED" },
     { appointmentTime: "2026-07-01T14:00Z" },
@@ -24,4 +25,6 @@ test("Montréal defaults to French, explicit choices win", () => {
   for (const city of ["Laval", "Quebec", "Montréal-Est", ""])
     assert.equal(regionalLanguage(city, "QC"), "en");
   assert.equal(regionalLanguage("Montreal", "ON"), "en");
+  for (const province of ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "SK", "YT"])
+    assert.equal(regionalLanguage("", province), "en");
 });

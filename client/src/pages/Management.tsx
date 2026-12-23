@@ -365,6 +365,7 @@ export default function Management({ children }: { children?: ReactNode }) {
       {items.slice(14,-1)}
       <small>Settings</small>
       <a href="/admin?tab=recovery&settings=1"><Receipt size={18} /> Payment settings</a>
+      <a href="/admin?tab=overview&action=password"><KeyRound size={18} /> Change password</a>
       {items.slice(-1)}
       <button
         onClick={async () => {

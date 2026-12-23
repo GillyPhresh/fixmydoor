@@ -1,4 +1,4 @@
-import {Choice,Province,Suggestions,postalAreas} from "@/components/Choices";
+import {Choice,Province,postalAreas,towns} from "@/components/Choices";
 import {useDesignLanguage} from "@/components/language";
 import {DispatchBoard} from "./Visit";
 import {ComplianceDesk} from "./ComplianceDesk";
@@ -36,26 +36,27 @@ function Input({
   value = "",
   type = "text",
   optional = false,
+  options,
 }: {
   name: string;
   label: string;
   value?: string;
   type?: string;
   optional?: boolean;
+  options?: string[];
 }) {
   const {local}=useDesignLanguage();
+  const radiusOptions=["10","15","20","25","30","40","50","75","100","150","200","250","300","500"];
+  const experienceOptions=["0–1","1–3","3–5","5–10","10+"].map(n=>n+local(" years"," ans"));
+  if(name==="serviceRadiusKm" && value && !radiusOptions.includes(value))radiusOptions.unshift(value);
+  if(name==="experience" && value && !experienceOptions.includes(value))experienceOptions.unshift(value);
   return (
     <label className="cm-field">
       {label}
-      {name==="province"?<Province value={value} required={!optional}/>:["city","experience","serviceRadiusKm"].includes(name)?<Choice name={name} value={value} required={!optional} type={type} options={name==="serviceRadiusKm"?["10","15","20","25","30","40","50","75","100","150","200","250","300","500"]:name==="experience"?["0–1","1–3","3–5","5–10","10+"].map(n=>n+local(" years"," ans")):undefined}/>:<input
-        name={name}
-        list={name==="baseFsa"?"tech-postal":undefined} autoCapitalize={name==="baseFsa"?"characters":undefined} maxLength={name==="baseFsa"?3:undefined}
-        defaultValue={value}
-        type={type}
-        required={!optional}
-        min={name === "serviceRadiusKm" ? 10 : type === "number" ? 0 : undefined}
-        max={name === "serviceRadiusKm" ? 500 : undefined}
-      />}
+      {name==="province" ? <Province value={value} required={!optional}/> :
+       name==="baseFsa" ? <Choice name={name} value={value} required={!optional} options={[...new Set([...(options||[]), ...(value&&options?.includes(value)===false?[value]:[])])]} allowOther={false}/> :
+       ["city","experience","serviceRadiusKm"].includes(name) ? <Choice name={name} value={value} required={!optional} type={type} options={options||(name==="serviceRadiusKm"?radiusOptions:name==="experience"?experienceOptions:undefined)} allowOther={name==="city"}/> :
+       <input name={name} defaultValue={value} type={type} required={!optional}/>}
     </label>
   );
 }
@@ -205,10 +206,9 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
           label={t("Phone", "Téléphone")}
           value={tech?.phone}
         />
-        <Input name="city" label={t("City", "Ville")} value={tech?.city} />
         <Input name="province" label="Province" value={tech?.province} />
-        <Suggestions id="tech-postal" items={postalAreas(area??tech?.province)}/>
-        <Input name="baseFsa" label={t("Technician service postal area (first 3 characters)", "Secteur postal du technicien (3 premiers caractères)")} value={tech?.baseFsa} />
+        <Input name="city" label={t("City", "Ville")} value={tech?.city} options={towns(area??tech?.province)} />
+        <Input name="baseFsa" label={t("Technician service postal area (first 3 characters)", "Secteur postal du technicien (3 premiers caractères)")} value={tech?.baseFsa} options={postalAreas(area??tech?.province)} />
         <Input name="serviceRadiusKm" type="number" label={t("Maximum service radius (km)", "Rayon de service maximal (km)")} value={tech?.serviceRadiusKm ? String(tech.serviceRadiusKm) : "50"} />
         <Input
           name="experience"

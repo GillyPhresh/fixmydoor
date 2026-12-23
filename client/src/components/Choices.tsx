@@ -1,5 +1,5 @@
 import lookup from "../../../shared/data/canada-fsa-centroids.json";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { examples } from "../../../shared/service-guide";
 import { provinces, jurisdictionNames, cityKey } from "../../../shared/regions";
 import { useDesignLanguage } from "./language";
@@ -74,6 +74,7 @@ type Props = {
   type?: string;
   options?: string[];
   onPick?: (v: string) => void;
+  allowOther?: boolean;
 };
 export function Choice({
   name,
@@ -82,13 +83,23 @@ export function Choice({
   type = "text",
   options,
   onPick,
+  allowOther = true,
 }: Props) {
   const { local } = useDesignLanguage();
   const choices = options || towns();
+  const choiceKey = choices.join("\u0000");
   const id = useId();
   const [selected, set] = useState(
-    value && !choices.includes(value) ? "other-value" : value
+    value && !choices.includes(value)
+      ? allowOther ? "other-value" : ""
+      : value
   );
+  useEffect(() => {
+    if (selected && selected !== "other-value" && !choices.includes(selected)) {
+      set("");
+      onPick?.("");
+    }
+  }, [choiceKey, selected, onPick]);
   const other = selected === "other-value";
   return (
     <>
@@ -106,9 +117,11 @@ export function Choice({
         {choices.map(o => (
           <option key={o}>{o}</option>
         ))}
-        <option value="other-value">
-          {local("Other — enter details", "Autre — préciser")}
-        </option>
+        {allowOther && (
+          <option value="other-value">
+            {local("Other — enter details", "Autre — préciser")}
+          </option>
+        )}
       </select>
       {other && (
         <input
