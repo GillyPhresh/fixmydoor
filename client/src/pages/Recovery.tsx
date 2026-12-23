@@ -80,6 +80,10 @@ export default function Recovery() {
 
   const [rows, setRows] = useState<Row[]>([]),
     [rules, setRules] = useState<Rules>(),
+    [saved, keep] = useState<Rules>(),
+    [options, show] = useState(
+      () => new URLSearchParams(location.search).get("settings") === "1"
+    ),
     [busy, setBusy] = useState(false),
     [note, setNote] = useState(""),
     [search, setSearch] = useState(""),
@@ -92,7 +96,10 @@ export default function Recovery() {
       const { data } = await axios.get(path);
       setRows(data.rows);
       setRules(data.policy);
-      if (body)
+      keep(data.policy);
+      if (body && typeof body === "object" && "policy" in body)
+        setNote(t("Payment settings saved.", "Paramètres enregistrés."));
+      else if (body)
         setNote(
           t(
             "Saved. Check the invoice history for delivery status.",
@@ -100,6 +107,15 @@ export default function Recovery() {
           )
         );
     } catch {
+      if (body && typeof body === "object" && "policy" in body) {
+        setNote(
+          t(
+            "Settings not saved. Refresh to check the latest values.",
+            "Échec de l’enregistrement. Actualisez les valeurs."
+          )
+        );
+        return;
+      }
       setNote(
         t(
           "Unable to complete. Refresh and check the balance, consent and recent reminders before retrying.",
@@ -161,72 +177,146 @@ export default function Recovery() {
           )}
         </p>
       </div>
-      {rules && (
-        <details className="rounded-xl border bg-white p-4">
-          <summary className="cursor-pointer font-semibold">
-            {t("Checkout settings", "Options de paiement")}
-          </summary>
-          <form
-            className="mt-4 grid gap-3 sm:grid-cols-2"
-            onSubmit={e => {
-              e.preventDefault();
-              if (
-                confirm(
-                  t(
-                    "Apply to new checkout choices?",
-                    "Appliquer aux prochains paiements ?"
-                  )
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <button
+          className={btn}
+          aria-expanded={options}
+          onClick={() => show(!options)}
+        >
+          {t("Payment settings", "Paramètres de paiement")}
+        </button>
+        <a className={btn} href="/admin/commercial#invoices">
+          {t("Invoices", "Factures")}
+        </a>
+        <a className={btn} href="/admin?tab=payments">
+          {t("Payment review", "Suivi des paiements")}
+        </a>
+        <a className={btn} href="/admin?tab=desk">
+          {t("Service prices", "Tarifs des services")}
+        </a>
+      </div>
+      {options && rules && saved && (
+        <form
+          className="space-y-4 rounded-2xl border bg-white p-4 sm:p-6"
+          onSubmit={e => {
+            e.preventDefault();
+            if (
+              confirm(
+                t(
+                  "Apply these rules to new checkouts?",
+                  "Appliquer aux prochains paiements ?"
                 )
               )
-                refresh({ policy: rules });
-            }}
-          >
-            <label>
+            )
+              refresh({ policy: rules, expected: saved });
+          }}
+        >
+          <h2 className="text-xl font-bold">
+            {t("Checkout settings", "Options de paiement")}
+          </h2>
+          <p>
+            {t(
+              "Full payment stays the default. These choices apply to eligible on-site work.",
+              "Le paiement intégral reste le choix par défaut. Ces options concernent les travaux admissibles sur place."
+            )}
+          </p>
+          <label className="block font-semibold">
+            {t(
+              "Allow requests to pay later below",
+              "Autoriser le paiement différé en dessous de"
+            )}
+            <select
+              className="mt-2 block w-full rounded-xl border bg-white p-3 text-base"
+              value={rules.limit}
+              onChange={e =>
+                setRules({ ...rules, limit: Number(e.target.value) })
+              }
+            >
+              {[...new Set([0, 50, 100, 150, 175, 200, rules.limit])]
+                .sort((a, b) => a - b)
+                .map(n => (
+                  <option key={n} value={n}>
+                    {n ? money(n * 100) + " CAD" : t("Off", "Désactivé")}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <p className="text-sm">
+            {t(
+              "Each request requires management approval. Approval never records a payment.",
+              "Chaque demande doit être autorisée. L’autorisation ne vaut pas paiement."
+            )}
+          </p>
+          <label className="flex min-h-12 items-center gap-3 border-t pt-3 font-semibold">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-orange-800"
+              checked={rules.enabled}
+              onChange={e => setRules({ ...rules, enabled: e.target.checked })}
+            />
+            {t("Offer optional deposits", "Proposer un acompte")}
+          </label>
+          {rules.enabled && (
+            <label className="block">
               {t(
-                "Allow pay-later requests below (CAD)",
-                "Paiement différé sous ce montant (CAD)"
+                "Deposit on $200–$500 visits",
+                "Acompte pour les visites de 200 à 500 $"
               )}
-              <input
-                className="block w-full rounded-lg border p-3"
-                type="number"
-                required
-                min="0"
-                max="200"
-                value={rules.limit}
-                onChange={e => setRules({ ...rules, limit: +e.target.value })}
-              />
-            </label>
-            <label>
-              {t(
-                "Deposit (%) for $200–$500 visits",
-                "Acompte (%) pour les visites de 200 à 500 $"
-              )}
-              <input
-                className="block w-full rounded-lg border p-3"
-                type="number"
-                required
-                min="10"
-                max="90"
+              <select
+                className="mt-2 block w-full rounded-xl border bg-white p-3 text-base"
                 value={rules.percent}
-                onChange={e => setRules({ ...rules, percent: +e.target.value })}
-              />
+                onChange={e =>
+                  setRules({ ...rules, percent: Number(e.target.value) })
+                }
+              >
+                {Array.from({ length: 81 }, (_, i) => i + 10).map(n => (
+                  <option key={n} value={n}>
+                    {n}%
+                  </option>
+                ))}
+              </select>
             </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={rules.enabled}
-                onChange={() => setRules({ ...rules, enabled: !rules.enabled })}
-              />{" "}
+          )}
+          <div className="rounded-xl bg-orange-50 p-4" aria-live="polite">
+            <b>{t("Example · $300 visit", "Exemple · Visite de 300 $")}</b>
+            <div className="mt-2 flex flex-wrap justify-between gap-2">
+              <span>{t("Due now", "À payer maintenant")}</span>
+              <strong>
+                {money(rules.enabled ? 300 * rules.percent : 30000)}
+              </strong>
+            </div>
+            <div className="flex flex-wrap justify-between gap-2">
+              <span>{t("On completion", "À la fin des travaux")}</span>
+              <strong>
+                {money(rules.enabled ? 30000 - 300 * rules.percent : 0)}
+              </strong>
+            </div>
+          </div>
+          {rules.enabled && (
+            <p className="text-sm">
               {t(
-                "Offer deposits on eligible visits and on-site quotes over $500 (30% or materials, whichever is higher)",
-                "Offrir des acomptes pour les visites admissibles et les devis sur place de plus de 500 $ (30 % ou le coût des matériaux si supérieur)"
+                "Eligible quotes over $500 use 30% or the materials cost, whichever is higher.",
+                "Pour les devis admissibles de plus de 500 $, le plus élevé de 30 % ou du coût des matériaux s’applique."
               )}
-            </label>
-            <button disabled={busy} className={btn}>
-              {t("Save rules", "Enregistrer")}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="min-h-12 rounded-xl bg-orange-800 px-4 font-semibold text-white disabled:opacity-50"
+              disabled={busy || JSON.stringify(saved) === JSON.stringify(rules)}
+            >
+              {t("Save settings", "Enregistrer")}
             </button>
-          </form>
-        </details>
+            <button
+              className={btn}
+              type="button"
+              disabled={busy}
+              onClick={() => setRules(saved)}
+            >
+              {t("Undo changes", "Annuler les modifications")}
+            </button>
+          </div>
+        </form>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
         <input

@@ -124,6 +124,12 @@ export default function PaymentReview() {
   ];
   return (
     <section className="visits pay-review">
+      <a
+        className="inline-flex min-h-11 items-center font-semibold underline"
+        href="/admin?tab=recovery&settings=1"
+      >
+        {t("Payment settings", "Paramètres de paiement")} →
+      </a>
       <div className="v-head">
         <h1>{t("Payment review", "Suivi des paiements")}</h1>
         <button onClick={() => setLanguage(language === "en" ? "fr" : "en")}>

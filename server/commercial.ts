@@ -1,4 +1,8 @@
-import { businessLine } from "../shared/registration";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { InvoiceSheet } from "../shared/InvoiceSheet";
+import { deferred } from "./recovery";
+import { payable as validBalance } from "./stripe-invoice";
 import {applyQuote} from "./benefits";
 import {payPath,registerPayments,cleared} from "./service-pay";
 import {liveStripe} from "./stripe-test-config";
@@ -612,8 +616,8 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
     })
   );
   r.post("/invoices/:id/payment-link",route(async(req,res)=>{
-    const i=await prisma.invoice.findUniqueOrThrow({where:{id:req.params.id}});
-    if(!liveStripe()||!["ISSUED","PARTIALLY_PAID"].includes(i.status))throw new Conflict("Issue a payable invoice first.");
+    const i=await prisma.invoice.findUniqueOrThrow({where:{id:req.params.id},include:{quote:{select:{status:true,booking:{select:{status:true}}}}}});
+    if(!liveStripe()||!validBalance(i,"CUSTOMER")||i.quote.status!=="ACCEPTED"||i.quote.booking?.status==="CANCELLED")throw new Conflict("Issue a payable invoice first.");
     res.json({path:payPath(i.id)})
   }));
   const signInvoice = (payload: string) =>
@@ -664,7 +668,8 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
             status: { in: ["ISSUED", "PARTIALLY_PAID", "PAID"] },
           },
           select: {
-            quote:{select:{status:true,customer:{select:{category:true,organization:{select:{id:true}}}}}},
+          quote:{select:{status:true,booking:{select:{status:true}},customer:{select:{category:true,organization:{select:{id:true}}}}}},
+          status: true,
             number: true,
             customerName: true,
             description: true,
@@ -683,8 +688,14 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
             dueOn: true,
           },
         });
-      const {quote:approval,...publicInvoice}=viewed;
-      res.json({...publicInvoice,pay:approval.status==="ACCEPTED"&&approval.customer.category==="Individual"&&!approval.customer.organization&&liveStripe()&&viewed.totalCents>viewed.paidCents?payPath(invoiceId):undefined});
+      const {quote:approval,status,...publicInvoice}=viewed;
+      const pay=approval.status==="ACCEPTED"&&approval.booking?.status!=="CANCELLED"&&approval.customer.category==="Individual"&&!approval.customer.organization&&liveStripe()&&validBalance(viewed,"CUSTOMER")?payPath(invoiceId):undefined;
+      if(req.get("Accept")==="text/html"){
+        res.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+        res.type("html").send(renderToStaticMarkup(createElement(InvoiceSheet,{bill:{...publicInvoice,status,issuedAt:viewed.issuedAt?.toISOString()},fr:req.get("X-Invoice-Language")==="fr",pay})));
+        return;
+      }
+      res.json({...publicInvoice,status,pay});
     })
   );
   app.get("/api/invoice-view", (_req, res) => {
@@ -696,16 +707,12 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
       "Content-Security-Policy":
         "default-src 'none'; script-src 'nonce-" +
         nonce +
-        "'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+        "'; connect-src 'self'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     });
-    res.type("html")
-      .send(`<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FixMyDoor · Invoice / Facture</title><main><h1>FixMyDoor Services</h1><p>${businessLine}</p><h2>Invoice / Facture</h2><section id="details"></section><button id="print">Print / Imprimer</button></main><script nonce="${nonce}">
-    const token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
-    document.getElementById("print").onclick=()=>window.print();
-    function line(text){const p=document.createElement("p");p.textContent=text;document.getElementById("details").append(p)}
-    const cad=cents=>new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format(cents/100);
-    fetch(location.pathname,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})}).then(async r=>{if(!r.ok)throw Error();const v=await r.json();line(v.number);line(v.customerName);line("Issued / Émise "+v.issuedAt.slice(0,10));if(v.gstRegistration)line("GST / TPS "+v.gstRegistration+" "+cad(v.gstCents));if(v.qstRegistration)line("QST / TVQ "+v.qstRegistration+" "+cad(v.qstCents));line(v.description);line("Due / Échéance "+v.dueOn);for(const x of JSON.parse(v.lines))line(x.description+" · "+x.quantity+" × "+cad(x.unitCents));line("Subtotal / Sous-total "+cad(v.subtotalCents));line((v.taxLabel||"Tax / Taxe")+" "+cad(v.taxCents));line("Total CAD "+cad(v.totalCents));line("Paid / Payé "+cad(v.paidCents));line("Balance / Solde "+cad(v.totalCents-v.paidCents));if(v.totalCents>v.paidCents){const a=document.createElement("a");a.href=v.pay||"/portal#portal-invoices";a.textContent=v.pay?"Pay with Stripe / Payer avec Stripe":"View payment options in your account / Consulter les options de paiement";document.body.append(a)}}).catch(()=>line("Link unavailable / Lien indisponible"));
-    </script></html>`);
+    res.type("html").send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FixMyDoor · Invoice / Facture</title><link rel="stylesheet" href="/invoice.css"></head><body class="fi-page"><main><div class="fi-tools"><button id="lang">FR</button><button id="print" disabled>Print / Imprimer</button></div><div id="sheet" aria-live="polite"></div></main><script nonce="${nonce}">
+    const token=location.hash.slice(1);history.replaceState(null,"",location.pathname);const el=id=>document.getElementById(id);let fr=navigator.language.startsWith("fr");try{const lang=localStorage.getItem("fixmydoor-language");if(lang)fr=lang==="fr"}catch{}
+    el("print").onclick=()=>window.print();el("lang").onclick=()=>{fr=!fr;load()};async function load(){document.documentElement.lang=fr?"fr":"en";el("lang").textContent=fr?"EN":"FR";el("lang").disabled=true;el("print").textContent=fr?"Imprimer ou enregistrer PDF":"Print or save PDF";el("print").disabled=true;const host=el("sheet");host.textContent=fr?"Chargement…":"Loading invoice…";try{if(!token)throw Error();const r=await fetch(location.pathname,{method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000),headers:{"Content-Type":"application/json",Accept:"text/html","X-Invoice-Language":fr?"fr":"en"},body:JSON.stringify({token})});if(!r.ok)throw Error();const doc=new DOMParser().parseFromString(await r.text(),"text/html");const sheet=doc.querySelector("article.fi-sheet");if(!sheet)throw Error();host.replaceChildren(sheet);el("print").disabled=false}catch{host.textContent=fr?"Facture indisponible. Demandez un nouveau lien à booking@fixmydoor.ca.":"Invoice unavailable. Request a new link from booking@fixmydoor.ca."}finally{el("lang").disabled=false}}load();
+    </script></body></html>`);
   });
   r.get("/invoice-options",route(async(req,res)=>{
     const q = z.string().trim().max(120).parse(req.query.q ?? "");
@@ -719,11 +726,15 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
   r.get(
     "/invoices/:id",
     route(async (req, res) => {
-      const i=await prisma.invoice.findUniqueOrThrow({where:{id:req.params.id},include:{payments:{orderBy:{createdAt:"asc"}},quote:{select:{customer:{select:{email:true,category:true,organization:{select:{id:true}}}},booking:{select:{emailOptOut:true}},status:true,depositRequest:{select:{amountCents:true,dueOn:true}}}}}});
+      const i=await prisma.invoice.findUniqueOrThrow({where:{id:req.params.id},include:{payments:{orderBy:{createdAt:"asc"}},quote:{select:{customer:{select:{email:true,category:true,organization:{select:{id:true}}}},booking:{select:{emailOptOut:true,visitMode:true,status:true}},status:true,depositRequest:{select:{amountCents:true,dueOn:true}}}}}});
       const rule=await prisma.auditEvent.findUnique({where:{id:"prepay-"+i.quoteId}});
       const c=i.quote.customer;
       const guestEmail=c.category==="Individual"&&!c.organization&&!i.quote.booking?.emailOptOut&&z.email().safeParse(c.email).success?c.email:"";
-      res.json({...i,guestEmail,online:!!liveStripe(),prepay:!!rule,cleared:cleared(i)});
+      const booking=i.quote.booking;
+      const cancelled=booking?.status==="CANCELLED";
+      const later=!cancelled&&await deferred(prisma,i,booking?.visitMode);
+      const pending=!!(await prisma.paymentAttempt.count({where:{invoiceId:i.id,status:"PENDING"}}));
+      res.set("Cache-Control","private, no-store").json({...i,guestEmail,online:!!liveStripe(),prepay:!!rule,cleared:cleared(i),later,pending,cancelled});
     })
   );
   r.post(

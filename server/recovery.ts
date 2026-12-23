@@ -196,7 +196,32 @@ export function registerRecovery(app: Express, auth: RequestHandler) {
     const p = await policy(prisma);
     const rows = await prisma.invoice.findMany({
       where: open,
-      include,
+      select: {
+        id: true,
+        number: true,
+        customerName: true,
+        totalCents: true,
+        paidCents: true,
+        createdBy: true,
+        issuedAt: true,
+        status: true,
+        quote: {
+          select: {
+            booking: {
+              select: {
+                email: true,
+                phone: true,
+                customerConsent: true,
+                emailOptOut: true,
+                visitMode: true,
+              },
+            },
+            depositRequest: { select: { amountCents: true } },
+          },
+        },
+        attempts: { select: { status: true } },
+        payments: { select: { id: true }, take: 1 },
+      },
       orderBy: { issuedAt: "desc" },
       take: 200,
     });
@@ -249,7 +274,7 @@ export function registerRecovery(app: Express, auth: RequestHandler) {
       if (!actorId) throw Error();
       const body = z
         .union([
-          z.object({ policy: rules }).strict(),
+          z.object({ policy: rules, expected: rules }).strict(),
           z
             .object({
               id: z.string(),
@@ -266,6 +291,13 @@ export function registerRecovery(app: Express, auth: RequestHandler) {
         .parse(req.body);
       await prisma.$transaction(async tx => {
         if ("policy" in body) {
+          const current = await policy(tx);
+          if (
+            current.enabled !== body.expected.enabled ||
+            current.limit !== body.expected.limit ||
+            current.percent !== body.expected.percent
+          )
+            throw Error("Refresh payment settings");
           await tx.auditEvent.create({
             data: {
               actorId,

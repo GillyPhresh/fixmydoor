@@ -1,4 +1,7 @@
-import { registration, businessEmail } from "../../../shared/registration";
+import { registration } from "../../../shared/registration";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { InvoiceSheet } from "../../../shared/InvoiceSheet";
 import {Choice,Province} from "@/components/Choices";
 import {applyLocationDefault} from "@/components/language";
 import { provinces as CanadianRegions } from "@shared/regions";
@@ -669,37 +672,33 @@ const paymentMethods: Record<string, string> = {
   BANK_TRANSFER: "Bank transfer", CHEQUE: "Cheque", CASH: "Cash",
 };
 
-function printInvoice(i:Invoice,customer:string,t:(s:string)=>string){
-  const receipt=window.open("","_blank","popup,width=800,height=880");
-  if(!receipt){window.alert(t("Allow pop-ups to print the receipt."));return}
-  receipt.opener=null;
-  const doc=receipt.document;
-  doc.title="FixMyDoor "+i.number;
-  doc.documentElement.lang=document.documentElement.lang;
-  doc.body.style.cssText="font:15px system-ui;color:#361d0c;max-width:44rem;margin:30px auto;padding:16px;overflow-wrap:anywhere";
-  function row(label:string,value:string,emphasis=false){
-    const line=doc.createElement("div");
-    line.style.cssText="display:flex;gap:14px;justify-content:space-between;border-bottom:1px solid #dfd4c8;padding:12px 0;break-inside:avoid;"+(emphasis?"font-weight:700;font-size:18px":"");
-    for(const v of [label,value]){const span=doc.createElement("span");span.textContent=v;line.append(span)}
-    doc.body.append(line);
+function printInvoice(i: Invoice, customer: string, t: (s: string) => string) {
+  const popup = window.open("", "_blank", "popup,width=800,height=880");
+  if (!popup) {
+    window.alert(t("Allow pop-ups to print the receipt."));
+    return;
   }
-  const cad=(n:number)=>money(n,i.currency)+" CAD";
-  row("FixMyDoor Services",i.number,true);
-  row(registration,businessEmail);
-  row(customer,t(invoiceStatuses[i.status]??i.status));
-  row(t("Issued on")+" · "+i.issuedAt?.slice(0,10),t("Due date")+" · "+i.dueOn);
-  row(i.description,"",true);
-  for(const item of invoiceLines(i.lines))row(item.description+" × "+item.quantity,cad(item.quantity*item.cents));
-  if(i.subtotalCents!=null)row(t("Subtotal before tax"),cad(i.subtotalCents));
-  if(i.gstCents)row("GST / TPS "+(i.gstRegistration||""),cad(i.gstCents));
-  if(i.qstCents)row("QST / TVQ "+(i.qstRegistration||""),cad(i.qstCents));
-  const other=(i.taxCents||0)-(i.gstCents||0)-(i.qstCents||0);
-  if(other>0)row(i.taxLabel||t("Taxes included"),cad(other));
-  row(t("Invoice total"),cad(i.totalCents),true);
-  row(t("Amount paid"),cad(i.paidCents));
-  row(t("Balance due"),cad(i.balanceCents),true);
-  row("fixmydoor.ca","booking@fixmydoor.ca");
-  receipt.focus();receipt.print();
+  popup.opener = null;
+  const doc = popup.document;
+  doc.title = "FixMyDoor " + i.number;
+  doc.documentElement.lang = document.documentElement.lang;
+  doc.body.className = "fi-page";
+  const main = doc.createElement("main");
+  doc.body.append(main);
+  const style = doc.createElement("link");
+  style.rel = "stylesheet";
+  style.href = location.origin + "/invoice.css";
+  const print = async () => {
+    await Promise.all(Array.from(doc.images, img => img.decode().catch(() => {})));
+    popup.focus();
+    popup.print();
+  };
+  style.onload = print;
+  style.onerror = print;
+  flushSync(() => createRoot(main).render(
+    <InvoiceSheet bill={i} customer={customer} fr={t("Issued on") === "Date d’émission"} />
+  ));
+  doc.head.append(style);
 }
 
 function InvoiceCard({ invoice, t, customer, organizationId }: { organizationId:string; invoice: Invoice; t: (label: string) => string; customer: string }) {

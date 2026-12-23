@@ -1156,6 +1156,13 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
     });
   assert.equal((await readInvoice(token + "x")).status, 403);
   const visible = await ok(await readInvoice(token), 200);
+  const printView=await fetch(appUrl+"/api/invoice-view",{method:"POST",headers:{"Content-Type":"application/json",Accept:"text/html","X-Invoice-Language":"fr"},body:JSON.stringify({token})});
+  assert.equal(printView.status,200);
+  assert.match(printView.headers.get("cache-control"),/no-store/);
+  const markup=await printView.text();
+  assert.match(markup,/Facture/);
+  assert.match(markup,/Solde dû/);
+  assert.ok(!markup.includes(token)&&!markup.includes("paymentIntentId"));
   const payload=invoice.id+"."+(Date.now()+60000);
   const payToken=payload+"."+createHmac("sha256","synthetic-session-secret-at-least-thirty-two-characters").update("service-payment-v1/"+payload).digest("base64url");
   const guest=(token,pay)=>fetch(appUrl+"/api/pay-service",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,pay})});

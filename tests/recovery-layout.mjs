@@ -4,7 +4,38 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { mkdirSync } from "node:fs";
 import { paymentPage } from "../server/service-pay-page.ts";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { InvoiceSheet } from "../shared/InvoiceSheet.tsx";
+import { registerCommercial } from "../server/commercial.ts";
 const app = express();
+registerCommercial(app, (_, res) => res.sendStatus(401));
+const bill = {
+  customerName: "Alex Sample",
+  number: "INV-2026-0123",
+  description: "Front door repair",
+  status: "PARTIALLY_PAID",
+  issuedAt: "2026-12-21T18:00:00Z",
+  dueOn: "2030-01-05",
+  totalCents: 29900,
+  paidCents: 7475,
+  subtotalCents: 29900,
+  lines: JSON.stringify([
+    {
+      description: "Door alignment and hinge repair",
+      quantity: 1,
+      unitCents: 24900,
+    },
+    { description: "Replacement hinges", quantity: 2, unitCents: 2500 },
+  ]),
+};
+const malicious = renderToStaticMarkup(
+  React.createElement(InvoiceSheet, {
+    bill: { ...bill, customerName: "<svg onload=alert()>", lines: "invalid" },
+    pay: "javascript:void(0)",
+  })
+);
+assert.ok(!malicious.includes("<svg") && !malicious.includes("javascript:"));
 app.use(express.static("dist/public"));
 app.use((req, res) => res.sendFile(resolve("dist/public/index.html")));
 const server = app.listen(0, "127.0.0.1");
@@ -56,6 +87,20 @@ try {
         },
       });
     }
+    if (p === "/api/invoice-view") {
+      if (r.request().method() === "GET") return r.continue();
+      assert.equal(r.request().postDataJSON().token, "test");
+      return r.fulfill({
+        contentType: "text/html",
+        body: renderToStaticMarkup(
+          React.createElement(InvoiceSheet, {
+            bill,
+            pay: "/api/pay-service#demo",
+            fr: r.request().headers()["x-invoice-language"] === "fr",
+          })
+        ),
+      });
+    }
     if (!p.startsWith("/api/")) return r.continue();
     const json =
       p === "/api/auth/status"
@@ -92,6 +137,24 @@ try {
     await page.getByText("Collection options & history").click();
     await page.getByText("Approve on completion").waitFor();
     await check("recovery");
+    await page.getByRole("button", { name: "Payment settings" }).click();
+    await page.getByText("Example · $300 visit").waitFor();
+    await page.getByLabel(/Deposit on/).selectOption("30");
+    await page.getByText("$90.00", { exact: true }).waitFor();
+    await check("settings");
+    await page.getByText("Undo changes").click();
+    await page.getByText("$75.00", { exact: true }).waitFor();
+    await page.goto(base + "/api/invoice-view#test");
+    await page.locator(".fi-sheet").waitFor();
+    assert.equal(new URL(page.url()).hash, "");
+    assert.match(await page.locator(".fi-head").innerText(), /224.25/);
+    await check("invoice");
+    await page.locator("#lang").click();
+    await page.locator(".fi-sheet[lang=fr]").waitFor();
+    await check("facture");
+    await page.emulateMedia({ media: "print" });
+    assert.equal(await page.locator(".fi-action").isVisible(), false);
+    await page.emulateMedia({ media: "screen" });
     await page.goto(base + "/api/pay-service#demo");
     await page.getByText(/Pay deposit/).waitFor();
     await check("customer");

@@ -1,4 +1,5 @@
 import { businessLine } from "../../../shared/registration";
+import { InvoiceSheet } from "../../../shared/InvoiceSheet";
 import {Choice,Province} from "@/components/Choices";
 import {DepositPreset,MemberQuote} from "@/components/Plans";
 import {discountedUnit} from "@shared/growth";
@@ -91,6 +92,7 @@ const money = (n: number) =>
     n / 100
   );
 function cents(raw: string) {
+  raw = raw.trim().replace(",", ".");
   if (!/^\d+(\.\d{1,2})?$/.test(raw)) return NaN;
   const [whole, fraction = ""] = raw.split(".");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
@@ -531,7 +533,7 @@ export default function Commercial() {
   const [payLink, setPayLink]=useState<{id:string;url:string}>();
   const [copied, setCopied]=useState(false);
   const invoice = useRecord<{
-    guestEmail:string;online:boolean;prepay:boolean;cleared:boolean;
+    guestEmail:string;online:boolean;prepay:boolean;cleared:boolean;later:boolean;cancelled:boolean;pending:boolean;
     number: string;
     customerName: string;
     description: string;
@@ -854,9 +856,10 @@ export default function Commercial() {
               <h3>{t("Service payment","Paiement du service")}</h3>
               <p>{t("Received","Reçu")} <b>{money(invoice.data.paidCents)}</b> · {t("Balance","Solde")} <b>{money(invoice.data.totalCents-invoice.data.paidCents)}</b></p>
               {invoice.data.status==="DRAFT"?<p>{t("Payment before dispatch requires","Avant l’affectation, le paiement requis est de")} <b>{money(invoice.data.quote?.depositRequest?.amountCents??invoice.data.totalCents)}</b>. {t("Full payment is required for new work. Inspection credits are applied to the final balance.","Le paiement intégral est requis. Les acomptes d’inspection sont déduits du solde.")}</p>:<>
-              <b>{invoice.data.cleared?t("Payment received · Review scheduling","Paiement reçu · Vérifier la planification"):invoice.data.prepay?t("Awaiting payment · Dispatch on hold","Paiement attendu · Affectation suspendue"):t("Standard billing","Facturation standard")}</b>
+              <b>{invoice.data.cancelled?t("Booking cancelled · review the balance before taking further action","Réservation annulée · vérifier le solde avant toute action"):invoice.data.later?t("Payment deferred by approved policy","Paiement différé selon la politique approuvée"):invoice.data.cleared?t("Payment received · Review scheduling","Paiement reçu · Vérifier la planification"):invoice.data.prepay?t("Awaiting payment · Dispatch on hold","Paiement attendu · Affectation suspendue"):t("Standard billing","Facturation standard")}</b>
               <button onClick={()=>reload(v=>v+1)}>{t("Refresh payment status","Actualiser le paiement")}</button>
-              {invoice.data.totalCents>invoice.data.paidCents&&<>
+              {invoice.data.pending&&<p role="status">{t("A Stripe checkout is open. Check its status before creating another payment link or recording a receipt.","Une session Stripe est ouverte. Vérifiez son état avant de créer un autre lien ou d’enregistrer un reçu.")}</p>}
+              {!invoice.data.cancelled&&!invoice.data.pending&&invoice.data.totalCents-invoice.data.paidCents>=50&&<>
               <button disabled={busy} onClick={()=>save(async()=>{
                 const r=await api.post("/invoices/"+id+"/payment-link");
                 setPayLink({id,url:new URL(r.data.path,"https://www.fixmydoor.ca").href});setCopied(false)
@@ -869,67 +872,15 @@ export default function Commercial() {
               </>}
               </>}
             </section>}
-            <article className="cm-print">
-              <small>FixMyDoor Services · {businessLine}</small>
-              <h2>
-                {t("Invoice", "Facture")} {invoice.data.number}
-              </h2>
-              <p>
-                {invoice.data.customerName} · {invoice.data.status}
-              </p>
-              <p>{invoice.data.description}</p>
-              <p>
-                {t("Due date", "Échéance")} {invoice.data.dueOn}
-              </p>
-              {(
-                JSON.parse(invoice.data.lines) as {
-                  description: string;
-                  quantity: number;
-                  unitCents: number;
-                }[]
-              ).map((line, i) => (
-                <p key={i}>
-                  {line.description} · {line.quantity} × {money(line.unitCents)}
-                </p>
-              ))}
-              <p>
-                {t("Subtotal", "Sous-total")}{" "}
-                {money(invoice.data.subtotalCents)}
-              </p>
-              <p>
-                {invoice.data.taxLabel} {money(invoice.data.taxCents)}
-              </p>
-              {invoice.data.issuedAt && (
-                <p>
-                  {t("Issued", "Émise")}{" "}
-                  {new Date(invoice.data.issuedAt).toLocaleDateString()}
-                </p>
-              )}
-              {invoice.data.gstRegistration && (
-                <p>
-                  GST / TPS {invoice.data.gstRegistration} ·{" "}
-                  {money(invoice.data.gstCents)}
-                </p>
-              )}
-              {invoice.data.qstRegistration && (
-                <p>
-                  QST / TVQ {invoice.data.qstRegistration} ·{" "}
-                  {money(invoice.data.qstCents)}
-                </p>
-              )}
-              {["ISSUED", "PARTIALLY_PAID"].includes(invoice.data.status) &&
-                invoice.data.dueOn < new Date().toLocaleDateString("en-CA") && (
-                  <strong>{t("Overdue", "En retard")}</strong>
-                )}
-              <strong>Total CAD {money(invoice.data.totalCents)}</strong>
+            <link rel="stylesheet" href="/invoice.css" />
+            <div className="cm-print">
+              <InvoiceSheet bill={invoice.data} fr={language === "fr"} />
               {invoice.data.quote?.depositRequest && (
                 <p>
-                  {t("Quotation deposit requested", "Acompte demandé sur le devis")}:{" "}
-                  {money(invoice.data.quote.depositRequest.amountCents)} · {invoice.data.quote.depositRequest.dueOn}
-                  <small> · {t("Only recorded payments reduce the balance.", "Seuls les paiements enregistrés réduisent le solde.")}</small>
+                  {t("Quotation deposit requested", "Acompte demandé sur le devis")}: {money(invoice.data.quote.depositRequest.amountCents)} · {invoice.data.quote.depositRequest.dueOn}
                 </p>
               )}
-            </article>
+            </div>
             <button onClick={() => window.print()}>
               {t("Print", "Imprimer")}
             </button>
@@ -1035,16 +986,25 @@ export default function Commercial() {
                 {p.method} · {p.reference} · {money(p.cents)}
               </p>
             ))}
-            {["ISSUED", "PARTIALLY_PAID"].includes(invoice.data.status) && (
+            {invoice.data.pending&&<p role="status">{t("A Stripe checkout is open. Confirm its final status before recording an offline payment.","Une session Stripe est ouverte. Confirmez son état final avant d’enregistrer un paiement hors ligne.")}</p>}
+            {["ISSUED", "PARTIALLY_PAID"].includes(invoice.data.status) && !invoice.data.pending && !invoice.data.cancelled && (
               <form
                 onSubmit={event => {
                   event.preventDefault();
                   const f = new FormData(event.currentTarget);
+                  const amount = cents(String(f.get("amount")));
+                  const balance = invoice.data!.totalCents - invoice.data!.paidCents;
+                  if (!Number.isSafeInteger(amount) || amount < 1 || amount > balance) {
+                    setError(t("Enter a valid amount no greater than the current balance.", "Entrez un montant valide inférieur ou égal au solde actuel."));
+                    return;
+                  }
+                  const method = String(f.get("method"));
+                  if (!window.confirm(t("Record funds already received? This will reduce the customer's balance. Amount: ", "Enregistrer des fonds déjà reçus ? Le solde du client sera réduit. Montant : ") + money(amount) + " · " + method + "?")) return;
                   void save(() =>
                     api.post("/invoices/" + id + "/offline", {
-                      method: f.get("method"),
+                      method,
                       reference: f.get("reference"),
-                      cents: cents(String(f.get("amount"))),
+                      cents: amount,
                     })
                   );
                 }}
