@@ -720,13 +720,22 @@ class EmailService {
     const url=getPublicBaseUrl()+"/portal"+(org?"?org="+encodeURIComponent(org):"")+"#portal-invoices";
     const amount="CAD "+(Math.abs(cents)/100).toFixed(2);
     const pay=paymentPath?getPublicBaseUrl()+paymentPath:"";
+    if(kind==="approve-arrival"||kind==="approve-completion"){
+      const t=(en:string,f:string)=>fr?f:en;
+      const title=kind==="approve-arrival"?t("Pay on arrival approved","Paiement à l’arrivée autorisé"):t("Pay on completion approved","Paiement à la fin des travaux autorisé");
+      const message=card(getPublicBaseUrl(),{fr,title,amount,received:false,tag:number,contact:getBusinessEmail(),
+        copy:t("Your balance is still due. Pay FixMyDoor directly using your secure link at the agreed time. Never send funds to a personal account. Appointment confirmation is separate.","Le solde reste dû. Payez directement FixMyDoor au moment convenu avec le lien sécurisé. N’envoyez jamais de fonds à un compte personnel. Le rendez-vous sera confirmé séparément."),
+        url:pay||url,button:t("Review balance","Voir le solde")});
+      return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title,...message},"Service invoice");
+    }
     if(pack&&(kind==="Receipt"||kind==="Retry")){
       const t=(en:string,f:string)=>fr?f:en;
       const received=kind==="Receipt";
-      const title=received?(pack.code==="advance"?t("Inspection deposit received","Acompte d’inspection reçu"):t("Payment received","Paiement reçu")):t("Payment incomplete","Paiement à terminer");
+      const stage=noticeId.startsWith("recover-help-")?t("Need help with checkout?","Besoin d’aide pour payer ?"):noticeId.startsWith("recover-options-")?t("Review your payment options","Vos options de paiement"):noticeId.startsWith("auto-")?t("Payment reminder","Rappel de paiement"):t("Payment incomplete","Paiement à terminer");
+      const title=received?(pack.code==="advance"?t("Inspection deposit received","Acompte d’inspection reçu"):t("Payment received","Paiement reçu")):stage;
       const message=card(getPublicBaseUrl(),{
         title:title+" · "+amount,fr,amount,received,tag:received?t("RECEIPT","REÇU"):t("INVOICE","FACTURE"),contact:getBusinessEmail(),
-        copy:(received?t("Thank you for choosing FixMyDoor. Keep this receipt for your records.","Merci d’avoir choisi FixMyDoor. Conservez ce reçu."):t("Check your balance before paying on Stripe. If you’ve already paid, reply for help.","Vérifiez votre solde avant de payer sur Stripe. Si vous avez déjà payé, écrivez-nous."))+
+        copy:(received?t("Thank you for choosing FixMyDoor. Keep this receipt for your records.","Merci d’avoir choisi FixMyDoor. Conservez ce reçu."):t("Review your balance, request help or stop reminders using the link below. If you’ve paid, please don’t pay again.","Consultez le solde, demandez de l’aide ou arrêtez les rappels ci-dessous. Si vous avez payé, ne payez pas de nouveau."))+
           (awaitingVisit?t(" We’ll confirm your appointment separately."," Nous confirmerons votre rendez-vous séparément."):""),
         rows:[[t("Service","Service"),localizedScope(pack.scope,fr)],[t("What’s covered","Ce qui est inclus"),packageTerms(pack.code,fr)],[t("Invoice","Facture"),number]],
         url:pay||url,button:received?t("View receipt","Voir le reçu"):t("Review and pay","Vérifier et payer"),

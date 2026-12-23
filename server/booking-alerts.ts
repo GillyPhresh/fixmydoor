@@ -48,10 +48,14 @@ export function validEndpoint(endpoint: unknown) {
     return false;
   }
 }
+export async function financeAlert(kind:"paid"|"unpaid"){
+const devices=await prisma.managementDevice.findMany();
+return (await Promise.all(devices.map(d=>deliver(d,undefined,undefined,kind).catch(()=>false)))).some(Boolean);
+}
 async function deliver(
   device: { endpoint: string; keys: string; adminId: string; stamp: string },
   booking?: string,
-  notice?: string
+  notice?: string,finance?:string
 ) {
   const vapid = keys();
   if (!vapid || !validEndpoint(device.endpoint)) return false;
@@ -80,7 +84,7 @@ async function deliver(
         JSON.stringify({
           booking: booking || null,
           notice,
-          proof: notice ? receipt(notice, vapid.privateKey) : undefined,
+          finance,proof: notice ? receipt(notice, vapid.privateKey) : undefined,
         }),
         {
           TTL: booking ? 3600 : 120,

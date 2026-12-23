@@ -3,15 +3,20 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import "./desk.css";
 const cad = (n: number) => "CA$" + (n / 100).toFixed(2);
-export async function buyNow(token:string,rate:Rate,fr:boolean){
- const {data}=await axios.post("/api/visit",{token,action:"buy",rate},{timeout:18000});
- return openPayment(data,rate.cents,fr);
+export async function buyNow(token:string,rate:Rate,fr:boolean,method='full',expected?:number){
+ const {data}=await axios.post("/api/visit",{token,action:"buy",rate,method,expected},{timeout:18000});
+ if(method!=="deposit"&&method!=="full"){
+ if(!data.pay?.startsWith("/api/pay-service#"))throw Error();
+ try{sessionStorage.setItem("fmd-fr",String(fr))}catch{}
+ return window.location.assign(data.pay)
+ }
+ return openPayment(data,expected??rate.cents,fr,method==="deposit");
 }
-export async function openPayment(data:{pay:string},cents:number,fr:boolean){
+export async function openPayment(data:{pay:string},cents:number,fr:boolean,deposit=false){
  if(typeof data.pay!=="string"||!data.pay.startsWith("/api/pay-service#"))throw Error();
  const invoiceToken=data.pay.split("#")[1];
  try{
-   const session=await axios.post("/api/pay-service",{token:invoiceToken,pay:{cents,deposit:false}},{timeout:18000});
+   const session=await axios.post("/api/pay-service",{token:invoiceToken,pay:{cents,deposit}},{timeout:18000});
    const url=new URL(session.data.url);
    if(url.origin!=="https://checkout.stripe.com"||url.username||url.password||!session.data.attempt)throw Error();
    try{sessionStorage.setItem("fmd-pay-"+session.data.attempt,invoiceToken);sessionStorage.setItem("fmd-fr",String(fr))}catch{}
@@ -67,7 +72,7 @@ export function VisitTools({
     try {
       if(action==="buy"&&v?.rate)return await buyNow(token,v.rate,fr);
       const r = await axios.post("/api/visit", { token, action, ...more });
-      if(action==="accept"&&v?.quote)return await openPayment(r.data,v.quote.cents,fr);
+      if(action==="accept"&&v?.quote&&v.quote.cents<=50000)return await openPayment(r.data,v.quote.cents,fr);
       if (r.data.pay) {
         location.assign(r.data.pay);
         return;
@@ -102,8 +107,8 @@ export function VisitTools({
   return (
     <section className="desk">
       {v.quote&&<article><h3>{t("Your quotation","Votre devis")}</h3><p>{v.quote.scope}</p>
-        <p>{t("Total due before dispatch","Total dû avant l’affectation")} · {cad(v.quote.cents)}</p>
-        <button disabled={busy} onClick={()=>run("accept",{quote:{id:v.quote!.id,version:v.quote!.version,cents:v.quote!.cents}})}>{t("Accept quote & pay in full","Accepter et payer en totalité")}</button></article>}
+        <p>{t("Quote total","Total du devis")} · {cad(v.quote.cents)}</p>
+        <button disabled={busy} onClick={()=>run("accept",{quote:{id:v.quote!.id,version:v.quote!.version,cents:v.quote!.cents}})}>{v.quote.cents>50000?t("Accept & review payment options","Accepter et voir les options de paiement"):t("Accept quote & pay in full","Accepter et payer en totalité")}</button></article>}
       {v.rate && (
         <article>
           <small>{v.rate.code==="advance"?t("Inspection deposit","Acompte d’inspection"):t("Full payment", "Paiement intégral")}</small>

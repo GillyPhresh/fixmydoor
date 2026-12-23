@@ -61,6 +61,7 @@ export function cleared(i: Terms) {
     i.paidCents >= required
   );
 }
+import {state,deferred,requestHelp,policy} from "./recovery";
 export async function ready(tx: Prisma.TransactionClient, quoteId: string) {
   const rule = await tx.auditEvent.findUnique({
     where: { id: "prepay-" + quoteId },
@@ -72,11 +73,11 @@ export async function ready(tx: Prisma.TransactionClient, quoteId: string) {
   }
   const invoice = await tx.invoice.findUnique({
     where: { quoteId },
-    include: { quote: { include: { depositRequest: true,booking:{select:{status:true,requestScope:true}} } } },
+    include: { quote: { include: { depositRequest: true,booking:{select:{status:true,requestScope:true,visitMode:true}} } } },
   });
   if(!invoice||invoice.quote.booking?.status==="CANCELLED")return false;
   if(invoice.createdBy==="booking-advance")return invoice.status==="PAID"&&invoice.paidCents===invoice.totalCents&&invoice.quote.booking?.requestScope==="On-site inspection";
-  return cleared(invoice);
+  return cleared(invoice)||await deferred(tx,invoice,invoice.quote.booking?.visitMode);
 }
 
 export async function startPayment(
@@ -173,7 +174,7 @@ export function registerPayments(app: Express) {
     res.set("Cache-Control", "private, no-store");
     const input = z
       .object({
-        token: z.string().max(220),
+        token: z.string().max(220),assistance:z.enum(['help','stop','arrival','completion']).optional(),
         pay: z
           .object({ cents: z.number().int().positive(), deposit: z.boolean() })
           .strict()
@@ -187,6 +188,8 @@ export function registerPayments(app: Express) {
       const id = paymentId(input.data.token);
       if (!id) return void res.sendStatus(403);
       const config = liveStripe();
+      const action=input.data.assistance;
+      if(action){if(input.data.pay)return void res.sendStatus(400);await prisma.$transaction(tx=>requestHelp(tx,id,action))}
       if (input.data.pay) {
         if (!config) return void res.sendStatus(404);
         const url = await startPayment(config.key, id, input.data.pay);
@@ -209,8 +212,11 @@ export function registerPayments(app: Express) {
       const rule = await prisma.auditEvent.findUnique({
         where: { id: "prepay-" + i.quoteId },
       });
+      const flow=await state(prisma,id);
       const pack=invoicePackage(i,i.quote.booking?.visitMode==="REMOTE");
       res.json({
+        later:i.createdBy==="fixed-service"&&i.quote.booking?.visitMode==="ONSITE"&&i.quote.booking.status!=="CANCELLED"&&!i.paidCents&&!i.quote.depositRequest&&i.totalCents<(await policy(prisma)).limit*100,
+        request:flow.request,approved:flow.approved?.action,stopped:flow.stop,
         packageInfo:pack?[false,true].map(fr=>({scope:localizedScope(pack.scope,fr),terms:packageTerms(pack.code,fr)})):undefined,
         awaitingVisit:i.quote.booking?.status==="PENDING",
         number: i.number,

@@ -164,6 +164,7 @@ function classifyRequest(repairType: string, message: string) {
   };
 }
 
+import {queueLink} from "./recovery";
 async function hasCurrentTechnicianGrant(db: Prisma.TransactionClient, technicianId: string, job: {id:string;quoteId:string;category:string;province:string;city:string;status?:string}) {
   return ["ASSIGNED","SCHEDULED","EN_ROUTE","ON_SITE","IN_PROGRESS"].includes(job.status??"") && (await jobTechnicians(db,job)).includes(technicianId);
 }
@@ -831,6 +832,17 @@ export function registerPortal(
     }));
   }
 
+  portal.post("/technician/jobs/:id/payment-link",safeRoute(async(req,res)=>{
+    const account=await accountFor(req);
+    deny(account?.kind==="TECHNICIAN"&&account.technicianId,"Technician required.");
+    await prisma.$transaction(async tx=>{
+      const job=await tx.job.findFirst({where:{id:req.params.id,technicianId:account.technicianId,status:"IN_PROGRESS",technicianResponse:"ACCEPTED"}});
+      deny(job&&await hasCurrentTechnicianGrant(tx,account.technicianId!,job),"Active assignment required.");
+      const invoice=await tx.invoice.findUniqueOrThrow({where:{quoteId:job.quoteId}});
+      await queueLink(tx,invoice.id,account.id,"TECHNICIAN");
+    });
+    res.json({ok:true});
+  }));
   portal.post("/technician/jobs/:id/changes",safeRoute(async(req,res)=>{
     const input=z.object({details:z.string().trim().min(10).max(2000),materials:z.string().max(1000),estimate:z.string().max(200)}).strict().parse(req.body);
     const account=await accountFor(req);

@@ -43,6 +43,7 @@ import "./operations.css";
 const Operations = lazy(() => import("./Operations"));
 const RewardDesk=lazy(()=>import("../components/Rewards").then(m=>({default:m.RewardDesk})));
 const Payouts=lazy(()=>import("../components/Payouts"));
+const Recovery = lazy(()=>import("./Recovery"));
 const PaymentReview = lazy(()=>import("./PaymentReview"));
 const AccountReview = lazy(()=>import("./AccountReview"));
 const Visits = lazy(()=>import("./Visits"));
@@ -63,6 +64,7 @@ const links = [
   ["Quotations", "/admin/commercial#quotes", FileText],
   ["Benefit requests","/admin?tab=rewards",Star],
   ["Earnings & payouts","/admin?tab=earnings",BriefcaseBusiness],
+  ["Payment recovery","/admin?tab=recovery",Receipt],
   ["Payment review","/admin?tab=payments",Receipt],
   ["Invoices", "/admin/commercial#invoices", Receipt],
   ["Consultations", "/admin/commercial#remote", Video],
@@ -426,7 +428,7 @@ export default function Management({ children }: { children?: ReactNode }) {
         </button>
       </header>
       <div className="mg-body">
-        {path==="/admin"&&tab==="rewards"?<RewardDesk/>:path==="/admin"&&tab==="earnings"?<Payouts/>:path==="/admin"&&tab==="payments"?<PaymentReview/>:path==="/admin"&&tab==="accounts"?<AccountReview/>:path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="pipeline"?<WorkQueue pipeline/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="rewards"?<RewardDesk/>:path==="/admin"&&tab==="earnings"?<Payouts/>:path==="/admin"&&tab==="recovery"?<Recovery/>:path==="/admin"&&tab==="payments"?<PaymentReview/>:path==="/admin"&&tab==="accounts"?<AccountReview/>:path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="pipeline"?<WorkQueue pipeline/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (

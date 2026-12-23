@@ -1074,10 +1074,18 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   const currentPrice=form.watch("visitMode")==="REMOTE"?prices.find(r=>r.code==="remote"):findPrice(form.watch("repairType")||"");
   const inspection=prices.find(r=>r.code==="advance");
   const [offer,setOffer]=useState<Rate>();
+  const [choice,setChoice]=useState("full");
+  const [rules,setRules]=useState({enabled:false,limit:0,percent:25});
+  useEffect(()=>{if(bookingOnly)fetch("/api/collection-policy").then(r=>r.ok?r.json():Promise.reject()).then(setRules).catch(()=>{})},[bookingOnly]);
+  const onsite=offer&&offer.code!=="advance"&&!videoChoice;
+  const partial=onsite&&rules.enabled&&offer.cents>=20000&&offer.cents<=50000;
+  const later=onsite&&offer.cents<rules.limit*100;
+  const method=(choice==="deposit"&&!partial||["arrival","completion"].includes(choice)&&!later)?"full":choice;
+  const upfront=method==="deposit"&&offer?Math.round(offer.cents*rules.percent/100):undefined;
   const [checkingPrice,checkPrice]=useState(false);
   const submitting=useRef(false);
   useEffect(()=>{
-    setOffer(undefined);
+    setOffer(undefined);setChoice('full');
     if(!bookingOnly||step!==5||isQuote||form.getValues("requestScope")==="Quotation request"&&form.getValues("visitMode")!=="REMOTE"){checkPrice(false);return;}
     let active=true;
     const b=form.getValues();
@@ -1134,7 +1142,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       const trackingUrl = response.data.trackingUrl;
       try{sessionStorage.removeItem("fmd-preference")}catch{}
       if(purchase&&offer&&trackingUrl){
-        try{await buyNow(trackingUrl.split("/").pop()!,offer,language==="fr");return}
+        try{await buyNow(trackingUrl.split("/").pop()!,offer,language==="fr",method,upfront);return}
         catch{toast.error(local("Request saved. Use your tracking link to check payment.","Demande enregistrée. Vérifiez le paiement via votre lien de suivi."))}
       }
       submitting.current=false;
@@ -2525,7 +2533,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 )} />
                 {bookingOnly&&<div className="sm:col-span-2 min-w-0 overflow-hidden rounded-2xl border border-orange-200" aria-live="polite">
                   {checkingPrice?<p className="p-4">{local("Checking price…","Vérification du prix…")}</p>:offer?<><div className="bg-[#452412] p-4 text-white">
-                    <span className="text-sm text-orange-100">{offer.code==="advance"?local("Inspection deposit","Acompte d’inspection"):local("Total due today","Total à payer")}</span>
+                    <span className="text-sm text-orange-100">{offer.code==="advance"?local("Inspection deposit","Acompte d’inspection"):local("Service total","Total du service")}</span>
                     <b className="block text-3xl">{moneyCAD(offer)}</b>
                     {offer.saving&&<span>{offer.saving.kind==="ReferralUse"?local("Referral credit","Crédit de parrainage"):local("Member savings","Économie membre")} −{moneyCAD({...offer,cents:offer.saving.cents})}</span>}
                   </div>
@@ -2534,7 +2542,16 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     <p>{localizedScope(offer.scope,language==="fr")}</p>
                     <p className="text-sm">{packageTerms(offer.code,language==="fr")}</p>
                     <p className="border-t pt-3 text-sm">{local("Pay securely on Stripe without an account. We’ll confirm your appointment separately. Refund requests are reviewed by our team.","Payez sur Stripe sans créer de compte. Nous confirmerons le rendez-vous séparément et examinerons toute demande de remboursement.")}</p>
-                    <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal min-h-12 h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Opening Stripe…","Ouverture de Stripe…"):offer.code==="advance"?local("Pay deposit with Stripe","Payer l’acompte avec Stripe"):local("Pay in full with Stripe","Payer en totalité avec Stripe")}</Button>
+                    <label className="block font-semibold">{local("How would you like to pay?","Comment souhaitez-vous payer ?")}
+                    <select className="mt-2 w-full min-w-0 rounded-xl border bg-white p-3 text-base" value={method} onChange={e=>setChoice(e.target.value)}>
+                    <option value="full">{offer.code==="advance"?local("Pay inspection deposit","Payer l’acompte d’inspection"):local("Pay in full now","Tout payer maintenant")}</option>
+                    {partial&&<option value="deposit">{rules.percent}% · {local("Deposit","Acompte")}</option>}
+                    <option value="link">{local("Email my payment link","Recevoir le lien par courriel")}</option>
+                    {later&&<><option value="arrival">{local("Request payment on arrival","Demander à payer à l’arrivée")}</option><option value="completion">{local("Request payment after service","Payer après les travaux sur demande")}</option></>}
+                    <option value="help">{local("I need payment help","J’ai besoin d’aide")}</option></select></label>
+                    <div aria-live="polite" className="rounded-lg bg-amber-50 p-3 text-sm">
+                    {upfront?moneyCAD({...offer,cents:upfront})+local(" now · "," maintenant · ")+moneyCAD({...offer,cents:offer.cents-upfront})+local(" on completion"," à la fin des travaux"):method==="full"?local("Due now","À payer maintenant")+" · "+moneyCAD(offer):["arrival","completion"].includes(method)?local("Subject to approval. Pay FixMyDoor directly. We’ll confirm terms before dispatch.","Sous réserve d’autorisation. Payez directement FixMyDoor. Nous confirmerons les modalités avant la visite."):local("No charge now. Payment is required before service unless we approve another arrangement.","Aucun débit maintenant. Paiement avant le service sauf accord de notre équipe.")}</div>
+                    <Button type="submit" value="pay" className="btn-primary w-full whitespace-normal min-h-12 h-auto" disabled={form.formState.isSubmitting||photoUploading||photoUploadError}>{form.formState.isSubmitting?local("Please wait…","Veuillez patienter…"):method==="link"?local("Email payment link","Envoyer le lien"):method==="help"?local("Request help","Demander de l’aide"):method==="deposit"?local("Pay deposit with Stripe","Payer l’acompte avec Stripe"):method!=="full"?local("Submit for approval","Demander l’autorisation"):offer.code==="advance"?local("Pay deposit with Stripe","Payer l’acompte avec Stripe"):local("Pay in full with Stripe","Payer en totalité avec Stripe")}</Button>
                   </div></>:<p className="p-4">{local("Nothing due today. We’ll review your request and confirm the price with you before you pay.","Rien à payer aujourd’hui. Nous confirmerons le prix avec vous avant le paiement.")}</p>}</div>}
                 {bookingOnly&&<details className="guest-safety sm:col-span-2"><summary>{local("Payment safety and reporting","Sécurité du paiement et signalement")}</summary><PaymentNotice/></details>}
                 {!offer&&<Button type="submit" className="btn-primary w-full sm:col-span-2" disabled={(bookingOnly&&checkingPrice)||form.formState.isSubmitting || photoUploading || photoUploadError}>{form.formState.isSubmitting ? local("Sending…","Envoi…") : local("Send Request","Envoyer la demande")}</Button>}

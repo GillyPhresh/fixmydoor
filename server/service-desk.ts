@@ -145,7 +145,8 @@ export function followUpAt(now:Date,zone:string){
  while(Number(hour.format(next))<9||Number(hour.format(next))>=19)next.setMinutes(next.getMinutes()+30);
  return next;
 }
-export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSchema>,login?:Login) {
+import {choice,schedule,registerRecovery} from './recovery';
+export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSchema>,login?:Login,method:z.infer<typeof choice>='full',expected?:number) {
   const current = await fixed(tx, b,login);
   if (
     !current ||
@@ -237,11 +238,7 @@ export async function purchase(tx: Tx, b: Booking, rate: z.infer<typeof offerSch
         }),
       },
     });
-  // One checkout follow-up per new unpaid order, shared with the overdue worker.
-  if(b.customerConsent&&!b.emailOptOut){
-    const nextAt=followUpAt(new Date(),zoneFor(b.serviceProvince||"",b.timeZone||undefined));
-    await tx.billingNotice.create({data:{id:"auto-"+i.id+"-0",invoiceId:i.id,kind:"Retry",nextAt}});
-  }
+  await schedule(tx,i,b,customerId,method,expected,quote.id,dueOn);
   return payPath(i.id);
 }
 const input = z
@@ -251,7 +248,7 @@ const input = z
     date: z.iso.date().optional(),
     start: z.iso.datetime().optional(),
     previous: z.iso.datetime().optional(),
-    rate: offerSchema.optional(),
+    method:choice.optional(),expected:z.number().int().positive().optional(),rate: offerSchema.optional(),
     quote:z.object({id:z.string().max(100),version:z.number().int(),cents:z.number().int()}).strict().optional(),
     message: z.string().trim().max(500).optional(),
   })
@@ -267,7 +264,7 @@ export async function visit(tx: Tx, data: z.infer<typeof input>,login?:Login) {
   }
   if (data.action === "buy" && !data.rate) throw Error();
   if (data.action === "buy" && data.rate)
-    return { pay: await purchase(tx, b, data.rate,login) };
+    return { pay: await purchase(tx, b, data.rate,login,data.method,data.expected) };
   const where = { entityType: "VisitThread", entityId: b.id };
   if (["cancel", "refund", "message"].includes(data.action)) {
     if (
@@ -541,6 +538,7 @@ export async function reminders(now = new Date()) {
             ? "Overdue"
             : "";
     if (!kind || i.paidCents >= i.totalCents) continue;
+    if(await prisma.auditEvent.count({where:{entityType:'Recovery',entityId:i.id,action:{in:['stop','approve-arrival','approve-completion','help','arrival','completion']}}}))continue;
     const id = "auto-" + i.id + "-" + i.paidCents;
     await prisma.billingNotice.upsert({
       where: { id },
@@ -550,7 +548,7 @@ export async function reminders(now = new Date()) {
   }
 }
 export function registerDesk(app: Express, auth: RequestHandler) {
-  const url = "/api/admin/service-desk";
+  registerRecovery(app,auth);const url = "/api/admin/service-desk";
   const limit = rateLimit({ windowMs: 60000, max: 45 });
   app.post("/api/automation/missed-call", limit, async (req, res) => {
     const key = process.env.FMD_CALL_EVENT_KEY;

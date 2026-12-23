@@ -31,13 +31,13 @@ export function paymentPage(nonce: string) {
 <script nonce="${nonce}">
 const el=id=>document.getElementById(id), params=new URLSearchParams(location.search),ref=params.get("attempt");
 let token=location.hash.slice(1),fr=params.get("lang")==="fr"||navigator.language.startsWith('fr'),busy=false,timer,tries=0;
-try{if(!token&&ref)token=sessionStorage.getItem('fmd-pay-'+ref)||'';if(ref)fr=sessionStorage.getItem('fmd-fr')==='true'}catch{}
+try{if(!token&&ref)token=sessionStorage.getItem('fmd-pay-'+ref)||'';if(ref||sessionStorage.getItem('fmd-fr')&&!params.has('lang'))fr=sessionStorage.getItem('fmd-fr')==='true'}catch{}
 history.replaceState(null,'',location.pathname);
 const t=(a,b)=>fr?b:a, money=c=>new Intl.NumberFormat(fr?'fr-CA':'en-CA',{style:'currency',currency:'CAD'}).format(c/100);
 function add(parent,tag,value,css=''){const n=document.createElement(tag);n.textContent=value;n.className=css;parent.append(n);return n}
 function button(name,fn,primary=false){add(el('buttons'),'button',name,primary?'main':'').onclick=fn}
-async function request(pay){
- const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,pay}),cache:'no-store',signal:AbortSignal.timeout(20000)});
+async function request(pay,assistance){
+ const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,pay,assistance}),cache:'no-store',signal:AbortSignal.timeout(20000)});
  if(!r.ok)throw Error(String(r.status));return r.json()
 }
 function render(i){
@@ -63,12 +63,26 @@ function render(i){
  if(checking&&tries++<8)timer=setTimeout(load,3000);
  if(i.canPay&&!checking){
  if(!i.pending&&i.deposit)add(el('buttons'),'p',t('After the deposit, the remaining balance will be ','Après cet acompte, le solde sera de ')+money(i.due-i.deposit)+'.');
- for(const [cents,deposit] of [[i.deposit,true],[i.due,false]]){
+ for(const [cents,deposit] of [[i.due,false],[i.deposit,true]]){
  if(!cents||i.pending&&i.pending!==cents)continue;
- button((i.pending?t('Resume checkout','Reprendre le paiement'):deposit?t('Pay deposit','Payer l’acompte'):i.advance?t('Pay deposit','Payer l’acompte'):t('Pay balance','Payer le solde'))+' · '+money(cents),()=>pay(cents,deposit),!!(i.pending||deposit||!i.deposit))}
+ button((i.pending?t('Resume checkout','Reprendre le paiement'):deposit?t('Pay deposit','Payer l’acompte'):i.advance?t('Pay deposit','Payer l’acompte'):t('Pay balance','Payer le solde'))+' · '+money(cents),()=>pay(cents,deposit),!!(i.pending||!deposit))}
  add(el('buttons'),'p',t('Card details are entered only on Stripe.','Les données de carte sont saisies uniquement sur Stripe.'))}
  if(i.due&&!i.canPay)el('note').textContent=t('Contact us to review payment options.','Contactez-nous pour les options de paiement.');
- if(i.due)button(t('Refresh status','Actualiser'),load);
+ if(i.due&&!checking){
+const act=async action=>{if(busy)return;busy=true;try{render(await request(undefined,action))}catch{el('note').textContent=t('Please contact FixMyDoor for help.','Veuillez contacter FixMyDoor.')}finally{busy=false}};
+if(i.approved)el('hint').textContent=i.approved==='approve-arrival'?t('Payment approved on arrival. Balance still due.','Paiement autorisé à l’arrivée. Solde à régler.'):t('Payment approved on completion. Balance still due.','Paiement autorisé à la fin des travaux. Solde à régler.');
+else if(['arrival','completion','help'].includes(i.request))el('hint').textContent=t('Your request is with our team. We’ll contact you. Your balance remains due.','Demande transmise. Nous vous contacterons. Le solde reste dû.');
+else if(i.request==='link')el('hint').textContent=t('Payment link requested. You can also pay here.','Lien de paiement demandé. Vous pouvez aussi payer ici.');
+if(i.later&&!i.approved&&!['arrival','completion'].includes(i.request)){
+ add(el('buttons'),'p',t('Need more flexibility? Subject to team approval.','Besoin de flexibilité ? Sous réserve d’autorisation.'));
+ button(t('Request payment on arrival','Demander à payer à l’arrivée'),()=>act('arrival'));
+ button(t('Request payment after service','Demander à payer après les travaux'),()=>act('completion'));
+}
+if(i.request!=='help')button(t('Request payment help','Demander de l’aide'),()=>act('help'));
+if(!i.stopped)button(t('Stop payment reminders','Arrêter les rappels'),()=>act('stop'));
+else add(el('buttons'),'p',t('Reminders stopped','Rappels désactivés'));
+}
+if(i.due)button(t('Refresh status','Actualiser'),load);
  if(i.paid)button(t('Print summary / Save PDF','Imprimer / Enregistrer en PDF'),()=>window.print())
 }
 async function pay(cents,deposit){

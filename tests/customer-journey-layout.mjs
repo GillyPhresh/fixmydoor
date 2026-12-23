@@ -22,6 +22,7 @@ try {
   await page.addInitScript(() => {
     if (location.protocol !== "http:") return;
     for (const [k, v] of [
+      ["language","en"],
       ["cookie-choice-v2", "denied"],
       ["human-check-v2", "verified"],
       ["push-offer-v1", "dismissed"],
@@ -34,6 +35,7 @@ try {
       url = new URL(req.url());
     if (url.origin !== base) return route.abort();
     if (!url.pathname.startsWith("/api/")) return route.continue();
+    if(url.pathname==="/api/collection-policy")return route.fulfill({json:{limit:200,enabled:true,percent:25}});
     if (url.pathname === "/api/pay-service") {
       if (req.method() === "GET")
         return route.fulfill({
@@ -126,7 +128,15 @@ try {
     await next("Review");
     await page.getByText("Pay in full with Stripe").waitFor();
     await inspect("review");
-    if(dir&&width===390)await page.locator(".fd-booking [aria-live=polite]").filter({hasText:"Total due today"}).last().screenshot({path:dir+"/before.png"});
+    const choices=page.getByLabel("How would you like to pay?");
+    assert.equal(await choices.inputValue(),"full");
+    await choices.selectOption("completion");
+    await page.getByText("Submit for approval").waitFor();
+    await inspect("approval");
+    await choices.selectOption("link");
+    await page.getByRole("button",{name:"Email payment link"}).waitFor();
+    await choices.selectOption("full");
+    if(dir&&width===390)await page.locator(".fd-booking [aria-live=polite]").filter({hasText:"Service total"}).last().screenshot({path:dir+"/before.png"});
     await page.goto(base + "/track/sample");
     await page
       .getByText(/Pay with Stripe/)
@@ -161,7 +171,7 @@ try {
     await inspect("paid");
   }
   assert.deepEqual(errors, []);
-  console.log("32 customer layouts passed");
+  console.log("Customer layouts and payment options passed");
 } finally {
   await browser.close();
   service.close();

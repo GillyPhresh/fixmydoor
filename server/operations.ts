@@ -39,9 +39,12 @@ const actions = z.discriminatedUnion("action", [
   z.object({ action: z.literal("remind"), id: z.string().max(120) }),
 ]);
 
+import {financeAlert} from "./booking-alerts";
+import {state as recoveryState} from "./recovery";
 export async function processBilling(
   id: string,
-  send = emailService.sendBillingNotice.bind(emailService)
+  send = emailService.sendBillingNotice.bind(emailService),
+  notify = financeAlert
 ) {
   if (isStagingMode) return;
   const claim = await prisma.billingNotice.updateMany({
@@ -63,12 +66,47 @@ export async function processBilling(
     },
   });
   const { customer, booking } = invoice.quote;
+  const flow=await recoveryState(prisma,invoice.id);
+  const closed=!open.includes(invoice.status)||booking?.status==="CANCELLED"||invoice.quote.status!=="ACCEPTED"||invoice.paidCents>=invoice.totalCents||!!await prisma.invoicePayment.count({where:{invoiceId:invoice.id,cents:{lt:0}}});
+  const blocked=closed||flow.stop||!!flow.approved;
+  if(job.kind==="Office"){
+    const result=blocked||invoice.paidCents?"skipped":await notify("unpaid")?"accepted":"failed";
+    await prisma.billingNotice.update({where:{id},data:{state:result}});
+    return result;
+  }
+  const campaign=id.startsWith("recover-")||id.startsWith("auto-")&&flow.events.some(e=>["deposit","link","full"].includes(e.action))&&!invoice.paidCents;
+  const manual=id.startsWith("manual-");
+  const expires=id.startsWith("recover-help")?180:id.startsWith("recover-options")?1440:4320;
+  const waiting=["help","arrival","completion"].includes(flow.request||"");
+  if((job.kind==="Retry"&&(closed||flow.stop||(!manual&&(flow.approved||waiting))||
+     (campaign||manual)&&!booking?.customerConsent||campaign&&(invoice.paidCents||Date.now()-+job.createdAt>expires*60000)))||
+     (job.kind==="Terms"&&(closed||!flow.approved||!booking?.customerConsent))||
+     (flow.stop&&["Overdue","Deposit"].includes(job.kind))){
+    await prisma.billingNotice.update({where:{id},data:{state:"skipped"}});return "skipped";
+  }
+  // Only invite a retry if Stripe still reports an open unpaid checkout.
+  if((campaign||manual)&&job.kind==="Retry"){
+    const a=await prisma.paymentAttempt.findFirst({where:{invoiceId:invoice.id,status:"PENDING"}});
+    if(a){
+      const config=liveStripe();
+      const s=config&&a.provider==="STRIPE"&&a.checkoutSessionId?
+        await fetch("https://api.stripe.com/v1/checkout/sessions/"+encodeURIComponent(a.checkoutSessionId),{
+          headers:{Authorization:"Bearer "+config.key},redirect:"error",signal:AbortSignal.timeout(7000)
+        }).then(r=>r.ok?r.json():null).catch(()=>null):null;
+      if(!s||s.id!==a.checkoutSessionId||!s.livemode||s.metadata?.fixmydoor!==a.id||s.client_reference_id!==a.id||s.amount_total!==a.cents||s.currency!=="cad"||s.status!=="open"||s.payment_status!=="unpaid"){
+        const state=job.attempts<3?"queued":"skipped";
+        await prisma.billingNotice.update({where:{id},data:{state,nextAt:new Date(Date.now()+300000)}});
+        return state;
+      }
+    }
+  }
   const org = customer.organization;
   const payment = job.paymentId
     ? await prisma.invoicePayment.findFirst({
         where: { id: job.paymentId, invoiceId: invoice.id },
       })
     : null;
+  if(payment&&job.kind==="Receipt"&&job.attempts===1)await notify("paid").catch(()=>false);
   const address = (org?.email || customer.email).trim().toLowerCase();
   const recipient = await prisma.portalAccount.findFirst({
     where: {
@@ -96,7 +134,7 @@ export async function processBilling(
     addressHash:createHmac("sha256",process.env.SESSION_SECRET).update(address).digest("hex")
   });
   const guest=approvedAddress && !recipient && !org && customer.category==="Individual" && !!liveStripe();
-  const automatic=job.id.startsWith("auto-");
+  const automatic=!campaign&&job.id.startsWith("auto-");
   const pending=automatic&&await prisma.paymentAttempt.count({where:{invoiceId:invoice.id,status:"PENDING"}});
   if(pending&&job.kind==="Retry"&&job.attempts<5&&invoice.paidCents===0&&booking?.status!=="CANCELLED"){
     await prisma.billingNotice.update({where:{id},data:{nextAt:new Date(Date.now()+24*3600000)}});
@@ -118,7 +156,7 @@ export async function processBilling(
     const sent = await send(
       address,
       id,
-      job.kind,
+      job.kind==="Terms"?flow.approved!.action:job.kind,
       invoice.number,
       payment?.cents ?? (job.kind==="Deposit"&&invoice.quote.depositRequest?invoice.quote.depositRequest.amountCents:invoice.totalCents - invoice.paidCents),
       org?.id || "",
