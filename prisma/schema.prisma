@@ -78,6 +78,36 @@ model Booking {
   @@index([requestedByPortalAccountId])
 }
 
+model StripePaymentRequest {
+  id                     String    @id @default(cuid())
+  bookingId              String
+  amountCents            Int
+  currency               String    @default("CAD")
+  purpose                String
+  description            String
+  status                 String    @default("CREATING")
+  activeSlot             String?   @unique
+  stripeSessionId        String?   @unique
+  checkoutUrl            String?
+  expiresAt              DateTime?
+  emailSentAt            DateTime?
+  confirmationEmailAt    DateTime?
+  paidAt                 DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([bookingId, createdAt])
+  @@index([bookingId, status])
+}
+
+model StripeWebhookEvent {
+  id         String   @id
+  eventType  String
+  receivedAt DateTime @default(now())
+
+  @@index([receivedAt])
+}
+
 model SmsDraft {
   id         String   @id @default(cuid())
   clientId   String?

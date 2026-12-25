@@ -676,6 +676,111 @@ class EmailService {
     }, "Portal password reset");
   }
 
+
+  async sendPaymentRequest(booking: Booking, amountCents: number, purpose: string, checkoutUrl: string | null) {
+    if (!this.canSendEmail() || !booking.email?.trim() || !checkoutUrl) return false;
+    let paymentUrl: URL;
+    try {
+      paymentUrl = new URL(checkoutUrl);
+    } catch {
+      return false;
+    }
+    if (paymentUrl.protocol !== "https:" || paymentUrl.hostname !== "checkout.stripe.com") return false;
+
+    const amount = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(amountCents / 100);
+    const reference = formatBookingDisplayId(booking);
+    const label = purpose === "ASSESSMENT" ? "Inspection or assessment" : "Service balance";
+    const creditNote = purpose === "ASSESSMENT" ? "Any paid assessment fee will be credited toward the saved final service balance." : "";
+    const useResend = this.getProviderName() === "resend";
+    const logoAttachment = useResend ? undefined : getLogoAttachment();
+    const logoHtml = renderEmailLogo(logoAttachment, { hosted: useResend });
+    const safeLink = escapeHtml(paymentUrl.toString());
+    const html = `
+      <div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;background:#fffaf2;border:1px solid #ead8bf;border-radius:20px;overflow:hidden;color:#35251b;">
+        <div style="background:#3d2113;padding:22px;text-align:center;">${logoHtml}<p style="margin:0;color:#f7efe4;font-size:13px;">A secure payment request for your FixMyDoor service</p></div>
+        <div style="padding:24px;">
+          <h1 style="margin:0 0 12px;color:#6b2b12;font-size:25px;">Your payment link is ready</h1>
+          <p style="font-size:16px;line-height:1.6;">Hello ${escapeHtml(booking.name)},</p>
+          <p style="font-size:16px;line-height:1.6;">Following your conversation with our team, we prepared a secure Stripe checkout for the service below. You can review the amount and payment methods on Stripe before paying.</p>
+          <div style="margin:20px 0;padding:18px;background:#fff;border:1px solid #ead8bf;border-radius:14px;">
+            <p style="margin:0 0 8px;"><strong>Service:</strong> ${escapeHtml(booking.repairType)}</p>
+            <p style="margin:0 0 8px;"><strong>Payment:</strong> ${escapeHtml(label)}</p>
+            <p style="margin:0 0 8px;"><strong>Amount (CAD):</strong> ${escapeHtml(amount)}</p>
+            <p style="margin:0;"><strong>Reference:</strong> ${escapeHtml(reference)}</p>
+          </div>
+          ${creditNote ? `<p style="font-size:14px;line-height:1.6;">${escapeHtml(creditNote)}</p>` : ""}
+          <p style="text-align:center;margin:24px 0;"><a href="${safeLink}" style="display:inline-block;background:#c73708;color:#fff;padding:14px 22px;border-radius:10px;text-decoration:none;font-weight:700;">Review and pay securely</a></p>
+          <p style="font-size:13px;line-height:1.6;color:#6b584b;">This secure link expires in about 23 hours. FixMyDoor will update your payment status after Stripe confirms the payment. If you have questions or need the link again, reply to this email or contact us at <a href="mailto:${escapeHtml(getBusinessEmail())}" style="color:#a9330c;">${escapeHtml(getBusinessEmail())}</a> or +1 (438) 347-1823.</p>
+          <p style="font-size:13px;line-height:1.6;color:#6b584b;">For your security, never send card details by email, text, or phone.</p>
+          <p style="margin-top:22px;">Thank you,<br><strong>FixMyDoor Services</strong></p>
+        </div>
+      </div>`;
+    try {
+      return await this.sendEmail({
+        from: this.config?.from,
+        to: booking.email.trim().toLowerCase(),
+        replyTo: getBusinessEmail(),
+        subject: `Secure FixMyDoor payment request · ${reference}`,
+        html,
+          text: `Hello ${booking.name},\n\nFollowing your conversation with FixMyDoor Services, your ${label.toLowerCase()} for ${booking.repairType} is ready. Amount (CAD): ${amount}. Reference: ${reference}.${creditNote ? `\n\n${creditNote}` : ""}\n\nReview and pay securely: ${paymentUrl.toString()}\n\nThe link expires in about 23 hours. Your payment status updates after Stripe confirms payment. Never send card details by email, text, or phone.\n\nFixMyDoor Services | +1 (438) 347-1823 | ${getBusinessEmail()}`,
+        ...getCustomerEmailMetadata("booking", reference),
+        attachments: logoAttachment ? [logoAttachment] : undefined,
+      }, "Stripe payment request email", (error) => {
+        this.lastSendError = summarizeEmailError(error);
+      });
+    } catch (error) {
+      this.lastSendError = summarizeEmailError(error);
+      return false;
+    }
+  }
+
+  async sendPaymentConfirmation(booking: Booking, amountCents: number, purpose: string) {
+    if (!this.canSendEmail() || !booking.email?.trim()) return false;
+    const amount = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(amountCents / 100);
+    const reference = formatBookingDisplayId(booking);
+    const label = purpose === "ASSESSMENT" ? "Inspection or assessment" : "Service balance";
+    const creditNote = purpose === "ASSESSMENT" ? "Your paid assessment fee will be credited toward the saved final service balance." : "";
+    const trackingUrl = booking.customerToken ? `${getPublicBaseUrl()}/track/${encodeURIComponent(booking.customerToken)}` : "";
+    const useResend = this.getProviderName() === "resend";
+    const logoAttachment = useResend ? undefined : getLogoAttachment();
+    const logoHtml = renderEmailLogo(logoAttachment, { hosted: useResend });
+    const html = `
+      <div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;background:#fffaf2;border:1px solid #ead8bf;border-radius:20px;overflow:hidden;color:#35251b;">
+        <div style="background:#3d2113;padding:22px;text-align:center;">${logoHtml}<p style="margin:0;color:#f7efe4;font-size:13px;">Payment received by FixMyDoor Services</p></div>
+        <div style="padding:24px;">
+          <h1 style="margin:0 0 12px;color:#6b2b12;font-size:25px;">Thank you — your payment is confirmed</h1>
+          <p style="font-size:16px;line-height:1.6;">Hello ${escapeHtml(booking.name)}, Stripe has confirmed your payment. Your FixMyDoor service request remains available in your customer tracking page.</p>
+          <div style="margin:20px 0;padding:18px;background:#fff;border:1px solid #ead8bf;border-radius:14px;">
+            <p style="margin:0 0 8px;"><strong>Service:</strong> ${escapeHtml(booking.repairType)}</p>
+            <p style="margin:0 0 8px;"><strong>Payment:</strong> ${escapeHtml(label)}</p>
+            <p style="margin:0 0 8px;"><strong>Amount received (CAD):</strong> ${escapeHtml(amount)}</p>
+            <p style="margin:0;"><strong>Reference:</strong> ${escapeHtml(reference)}</p>
+          </div>
+          ${trackingUrl ? `<p style="text-align:center;margin:24px 0;"><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;background:#c73708;color:#fff;padding:14px 22px;border-radius:10px;text-decoration:none;font-weight:700;">View your service request</a></p>` : ""}
+          ${creditNote ? `<p style="font-size:14px;line-height:1.6;">${escapeHtml(creditNote)}</p>` : ""}
+          <p style="font-size:14px;line-height:1.6;color:#6b584b;">This email confirms payment only. Our team will contact you about scheduling or the next step if anything remains to be arranged.</p>
+          <p style="margin-top:22px;">Thank you,<br><strong>FixMyDoor Services</strong></p>
+        </div>
+      </div>`;
+    try {
+      return await this.sendEmail({
+        from: this.config?.from,
+        to: booking.email.trim().toLowerCase(),
+        replyTo: getBusinessEmail(),
+        subject: `Payment confirmed · ${reference} · FixMyDoor Services`,
+        html,
+        text: `Hello ${booking.name}, Stripe has confirmed your FixMyDoor Services payment.\n\nService: ${booking.repairType}\nPayment: ${label}\nAmount received (CAD): ${amount}\nReference: ${reference}${trackingUrl ? `\nTrack your request: ${trackingUrl}` : ""}${creditNote ? `\n\n${creditNote}` : ""}\n\nThis email confirms payment only. Our team will contact you about scheduling or the next step if needed.\n\nFixMyDoor Services | +1 (438) 347-1823 | ${getBusinessEmail()}`,
+        ...getCustomerEmailMetadata("booking", `${reference}-payment`),
+        attachments: logoAttachment ? [logoAttachment] : undefined,
+      }, "Stripe payment confirmation email", (error) => {
+        this.lastSendError = summarizeEmailError(error);
+      });
+    } catch (error) {
+      this.lastSendError = summarizeEmailError(error);
+      return false;
+    }
+  }
+
   async sendBookingConfirmation(booking: Booking, noticeId?:string, payment?:PaymentView) {
     if (!this.canSendEmail()) {
       console.warn("Email service not initialized");

@@ -23,6 +23,7 @@ import type { Booking, BookingStatus, BookingUpdateRequest, ContentItem, Content
 import { formatBookingDisplayId } from "@shared/booking-code";
 import { getSmsUrl, getWhatsAppUrl, normalizePhoneForMessaging } from "@shared/phone";
 import { serviceCatalog } from "@shared/services";
+import { StripePaymentPanel } from "@/components/admin/StripePaymentPanel";
 
 const ADMIN_NOTIFICATION_CHOICE_KEY = "fixmydoor-admin-push-choice-v1";
 const promotionalSmsDispatchEnabled = false;
@@ -281,7 +282,7 @@ const workflowExamples = [
   ["Quote Amount", "Use a clear amount such as C$250, or a range such as C$180-C$320 when the final parts are not confirmed."],
   ["Staff", "Write who will handle the job, for example Richard, Team A, or Supplier follow-up."],
   ["Invoice / Quote Stage", "Choose where the paperwork is: not sent yet, quote sent, final invoice sent, or revised after a change."],
-  ["Payment Progress", "Choose the money status: no payment yet, deposit requested, part payment received, or fully paid."],
+  ["Payment Progress", "Stripe confirmation updates money received. Use a secure balance or assessment request to collect payment."],
   ["Quote / Invoice Notes", "Write customer-facing line items such as labour, hinges, delivery, installation, warranty, and payment terms."],
   ["Private Admin Notes", "Write internal reminders only, such as confirm hinge size, call after 6 PM, or customer prefers WhatsApp."],
 ] as const;
@@ -311,13 +312,6 @@ const invoiceStatusOptions = [
   { value: "Quote sent", label: "Quote sent to customer" },
   { value: "Invoice sent", label: "Final invoice sent" },
   { value: "Revised", label: "Revised quote/invoice sent" },
-] as const;
-
-const paymentStatusOptions = [
-  { value: "Not paid", label: "No payment received" },
-  { value: "Deposit requested", label: "Deposit requested" },
-  { value: "Partially paid", label: "Part payment received" },
-  { value: "Paid", label: "Fully paid" },
 ] as const;
 
 const reminderHelpSteps = [
@@ -2922,12 +2916,20 @@ export default function Admin() {
                                 </div>
                               </div>
                             )}
+                                    <StripePaymentPanel
+                                      bookingId={booking.id}
+                                      bookingReference={formatBookingDisplayId(booking)}
+                                      serviceName={booking.repairType}
+                                      quoteAmount={booking.quoteAmount}
+                                      customerEmail={booking.email}
+                                      emailOptOut={booking.emailOptOut}
+                                    />
                                     <div className="rounded-2xl border border-[#ead8bf] bg-white p-3 shadow-sm">
                                       <div className="mb-3 rounded-xl bg-[#fffaf2] p-3">
                                         <div>
                                           <Label>Admin Workflow</Label>
                                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                                    Set the appointment, quote, invoice status, payment status, assigned staff, and private notes from your phone.
+                                    Set the appointment, quote, invoice stage, assigned staff, and private notes; collect service payment through Stripe.
                                   </p>
                                   <details className="mt-2 rounded-xl border border-primary/10 bg-white px-3 py-2 text-xs">
                                     <summary className="cursor-pointer font-bold text-secondary">Example formats</summary>
@@ -3000,21 +3002,15 @@ export default function Admin() {
                                         {invoiceStatusOptions.map((option) => (
                                           <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                                         ))}
+                                        {booking.invoiceStatus === "Paid" && <SelectItem value="Paid" disabled>Paid · confirmed by Stripe</SelectItem>}
                                       </SelectContent>
                                     </Select>
                                     <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">Shows if paperwork has not been sent, a quote was sent, or the final invoice is ready.</p>
                                   </div>
                                   <div className="rounded-xl border border-primary/10 bg-[#fffaf2] p-3">
                                     <Label>Payment Progress</Label>
-                                    <Select value={bookingDraft.paymentStatus || "Not paid"} onValueChange={(value) => setBookingDraft((draft) => ({ ...draft, paymentStatus: value }))}>
-                                      <SelectTrigger className="mt-1 bg-white"><SelectValue /></SelectTrigger>
-                                      <SelectContent>
-                                        {paymentStatusOptions.map((option) => (
-                                          <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                    <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">Tracks whether money has not arrived, deposit is needed, part payment came in, or it is fully paid.</p>
+                                    <p className="mt-2 rounded-lg border border-[#ead8bf] bg-white px-3 py-2 text-sm font-black text-[#6b2b12]">{booking.paymentStatus || "Not paid"}</p>
+                                    <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">Updated from Stripe confirmations. Use the secure payment panel above; this status cannot be marked paid by hand.</p>
                                   </div>
                                 </div>
                                 <div className="min-w-0 rounded-xl border border-primary/10 bg-[#fffaf2] p-3 lg:col-span-2">
@@ -3405,6 +3401,14 @@ export default function Admin() {
                                       </div>
                                     </div>
                                   )}
+                                  <StripePaymentPanel
+                                    bookingId={selectedBooking.id}
+                                    bookingReference={formatBookingDisplayId(selectedBooking)}
+                                    serviceName={selectedBooking.repairType}
+                                    quoteAmount={selectedBooking.quoteAmount}
+                                    customerEmail={selectedBooking.email}
+                                    emailOptOut={selectedBooking.emailOptOut}
+                                  />
                                   <div className="rounded-2xl border border-[#ead8bf] bg-white p-4 shadow-sm">
                                     <div className="mb-3 grid gap-3 rounded-xl bg-[#fffaf2] p-3 sm:grid-cols-[1fr_auto] sm:items-center">
                                       <div>
@@ -3470,21 +3474,15 @@ export default function Admin() {
                                             {invoiceStatusOptions.map((option) => (
                                               <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                                             ))}
+                                            {selectedBooking.invoiceStatus === "Paid" && <SelectItem value="Paid" disabled>Paid · confirmed by Stripe</SelectItem>}
                                           </SelectContent>
                                         </Select>
                                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Shows whether nothing was sent, a quote was sent, or the final invoice is ready.</p>
                                       </div>
                                       <div className="min-w-0 rounded-xl border border-primary/10 bg-[#fffaf2] p-3">
                                         <Label>Payment Progress</Label>
-                                        <Select value={bookingDraft.paymentStatus || "Not paid"} onValueChange={(value) => setBookingDraft((draft) => ({ ...draft, paymentStatus: value }))}>
-                                          <SelectTrigger className="mt-1 bg-white"><SelectValue /></SelectTrigger>
-                                          <SelectContent>
-                                            {paymentStatusOptions.map((option) => (
-                                              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                                            ))}
-                                          </SelectContent>
-                                        </Select>
-                                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Shows whether payment is missing, requested, partly received, or fully paid.</p>
+                                        <p className="mt-2 rounded-lg border border-[#ead8bf] bg-white px-3 py-2 text-sm font-black text-[#6b2b12]">{selectedBooking.paymentStatus || "Not paid"}</p>
+                                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Updated from Stripe confirmations. Use the secure payment panel above; this status cannot be marked paid by hand.</p>
                                       </div>
                                       <div className="min-w-0 rounded-xl border border-primary/10 bg-[#fffaf2] p-3 lg:col-span-2">
                                         <div className="flex items-center justify-between gap-2">

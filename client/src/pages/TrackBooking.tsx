@@ -28,6 +28,8 @@ export default function TrackBooking() {
   const [booking, setBooking] = useState<TrackedBooking | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [paymentNotice, setPaymentNotice] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -47,6 +49,15 @@ export default function TrackBooking() {
       .then(({ data }) => {
         setBooking(data.booking);
         setError("");
+        const paymentAttempt = new URLSearchParams(window.location.search).get("payment");
+        if (paymentAttempt === "processing") {
+          const state = String(data.booking.paymentStatus || "").toLowerCase();
+          setPaymentNotice(state === "paid" || state === "partially paid"
+            ? "Stripe has confirmed your payment. This page shows the latest FixMyDoor status."
+            : "Stripe returned you to FixMyDoor. We are waiting for its secure confirmation. If you just paid, refresh the payment status in a moment.");
+        } else if (paymentAttempt === "not-completed") {
+          setPaymentNotice("Stripe checkout was not completed. No payment was recorded for this checkout. Contact FixMyDoor if you need a new link.");
+        }
       })
       .catch(() => {
         if (controller.signal.aborted) return;
@@ -59,6 +70,23 @@ export default function TrackBooking() {
       });
     return () => controller.abort();
   }, [token]);
+
+  const refreshPaymentStatus = async () => {
+    if (!token) return;
+    setRefreshing(true);
+    try {
+      const { data } = await axios.get<{ booking: TrackedBooking }>(`/api/bookings/track/${encodeURIComponent(token)}`, { timeout: 15000 });
+      setBooking(data.booking);
+      const state = String(data.booking.paymentStatus || "").toLowerCase();
+      setPaymentNotice(state === "paid" || state === "partially paid"
+        ? "Stripe has confirmed your payment. This page shows the latest FixMyDoor status."
+        : "Payment confirmation is still processing. Please check again shortly; do not pay a second time while Stripe is confirming it.");
+    } catch {
+      setPaymentNotice("We could not refresh the payment status right now. Please try again shortly.");
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const [fr, setFr] = useState(
     () =>
@@ -128,6 +156,17 @@ export default function TrackBooking() {
             </div>
             <img alt="" src="/email-service-v1.jpg" />
           </div>
+          {paymentNotice && (
+            <section className="mx-4 mt-4 rounded-2xl border border-[#e8c8a4] bg-[#fff7e9] p-4 text-sm leading-relaxed text-[#4b2a18] sm:mx-0" role="status">
+              <p className="font-bold">{t("Payment update", "Mise à jour du paiement")}</p>
+              <p className="mt-1">{paymentNotice}</p>
+              {new URLSearchParams(window.location.search).get("payment") === "processing" && (
+                <button type="button" onClick={() => void refreshPaymentStatus()} disabled={refreshing} className="mt-3 inline-flex min-h-10 items-center justify-center rounded-xl bg-[#6b2b12] px-4 font-bold text-white disabled:opacity-60">
+                  {refreshing ? t("Checking…", "Vérification…") : t("Refresh payment status", "Actualiser le statut du paiement")}
+                </button>
+              )}
+            </section>
+          )}
           <div className="visit-content">
             <VisitTools key={token} token={token} fr={fr} />
             <aside>

@@ -43,6 +43,7 @@ import { createContentItem, listAdminContent, listPublicContent, updateContentIt
 import { prisma } from "./prisma";
 import { findAdminByUsername, managers, verifyPassword, hashPassword } from "./auth";
 import { emailService, getPublicBaseUrl } from "./email";
+import { parseCadAmount, registerStripeAdminRoutes, registerStripeWebhook } from "./stripe-payments";
 import type { Booking, BookingStatusHistoryEntry, BookingUpdateRequest } from "@shared/types";
 import { formatBookingDisplayId } from "@shared/booking-code";
 import { serviceCatalog } from "@shared/services";
@@ -454,6 +455,29 @@ async function ensureDatabaseCompatibility() {
       "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       "sentAt" DATETIME
     )`,
+    `CREATE TABLE IF NOT EXISTS "StripePaymentRequest" (
+      "id" TEXT NOT NULL PRIMARY KEY,
+      "bookingId" TEXT NOT NULL,
+      "amountCents" INTEGER NOT NULL,
+      "currency" TEXT NOT NULL DEFAULT 'CAD',
+      "purpose" TEXT NOT NULL,
+      "description" TEXT NOT NULL,
+      "status" TEXT NOT NULL DEFAULT 'CREATING',
+      "activeSlot" TEXT,
+      "stripeSessionId" TEXT,
+      "checkoutUrl" TEXT,
+      "expiresAt" DATETIME,
+      "emailSentAt" DATETIME,
+      "confirmationEmailAt" DATETIME,
+      "paidAt" DATETIME,
+      "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS "StripeWebhookEvent" (
+      "id" TEXT NOT NULL PRIMARY KEY,
+      "eventType" TEXT NOT NULL,
+      "receivedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
     `ALTER TABLE "ContentItem" ADD COLUMN "updatedAt" DATETIME NOT NULL DEFAULT '1970-01-01 00:00:00'`,
     `CREATE UNIQUE INDEX IF NOT EXISTS "Admin_username_key" ON "Admin"("username")`,
     `CREATE UNIQUE INDEX IF NOT EXISTS "Booking_customerToken_key" ON "Booking"("customerToken")`,
@@ -480,6 +504,11 @@ async function ensureDatabaseCompatibility() {
     `CREATE INDEX IF NOT EXISTS "SmsDraft_createdAt_idx" ON "SmsDraft"("createdAt")`,
     `CREATE INDEX IF NOT EXISTS "SmsDraft_clientId_idx" ON "SmsDraft"("clientId")`,
     `CREATE INDEX IF NOT EXISTS "SmsDraft_bookingId_idx" ON "SmsDraft"("bookingId")`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS "StripePaymentRequest_activeSlot_key" ON "StripePaymentRequest"("activeSlot")`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS "StripePaymentRequest_stripeSessionId_key" ON "StripePaymentRequest"("stripeSessionId")`,
+    `CREATE INDEX IF NOT EXISTS "StripePaymentRequest_bookingId_createdAt_idx" ON "StripePaymentRequest"("bookingId", "createdAt")`,
+    `CREATE INDEX IF NOT EXISTS "StripePaymentRequest_bookingId_status_idx" ON "StripePaymentRequest"("bookingId", "status")`,
+    `CREATE INDEX IF NOT EXISTS "StripeWebhookEvent_receivedAt_idx" ON "StripeWebhookEvent"("receivedAt")`,
   ];
 
   for (const statement of statements) {
@@ -1565,6 +1594,9 @@ async function startServer() {
       next();
     } catch (error) { next(error); }
   });
+  // Stripe requires the untouched request body to verify webhook signatures.
+  // Keep this route ahead of the global JSON parser below.
+  registerStripeWebhook(app);
 
   prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch((error) => {
     console.error("Expired session cleanup failed:", error);
@@ -1620,6 +1652,8 @@ async function startServer() {
     }
     res.status(401).json({ success: false, error: "Authentication required" });
   }
+
+  registerStripeAdminRoutes(app, requireAuth);
 
   function cleanOptionalText(value: unknown, maxLength = 1000) {
     return typeof value === "string" && value.trim().length > 0
@@ -2486,6 +2520,54 @@ async function startServer() {
         return res.status(404).json({ success: false, error: "Booking not found" });
       }
 
+      const quoteChanged = "quoteAmount" in update && String(update.quoteAmount ?? "").trim() !== String(existingBooking.quoteAmount ?? "").trim();
+      if (quoteChanged) {
+        const activeBalanceRequest = await prisma.stripePaymentRequest.findFirst({
+          where: { bookingId: id, purpose: "BALANCE", status: { in: ["CREATING", "OPEN"] } },
+        });
+        if (activeBalanceRequest) {
+          const proposedDue = parseCadAmount(update.quoteAmount);
+          const priorPayments = await prisma.stripePaymentRequest.aggregate({
+            where: { bookingId: id, status: "PAID" },
+            _sum: { amountCents: true },
+          });
+          if (proposedDue === null || proposedDue - (priorPayments._sum.amountCents || 0) !== activeBalanceRequest.amountCents) {
+            return res.status(409).json({ success: false, error: "A secure Stripe link is already open for the current balance. Let it expire or settle it before changing the quote." });
+          }
+        }
+        const recordedPayments = await prisma.stripePaymentRequest.aggregate({
+          where: { bookingId: id, status: "PAID" },
+          _sum: { amountCents: true },
+        });
+        if ((recordedPayments._sum.amountCents || 0) > 0 && parseCadAmount(update.quoteAmount) === null) {
+          return res.status(409).json({ success: false, error: "Keep a valid CAD quote while Stripe payments are recorded for this booking." });
+        }
+      }
+
+      const requestedPaymentStatus = typeof update.paymentStatus === "string" ? update.paymentStatus.trim().toLowerCase() : "";
+      const requestedInvoiceStatus = typeof update.invoiceStatus === "string" ? update.invoiceStatus.trim().toLowerCase() : "";
+      const paymentStatusChanged = "paymentStatus" in update && requestedPaymentStatus !== String(existingBooking.paymentStatus || "").trim().toLowerCase();
+      const invoiceStatusChanged = "invoiceStatus" in update && requestedInvoiceStatus !== String(existingBooking.invoiceStatus || "").trim().toLowerCase();
+      const isStripeControlledPaymentState =
+        (paymentStatusChanged && ["paid", "partially paid"].includes(requestedPaymentStatus)) ||
+        (invoiceStatusChanged && requestedInvoiceStatus === "paid");
+      if (isStripeControlledPaymentState) {
+        const totalDue = parseCadAmount("quoteAmount" in update ? update.quoteAmount : existingBooking.quoteAmount);
+        const stripePayments = await prisma.stripePaymentRequest.aggregate({
+          where: { bookingId: id, status: "PAID" },
+          _sum: { amountCents: true },
+        });
+        const confirmedCents = stripePayments._sum.amountCents || 0;
+        const validPaidState = totalDue !== null && (
+          (requestedPaymentStatus === "paid" && confirmedCents >= totalDue) ||
+          (requestedPaymentStatus === "partially paid" && confirmedCents > 0 && confirmedCents < totalDue) ||
+          (requestedInvoiceStatus === "paid" && confirmedCents >= totalDue)
+        );
+        if (!validPaidState) {
+          return res.status(409).json({ success: false, error: "Payment progress is updated automatically after Stripe confirms the matching payment. Create or review a secure payment request instead." });
+        }
+      }
+
       const previousStatus = existingBooking.status as Booking["status"];
       const nextStatus = status || previousStatus;
       const history = parseStatusHistory(existingBooking.statusHistory);
@@ -2513,8 +2595,11 @@ async function startServer() {
       }
       if ("quoteAmount" in update) updateData.quoteAmount = cleanOptionalText(update.quoteAmount, 80);
       if ("quoteNotes" in update) updateData.quoteNotes = cleanOptionalText(update.quoteNotes, 1000);
-      if ("invoiceStatus" in update) updateData.invoiceStatus = cleanOptionalText(update.invoiceStatus, 80);
-      if ("paymentStatus" in update) updateData.paymentStatus = cleanOptionalText(update.paymentStatus, 80);
+      if ("invoiceStatus" in update && String(existingBooking.invoiceStatus || "").trim().toLowerCase() !== "paid") {
+        updateData.invoiceStatus = cleanOptionalText(update.invoiceStatus, 80);
+      }
+      // Verified Stripe payment records are the source of truth. Ignore payment
+      // status values in admin drafts so saving other fields cannot undo them.
       if ("staffAssigned" in update) updateData.staffAssigned = cleanOptionalText(update.staffAssigned, 120);
       if ("adminNotes" in update) updateData.adminNotes = cleanOptionalText(update.adminNotes, 1000);
       const requestedEmailOptOut = "emailOptOut" in update ? update.emailOptOut === true : undefined;
@@ -2581,7 +2666,27 @@ async function startServer() {
         return {saved,notice,notify};
       });
       if(!outcome)return res.status(409).json({error:conflict});
-      const booking=outcome.saved;
+      let booking=outcome.saved;
+      if (quoteChanged) {
+        const recordedPayments = await prisma.stripePaymentRequest.aggregate({
+          where: { bookingId: id, status: "PAID" },
+          _sum: { amountCents: true },
+        });
+        const confirmedCents = recordedPayments._sum.amountCents || 0;
+        const totalDue = parseCadAmount(booking.quoteAmount);
+        if (confirmedCents > 0 && totalDue !== null) {
+          const fullyPaid = confirmedCents >= totalDue;
+          await prisma.booking.update({
+            where: { id },
+            data: {
+              paymentStatus: fullyPaid ? "Paid" : "Partially paid",
+              invoiceStatus: fullyPaid ? "Paid" : "Invoice sent",
+            },
+          });
+          booking.paymentStatus = fullyPaid ? "Paid" : "Partially paid";
+          booking.invoiceStatus = fullyPaid ? "Paid" : "Invoice sent";
+        }
+      }
       const normalizedBooking = toBooking(booking);
 
       if(live()&&outcome.notify&&!outcome.notice)await queueClient(booking,booking.status+":"+booking.updatedAt.toISOString()).catch(()=>console.warn("Customer push unavailable"));
@@ -2604,6 +2709,10 @@ async function startServer() {
     }
 
     try {
+      const paymentHistory = await prisma.stripePaymentRequest.count({ where: { bookingId: id } });
+      if (paymentHistory > 0) {
+        return res.status(409).json({ success: false, error: "This booking has Stripe payment history and cannot be deleted. Keep it for the financial record." });
+      }
       await prisma.booking.delete({
         where: { id },
       });
