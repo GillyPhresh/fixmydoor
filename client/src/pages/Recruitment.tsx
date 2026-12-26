@@ -8,8 +8,9 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, MapPin, ShieldCheck
 import axios from "axios";
 import { useDesignLanguage } from "@/components/language";
 import "./commercial.css";
+import "./recruitment-apply.css";
 
-import { jurisdictionNames, onsiteCategories, provinces } from "../../../shared/regions";
+import { jurisdictionNames, onsiteCategories, provinces, validFsa } from "../../../shared/regions";
 const statuses = ["NEW", "SCREENING", "INTERVIEW", "ONBOARDING", "CLOSED"] as const;
 type Status = typeof statuses[number];
 type Application = {
@@ -38,18 +39,43 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export function TechnicianApplicationPage() {
   const { language, local } = useDesignLanguage();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const posting = useRef(false);
+  const [issue,setIssue] = useState("");
+  function postalArea(value:string) {
+    return value.toUpperCase().replace(/[ -]/g,"").slice(0,3);
+  }
+  function suggestRegion(field:HTMLInputElement) {
+    const region=field.form?.elements.namedItem("province") as HTMLSelectElement|null;
+    if(region && !region.value){
+      const match=provinces.filter(p=>validFsa(p,postalArea(field.value)));
+      if(match.length===1)region.value=match[0];
+    }
+  }
   const confirmation = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (state === "sent") confirmation.current?.focus(); }, [state]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    if(!formData.has("requestedCategories")){
-      const search=event.currentTarget.querySelector<HTMLInputElement>("input[type=search]");
-      search?.setCustomValidity(local("Select at least one task.","Sélectionnez au moins une tâche."));
-      search?.reportValidity();
-      search?.setCustomValidity("");
-      return;
-    }
+    if(posting.current)return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const flag=(selector:string,message:string)=>{
+      setIssue(message);
+      const input=form.querySelector<HTMLElement>(selector);
+      input?.focus();
+      input?.scrollIntoView({block:"center"});
+    };
+    for(const [name,value] of formData)if(typeof value==="string" && name!=="requestedCategories")formData.set(name,value.trim());
+    const postal=String(formData.get("serviceFsa")).toUpperCase().replace(/[ -]/g,"");
+    const area=postalArea(postal);
+    if(!validFsa(String(formData.get("province")),area) || (postal.length!==3 && !/^...\d[ABCEGHJ-NPRSTVWXYZ]\d$/.test(postal)))
+      return flag("[name=serviceFsa]",local("Check your postal code and province or territory.","Vérifiez votre code postal et votre province ou territoire."));
+    formData.set("serviceFsa",area);
+    if(!formData.has("requestedCategories"))
+      return flag("input[type=search]",local("Select at least one skill before applying.","Sélectionnez au moins une compétence."));
+    if(String(formData.get("experience")).length<10)
+      return flag("[name=experience]",local("Add a short example of the work you do.","Donnez un exemple de vos travaux."));
+    setIssue("");
+    posting.current=true;
     const data = {
       ...Object.fromEntries(formData),
       accepted:formData.has("accepted"),language,policyVersion,
@@ -61,7 +87,7 @@ export function TechnicianApplicationPage() {
       setState("sent");
     } catch {
       setState("error");
-    }
+    } finally {posting.current=false;}
   }
 
   return <main className="fd-recruit" lang={language} data-no-translate>
@@ -71,7 +97,7 @@ export function TechnicianApplicationPage() {
       <div className="fd-wrap">
         <p className="fd-kicker"><Wrench aria-hidden="true" />{local("Technician network", "Réseau de techniciens")}</p>
         <h1>{local("Join the FixMyDoor Technician Network", "Rejoignez le réseau de techniciens FixMyDoor.")}</h1>
-        <p>{local("Apply to work with FixMyDoor on repair, installation, and maintenance requests where your skills and service area match.", "Posez votre candidature pour des travaux de réparation, d’installation et d’entretien qui correspondent à vos compétences et à votre secteur.")}</p>
+        <p>{local("Apply from any province or territory. Tell us where you work and what you do. No account or résumé required.","Postulez partout au Canada. Indiquez votre secteur et vos compétences. Aucun compte ni CV requis.")}</p>
         <a className="fd-button recruit-start" href="#application">{local("Start application","Commencer ma candidature")} <ArrowRight aria-hidden="true"/></a>
       </div>
     </section>
@@ -81,30 +107,32 @@ export function TechnicianApplicationPage() {
           <h2 tabIndex={-1} ref={confirmation}>{local("Application received.", "Candidature reçue.")}</h2>
           <p>{local("Our team will review your details and contact you if there’s a match.", "Notre équipe étudiera votre dossier et vous contactera si votre profil répond à nos besoins.")}</p>
           <a className="fd-button fd-button-outline" href="/">{local("Return to the website", "Retour au site")}</a>
-        </div> : <form onSubmit={submit} aria-busy={state === "sending"}>
+        </div> : <form onSubmit={submit} onChange={()=>{if(issue)setIssue("");if(state==="error")setState("idle")}} aria-busy={state === "sending"}>
           <h2>{local("Apply to join", "Poser votre candidature")}</h2>
-          <fieldset><legend>{local("Contact and location", "Coordonnées et emplacement")}</legend>
+          <fieldset><legend><span className="step-mark">1</span>{local("Contact and location", "Coordonnées et emplacement")}</legend>
             <div className="fd-field-grid">
               <Field label={local("Full name", "Nom complet")}><input name="name" autoComplete="name" required minLength={2} maxLength={120} /></Field>
               <Field label={local("Email address", "Adresse courriel")}><input name="email" type="email" autoComplete="email" required maxLength={180} /></Field>
               <Field label={local("Phone number", "Téléphone")}><input name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={35} /></Field>
               <Field label={local("City", "Ville")}><Suggestions id="recruit-cities" items={towns()}/><input name="city" autoComplete="address-level2" list="recruit-cities" required minLength={2} maxLength={100} onChange={e=>applyLocationDefault(e.target.value)}/></Field>
               <Field label={local("Province or territory", "Province ou territoire")}><select name="province" required defaultValue={provinces.find(p=>p===new URLSearchParams(location.search).get("region"))??""}><option value="">{local("Select a province or territory", "Sélectionner une province ou un territoire")}</option>{provinces.map(p => <option key={p} value={p}>{jurisdictionNames[p][language === "en" ? 0 : 1]} ({p})</option>)}</select></Field>
-              <Field label={local("First 3 postal code characters", "3 premiers caractères du code postal")}><input name="serviceFsa" autoComplete="postal-code" autoCapitalize="characters" required minLength={3} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]" /></Field>
+              <Field label={local("Postal code or first 3 characters", "Code postal ou 3 premiers caractères")}><input name="serviceFsa" autoComplete="postal-code" autoCapitalize="characters" required minLength={3} maxLength={7} placeholder="H3G" onChange={e=>suggestRegion(e.currentTarget)}/></Field>
               <Field label={local("Service radius", "Rayon de service")}><select name="serviceRadiusKm" required defaultValue="50">{[25, 50, 100, 250, 500].map(km => <option value={km} key={km}>{km} km</option>)}</select></Field>
             </div>
-            <p className="fd-help">{local("We estimate reach using postal-area centres. Staff confirm actual coverage before assigning work.", "Nous estimons la portée à partir du centre des secteurs postaux. L’équipe confirme la couverture réelle avant d’attribuer un travail.")}</p>
+            <p className="fd-help">{local("Only the first three postal characters are sent. We confirm your service area before assigning work.", "Seuls les trois premiers caractères du code postal sont envoyés. Nous confirmons votre secteur avant toute affectation.")}</p>
           </fieldset>
-          <fieldset><legend>{local("Services and qualifications", "Services et qualifications")}</legend>
+          <fieldset><legend><span className="step-mark">2</span>{local("Services and qualifications", "Services et qualifications")}</legend>
             <Interests/>
             <Field label={local("Tell us about the work you do", "Décrivez les travaux que vous réalisez")}>
-              <textarea name="experience" aria-describedby="application-summary" required minLength={10} maxLength={2000} rows={4} />
+              <textarea name="experience" placeholder={local("For example, I’ve repaired doors and fitted hinges for three years.","Par exemple, je répare des portes et pose des charnières depuis trois ans.")} aria-describedby="application-summary" required minLength={10} maxLength={2000} rows={4} />
             </Field>
             <p className="fd-help" id="application-summary">{local("Include your specialties and experience. Do not upload or enter licence numbers, ID, or insurance documents here; we will request required documents securely during screening.", "Précisez vos spécialités et votre expérience. Ne téléversez pas et ne saisissez pas de numéros de permis, pièces d’identité ou documents d’assurance ici; nous demanderons les documents requis de façon sécurisée pendant la présélection.")}</p>
           </fieldset>
+          <h3><span className="step-mark">3</span>{local("Review and submit","Vérifier et envoyer")}</h3>
           <Agreement/><p className="fd-help"><a href="/privacy-policy">{local("Privacy policy", "Politique de confidentialité")}</a></p>
+          {issue && <p className="fd-error" role="alert">{issue}</p>}
           {state === "error" && <p className="fd-error" role="alert">{local("We couldn’t submit your application. Check your entries or try again shortly.", "L’envoi a échoué. Vérifiez vos renseignements ou réessayez dans quelques instants.")}</p>}
-          <button className="fd-button fd-button-primary" disabled={state === "sending"}>{state === "sending" ? local("Submitting…", "Envoi en cours…") : local("Submit application", "Envoyer la candidature")} <ArrowRight aria-hidden="true" /></button>
+          <button type="submit" className="fd-button fd-button-primary" disabled={state === "sending"}>{state === "sending" ? local("Submitting…", "Envoi en cours…") : local("Submit application", "Envoyer la candidature")} <ArrowRight aria-hidden="true" /></button>
         </form>}
       </section>
       <aside className="fd-recruit-process"><PolicyLink/>

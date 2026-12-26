@@ -1225,8 +1225,8 @@ export default function Admin() {
   const [callError,setCallError]=useState("");
   const saveManualBooking = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!manualBookingDraft.name.trim() || !manualBookingDraft.phone.trim() || !manualBookingDraft.repairType.trim()) {
-      toast.error("Name, phone number, and service are required");
+    if (!manualBookingDraft.name.trim() || (!manualBookingDraft.phone.trim() && !manualBookingDraft.email?.trim()) || !manualBookingDraft.repairType.trim()) {
+      toast.error("Enter a name, a service and either a phone number or an email address");
       return;
     }
 
@@ -1248,7 +1248,7 @@ export default function Admin() {
       setStatusFilter("ALL");
       setWorkflowFilter("ALL");
       setCurrentPage(1);
-      toast.success("Customer and phone booking saved");
+      toast.success("Customer and service request saved");
       location.assign("/admin/commercial#booking/"+createdBooking.id);
     } catch (err: any) {
       setCallError(err?.response?.data?.error || "Unable to save. Check your connection and try again.");
@@ -1932,11 +1932,11 @@ export default function Admin() {
                   </DialogTrigger>
                   <DialogContent className="max-h-[88vh] w-[calc(100vw-1rem)] max-w-2xl overflow-x-hidden overflow-y-auto rounded-2xl p-4">
                     <DialogHeader>
-                      <DialogTitle>Add Phone-Call Booking</DialogTitle>
+                      <DialogTitle>Phone or email booking</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={saveManualBooking} className="grid gap-3">
                       <div className="rounded-2xl border border-[#ead8bf] bg-[#fffaf2] p-3 text-xs leading-relaxed text-muted-foreground">
-                        Save a new customer and their request together. Leave the appointment blank until technician coverage is confirmed. No login or email required.
+                        Enter a phone number or email address. Add an email to send a Stripe link after saving. Confirm technician coverage before scheduling. Never enter card details here.
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
@@ -1956,11 +1956,10 @@ export default function Admin() {
                             value={manualBookingDraft.phone}
                             onChange={(event) => setManualBookingDraft((draft) => ({ ...draft, phone: event.target.value }))}
                             placeholder="+1 438..."
-                            required
                           />
                         </div>
                         <div>
-                          <Label htmlFor="manual-booking-email">Email Optional</Label>
+                          <Label htmlFor="manual-booking-email">Email for Stripe checkout</Label>
                           <Input
                             id="manual-booking-email"
                             type="email"

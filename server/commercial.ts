@@ -758,6 +758,8 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         const existing=await tx.invoice.findUnique({where:{quoteId}});
         if(existing)return existing;
         if(quote.bookingId){
+          if(await tx.stripePaymentRequest.count({where:{bookingId:quote.bookingId,status:{in:["CREATING","OPEN","PAID"]}}}))
+            throw new Conflict("Reconcile the separate Stripe payment request before issuing another bill.");
           const prior=await tx.invoice.findFirst({where:{createdBy:"booking-advance",quote:{bookingId:quote.bookingId},status:{not:"VOIDED"}},include:{attempts:true,payments:true,quote:true}});
           if(prior){
             if(quote.totalCents>99999999||await tx.booking.count({where:{id:quote.bookingId,status:"CANCELLED"}}))throw new Conflict("Review the service status and invoice total before applying payment.");
@@ -880,6 +882,12 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         if(draft.gstCents || draft.qstCents || draft.gstRegistration || draft.qstRegistration)
           throw new Conflict("Review the tax on this draft before issuing it.");
       }
+      const linked = await tx.invoice.findUniqueOrThrow({where:{id:req.params.id},select:{quote:{select:{booking:{select:{status:true,email:true,requestScope:true}}}}}});
+      const source=linked.quote.booking;
+      if(source?.status==="CANCELLED")throw new Conflict("Cancelled service requests cannot be billed.");
+      if(source && ["Manual phone request","Manual email request"].includes(source.requestScope||"") &&
+         req.body?.guestEmail && req.body.guestEmail!==source.email)
+        throw new Conflict("Verify the email against the original booking before billing.");
       const result = await tx.invoice.updateMany({
         where: { id: req.params.id, status: "DRAFT" },
         data: { status: "ISSUED", issuedAt: new Date() },
@@ -1055,6 +1063,52 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
       );
     })
   );
+  // One agreed labour line for staff intake. Issuing and sending still require invoice review.
+  r.post("/bookings/:id/payment-draft",route(async (req,res)=>{
+    const data=z.object({
+      description:z.string().trim().min(3).max(160),
+      amountCents:z.number().int().min(50).max(2500000),
+      email:z.email().max(100),agreed:z.literal(true),
+    }).strict().parse(req.body);
+    const actorId=String(req.session.adminId);
+    const draft=await prisma.$transaction(async tx=>{
+      const b=await tx.booking.findUniqueOrThrow({where:{id:req.params.id},include:{customer:{include:{organization:true}}}});
+      const c=b.customer;
+      if(!["Manual phone request","Manual email request"].includes(b.requestScope||"")||
+         !c||c.category!=="Individual"||c.organization||b.emailOptOut||((b.email||c.email)&&(b.email!==data.email||c.email!==data.email))||
+         !["PENDING","CONFIRMED"].includes(b.status)||b.paymentStatus||b.invoiceStatus||b.quoteAmount)
+        throw new Conflict("Check the request, customer email and existing payment details before billing.");
+      if(await tx.quotation.count({where:{bookingId:b.id}})||
+         await tx.stripePaymentRequest.count({where:{bookingId:b.id,status:{in:["CREATING","OPEN","PAID"]}}}))
+        throw new Conflict("Review the existing quote or payment link for this request.");
+      if(!b.email){
+        // Complete a new, isolated phone intake only. Never redirect an existing account's invoices.
+        const added=await tx.customer.updateMany({
+          where:{id:c.id,email:"",portalAccounts:{none:{}},invitations:{none:{}},quotations:{none:{}},bookings:{none:{id:{not:b.id}}}},
+          data:{email:data.email}
+        });
+        if(!added.count)throw new Conflict("Confirm this email on the customer profile first.");
+        await tx.booking.update({where:{id:b.id},data:{email:data.email}});
+      }
+      checkSupplierTax(0,"");
+      const line={kind:"Labour",description:data.description,quantity:1,unitCents:data.amountCents};
+      const totals={description:data.description,taxLabel:"",taxCents:0,subtotalCents:data.amountCents,totalCents:data.amountCents};
+      const dueOn=new Date(Date.now()+86400000).toISOString().slice(0,10);
+      const q=await tx.quotation.create({data:{
+        ...totals,customerId:c.id,bookingId:b.id,propertyId:b.propertyId,
+        status:"ACCEPTED",notes:"Management confirmed the customer agreed to the service and price by phone or email.",
+        expiresOn:dueOn,lines:{create:{...line,position:0}},
+      }});
+      const invoice=await tx.invoice.create({data:{
+        ...totals,number:"INV-"+randomUUID().toUpperCase(),quoteId:q.id,customerName:c.name,
+        lines:JSON.stringify([line]),dueOn,createdBy:actorId,
+      }});
+      await tx.auditEvent.create({data:{actorType:"ADMIN",actorId,entityType:"Invoice",entityId:invoice.id,
+        action:"STAFF_PRICE_AGREEMENT_RECORDED",metadata:JSON.stringify({bookingId:b.id,amountCents:data.amountCents})}});
+      return {id:invoice.id};
+    });
+    res.status(201).json(draft);
+  }));
   r.get(
     "/bookings/:id",
     route(async (req, res) => {
@@ -1069,6 +1123,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
           preferredContactMethod: true,
           photos: true,
           adminNotes: true,
+          requestScope:true, emailOptOut:true, paymentStatus:true, invoiceStatus:true, quoteAmount:true,
           consultation: true,
           quotations: {
             where: { status: "ACCEPTED" },

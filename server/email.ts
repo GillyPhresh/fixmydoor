@@ -908,6 +908,47 @@ class EmailService {
     }
   }
 
+  async sendMaterialCashApprovalRequest(to: string, reference: string, service: string, description: string, cents: number, linkValue: string, fr = false, approvalId = "") {
+    if (!this.canSendEmail() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !Number.isSafeInteger(cents) || cents < 50 || cents > 250000) return false;
+    let link: URL;
+    try {
+      link = new URL(linkValue);
+      if (link.origin !== getPublicBaseUrl() || link.pathname !== "/material-approval" || !/^[A-Za-z0-9_-]{43}$/.test(link.hash.slice(1))) return false;
+    } catch { return false; }
+    const amount = "CAD $" + (cents / 100).toFixed(2);
+    const title = fr ? "Autorisation de matériaux à examiner" : "Materials request for your approval";
+    const copy = fr
+      ? `Votre technicien signale un achat nécessaire pour terminer le travail. Vérifiez les matériaux et le montant exact (${amount}) avant de répondre. Cette demande concerne uniquement les matériaux, pas la main-d’œuvre ni les frais de service. FixMyDoor doit aussi l’autoriser avant toute collecte d’argent comptant.`
+      : `Your technician reports a purchase needed to finish the work. Review the exact materials and amount (${amount}) before you respond. This request is for materials only, not labour or service fees. FixMyDoor must also authorize it before any cash is collected.`;
+    return this.sendEmail({
+      from: this.config?.from,
+      to,
+      replyTo: getBusinessEmail(),
+      noticeId: approvalId ? `material-consent-${approvalId}` : undefined,
+      subject: `FixMyDoor Services | ${title} | ${amount}`,
+      ...card(getPublicBaseUrl(), { fr, title, amount, tag: reference, contact: getBusinessEmail(), copy, rows: [[fr ? "Service" : "Service", service], [fr ? "Matériaux proposés" : "Proposed materials", description]], url: link.toString(), button: fr ? "Examiner et répondre" : "Review and respond", note: fr ? "Décision unique. Rouvrez ce lien privé sous 48 heures pour vérifier l’autorisation avant tout paiement." : "Respond once. Reopen this private link within 48 hours to verify management approval before handing over cash." }),
+      ...getCustomerEmailMetadata("status", reference),
+    }, "Materials approval request");
+  }
+
+  async sendJobCompletionEmail(to:string,reference:string,service:string,summary:string,fr:boolean,url:string,noticeId?:string) {
+    if(!this.canSendEmail())return false;
+    const t=(en:string,frText:string)=>fr?frText:en;
+    const title=t("Please confirm your repair","Veuillez confirmer vos travaux");
+    const message=card(getPublicBaseUrl(),{
+      fr,title,tag:"JOB · "+reference,service,contact:getBusinessEmail(),
+      copy:t("Our team reviewed the work report and photo. Please confirm that the work was completed or tell us if something needs attention. Technician payment stays on hold until you confirm. This does not charge you.",
+        "Nous avons vérifié le rapport et la photo. Veuillez confirmer la fin des travaux ou signaler un problème. Le versement au technicien reste suspendu jusqu’à votre confirmation. Cette réponse ne vous coûte rien."),
+      rows:[[t("Job reference","Référence du travail"),reference],[t("Work completed","Travaux effectués"),summary]],
+      button:t("Review the work","Vérifier les travaux"),url,note:t("Your private link is valid for 14 days.","Ce lien privé est valide pendant 14 jours.")
+    });
+    return this.sendEmail({
+      from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,
+      subject:"FixMyDoor Services | "+title+" | "+reference,
+      ...message,...getCustomerEmailMetadata("status",reference)
+    },"Job completion notice");
+  }
+
   async sendStatusUpdate(booking: Booking,noticeId?:string,reminder=false) {
     if (!this.canSendEmail()) {
       console.warn("Email service not initialized");

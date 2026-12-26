@@ -1,4 +1,5 @@
 import {Choice,Province,postalAreas,towns} from "@/components/Choices";
+import { MapView } from "@/components/Map";
 import {useDesignLanguage} from "@/components/language";
 import {DispatchBoard} from "./Visit";
 import {ComplianceDesk} from "./ComplianceDesk";
@@ -14,7 +15,10 @@ type Tech = Technician & {
   jobs: Pick<Job, "id" | "description" | "status">[];
 };
 type Order = Job & {
+  completionNotice?: {state:string;expiresAt:string|null;respondedAt:string|null}|null;
   photos: { id: string; kind: string }[];
+  completionEvidence: { id: string; technicianId: string; afterPhotoId: string; accuracyMeters: number; distanceMeters: number; submittedAt: Date } | null;
+  materialCashApprovals: { id: string; technicianId: string; description: string; amountCents: number; status: string; emailState: string; customerConsentAt: Date | null; managementApprovedAt: Date | null; collectedAt: Date | null; receivedAt: Date | null; createdAt: Date }[];
   history: JobEvent[];
   quote: {
     invoice:{id:string}|null;
@@ -24,6 +28,7 @@ type Order = Job & {
   };
 };
 type T = (en: string, fr: string) => string;
+const money = (cents: number, currency = "CAD") => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
 function fields(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
   return Object.fromEntries(
@@ -382,6 +387,54 @@ export default function Delivery({ quoteId, t }: { quoteId: string; t: T }) {
     </fieldset>
   );
 }
+function JobSitePin({ job, save, t }: { job: Order; save: (work: () => Promise<unknown>) => Promise<void>; t: T }) {
+  const [open, setOpen] = useState(false);
+  const [pin, setPin] = useState<google.maps.LatLngLiteral | null>(job.siteLatitude !== null && job.siteLongitude !== null ? { lat: job.siteLatitude, lng: job.siteLongitude } : null);
+  const [mapError, setMapError] = useState("");
+  const embedded=Boolean(import.meta.env.VITE_FRONTEND_FORGE_API_KEY && import.meta.env.VITE_FRONTEND_FORGE_API_URL);
+  const address = [job.location, job.city, job.province, "Canada"].filter(Boolean).join(", ");
+  return <section className="my-4 rounded-2xl border border-border bg-card p-4">
+    <h4 className="font-bold">{t("Verified job-site pin", "Emplacement vérifié du chantier")}</h4>
+    <p className="text-sm text-muted-foreground">{job.siteLocationSetAt ? t("A management-confirmed pin is on file.", "Un emplacement confirmé par la direction est enregistré.") : t("Confirm the street-level job location before the technician closes this job. Drag or click the map to adjust the pin.", "Confirmez l’emplacement du chantier avant la clôture. Cliquez sur la carte pour ajuster le repère.")}</p>
+    {!open ? <button type="button" className="mt-3 rounded-xl border px-4 py-2" onClick={() => setOpen(true)}>{job.siteLocationSetAt ? t("Review or update location pin", "Vérifier ou modifier l’emplacement") : t("Set job location", "Définir l’emplacement")}</button> : <>
+      <p className="mt-2 text-sm">{address}</p>
+      <a className="mt-2 inline-block py-2 font-bold underline" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)} target="_blank" rel="noreferrer">{t("Find the service entrance on Google Maps", "Trouver l’entrée sur Google Maps")} ↗</a>
+      {embedded && <MapView className="mt-3 h-64 overflow-hidden rounded-xl" initialCenter={pin || { lat: 45.5019, lng: -73.5674 }} initialZoom={job.siteLocationSetAt ? 17 : 12} onMapReady={map => {
+        const marker = new google.maps.Marker({ map, draggable: true, position: pin || { lat: 45.5019, lng: -73.5674 } });
+        const set = (value: google.maps.LatLngLiteral) => { marker.setPosition(value); map.setCenter(value); setPin(value); };
+        marker.addListener("dragend", () => { const value = marker.getPosition(); if (value) set(value.toJSON()); });
+        map.addListener("click", (event: google.maps.MapMouseEvent) => { if (event.latLng) set(event.latLng.toJSON()); });
+        if (pin) { marker.setPosition(pin); map.setCenter(pin); }
+        else new google.maps.Geocoder().geocode({ address, componentRestrictions:{country:"CA"}, region: "CA" }, (results, status) => {
+          const point = results?.[0]?.geometry.location;
+          if (status === "OK" && point) {
+            map.setCenter(point); map.setZoom(18);
+            const first=results?.[0];
+            if (first && !first.partial_match && first.geometry.location_type==="ROOFTOP") set(point.toJSON());
+            else {marker.setPosition(point);setMapError(t("Select the exact building entrance to confirm the pin.","Sélectionnez l’entrée exacte du bâtiment pour confirmer le repère."));}
+          }
+          else setMapError(t("Map could not locate this address. Find it on Google Maps and click the building entrance on the map.", "La carte n’a pas trouvé l’adresse. Repérez-la sur Google Maps, puis cliquez sur l’entrée du bâtiment."));
+        });
+      }}/>}
+      <details className="my-3" open={!embedded||!!mapError}>
+        <summary>{t("Set verified coordinates manually","Entrer les coordonnées vérifiées")}</summary>
+        <p className="text-sm my-2">{t("Press and hold the entrance on your phone, or right-click on a computer. Copy the latitude and longitude here. Check the pin before confirming.","Maintenez le doigt sur l’entrée ou faites un clic droit sur ordinateur. Copiez la latitude et la longitude ici. Vérifiez le repère avant de confirmer.")}</p>
+        <label>{t("Service entrance coordinates (latitude, longitude)","Coordonnées de l’entrée (latitude, longitude)")}
+          <input type="text" className="w-full rounded-xl border p-3" autoComplete="off" defaultValue={pin ? pin.lat+", "+pin.lng : ""} placeholder="45.5019, -73.5674" onChange={e=>{
+            const parts=e.target.value.trim().split(/,\s*/);
+            const [lat,lng]=parts.map(Number);
+            setPin(parts.length===2 && lat>=41 && lat<=84 && lng>=-142 && lng<=-52?{lat,lng}:null);
+          }}/>
+        </label>
+      </details>
+      {mapError && <p role="status" className="mt-2 text-sm">{mapError}</p>}
+      {pin && <a target="_blank" rel="noreferrer" className="font-bold underline" href={"https://www.google.com/maps/search/?api=1&query="+pin.lat+","+pin.lng}>{t("Check selected pin","Vérifier le repère")} · {pin.lat.toFixed(6)}, {pin.lng.toFixed(6)} ↗</a>}
+      <p className="mt-2 text-sm">{pin ? t("Pin selected. Confirm that it marks the actual service address.", "Repère sélectionné. Confirmez qu’il indique l’adresse réelle du service.") : t("Select the exact service address on the map.", "Sélectionnez l’adresse exacte du service sur la carte.")}</p>
+      <button type="button" className="mt-3 rounded-xl bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" disabled={!pin} onClick={() => pin && void save(() => api.post("/jobs/" + job.id + "/site-location", { version: job.version, latitude: pin.lat, longitude: pin.lng, addressConfirmed: true }))}>{t("Confirm job-site pin", "Confirmer l’emplacement")}</button>
+    </>}
+  </section>;
+}
+
 function JobDetail({
   job,
   rev,
@@ -430,6 +483,19 @@ function JobDetail({
       <p>
         {job.reference} · {job.internalNotes}
       </p>
+      {!["COMPLETED","REVIEW","COMPLETION_SUBMITTED","CANCELLED"].includes(job.status) && <JobSitePin job={job} save={save} t={t}/>}
+      {job.completionNotice && <section className="my-4 grid gap-3 rounded-xl border p-4">
+        <strong>{t("Customer verification","Confirmation du client")}</strong>
+        {job.completionNotice.state==="confirmed"? t("Customer confirmed the work.","Travaux confirmés par le client.") :
+         job.completionNotice.state==="disputed"? t("Problem reported. Contact the customer before asking again. Payout held.","Problème signalé. Communiquez avec le client avant de redemander sa confirmation. Versement suspendu.") :
+         job.completionNotice.state==="accepted"? t("Email accepted. Waiting for the customer. Payout held.","Courriel accepté. Versement suspendu en attente de la confirmation du client.") :
+         job.completionNotice.state==="queued"? t("Confirmation email queued. Payout held.","Courriel en attente. Versement suspendu.") :
+         t("Email unavailable. Check the customer address. Payout held.","Envoi impossible. Vérifiez l’adresse. Versement suspendu.")}
+        {["accepted","disputed","failed","skipped"].includes(job.completionNotice.state) &&
+         <button type="button" className="rounded-xl border px-3 py-3" onClick={()=>window.confirm(t("Send a new secure review link? Only request another review after resolving any problem.","Envoyer un nouveau lien après la résolution de tout problème ?")) && void save(()=>api.post("/jobs/"+job.id+"/completion-email"))}>{t("Request confirmation again","Redemander la confirmation")}</button>}
+      </section>}
+      {job.completionEvidence && <p className="rounded-xl border border-border p-3 text-sm">{t("Technician phone GPS check", "Vérification GPS du technicien")}: {Math.round(job.completionEvidence.distanceMeters)} m from pin · ±{Math.round(job.completionEvidence.accuracyMeters)} m · {new Date(job.completionEvidence.submittedAt).toLocaleString()}</p>}
+      {job.materialCashApprovals?.length > 0 && <section className="my-4 rounded-2xl border border-border bg-card p-4"><h4 className="font-bold">{t("Materials cash requests", "Demandes d’argent pour matériaux")}</h4>{job.materialCashApprovals.map(item => <article key={item.id} className="my-3 rounded-xl border border-border p-3"><strong>{money(item.amountCents, "CAD")} · {item.status.replaceAll("_", " ")}</strong><p>{item.description}</p><p className="text-sm">{item.customerConsentAt ? t("Customer consent recorded", "Consentement du client enregistré") : t("Waiting for customer consent", "En attente du consentement du client")} · {t("Consent email", "Courriel de consentement")}: {item.emailState}</p><div className="flex flex-wrap gap-2">{item.status === "CUSTOMER_CONSENTED" && <><button type="button" className="rounded-xl bg-primary px-3 py-2 text-primary-foreground" onClick={() => void save(() => api.post(`/jobs/${job.id}/material-cash/${item.id}/decision`, { decision: "APPROVED" }))}>{t("Authorize exact amount", "Autoriser le montant exact")}</button><button type="button" className="rounded-xl border px-3 py-2" onClick={() => void save(() => api.post(`/jobs/${job.id}/material-cash/${item.id}/decision`, { decision: "DECLINED" }))}>{t("Decline", "Refuser")}</button></>}{["REQUESTED","CUSTOMER_CONSENTED","AUTHORIZED"].includes(item.status) && <button type="button" className="rounded-xl border px-3 py-2" onClick={()=>window.confirm(t("Withdraw this unused request? Confirm no cash was taken.","Retirer cette demande inutilisée ? Confirmez qu’aucun argent n’a été reçu.")) && void save(()=>api.post(`/jobs/${job.id}/material-cash/${item.id}/cancel`))}>{t("Withdraw request","Retirer la demande")}</button>}{item.status === "REQUESTED" && <button type="button" className="rounded-xl border px-3 py-2" onClick={() => void save(() => api.post(`/jobs/${job.id}/material-cash/${item.id}/resend`))}>{t("Resend consent email", "Renvoyer le courriel de consentement")}</button>}{item.status === "COLLECTED" && <button type="button" className="rounded-xl bg-primary px-3 py-2 text-primary-foreground" onClick={() => window.confirm(t("Confirm FixMyDoor has physically received this exact cash amount from the technician?", "Confirmez que FixMyDoor a physiquement reçu ce montant exact du technicien ?")) && void save(() => api.post(`/jobs/${job.id}/material-cash/${item.id}/received`))}>{t("Confirm cash received by FixMyDoor", "Confirmer la réception par FixMyDoor")}</button>}</div></article>)}</section>}
       {job.workPerformed && (
         <p>
           {job.workPerformed} · {job.labourMinutes} min · {job.materials} ·{" "}

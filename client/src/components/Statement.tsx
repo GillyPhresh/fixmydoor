@@ -20,9 +20,12 @@ export type Entry = {
   invoice?: string;
   completedOn?: string | null;
   cap?: number;
+  completionEmailState?: string;
 };
 export function stage(r: Entry) {
-  if (r.review || (!r.approved && !r.cap)) return "review";
+  if (r.review) return "review";
+  if (r.completionEmailState && r.completionEmailState !== "confirmed") return "email";
+  if (!r.approved && !r.cap) return "review";
   if (!r.approved) return "split";
   if (!r.approved.technician) return "zero";
   if (r.reconciled) return r.settledBy === "bank" ? "bank" : "stripe";
@@ -56,6 +59,7 @@ export function Statement<R extends Entry>({
     stripe: t("Stripe transfer verified", "Transfert Stripe vérifié"),
     zero: t("No payout due", "Aucun versement dû"),
     review: t("Needs review", "À vérifier"),
+    email: t("Completion email pending", "Courriel de fin en attente"),
   };
   const selected = rows.filter(
     r =>

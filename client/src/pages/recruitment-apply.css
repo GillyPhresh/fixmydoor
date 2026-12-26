@@ -1,0 +1,16 @@
+.fd-recruit #application{scroll-margin-top:6rem}
+.fd-recruit .fd-apply :is(fieldset,.fd-field-grid,.fd-field,.scope-picker,form){min-width:0;max-width:100%}
+.fd-apply .step-mark{display:inline-grid;place-items:center;vertical-align:middle;background:#7c310f;color:white;border-radius:50%;width:1.8rem;height:1.8rem;font:700 .95rem/1 system-ui;margin-inline-end:.6rem}
+.fd-recruit .fd-apply :is(input:not([type=checkbox]),select,textarea){font-size:1rem;min-height:46px;min-width:0;max-width:100%;scroll-margin-block:7rem}
+.fd-recruit .fd-apply :is(summary,.scope-picker details label,.policy-check){min-height:46px;cursor:pointer;padding-block:.65rem}
+.fd-recruit .fd-apply input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:#a53a0b}
+.fd-recruit .fd-apply :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #ab4216;outline-offset:3px}
+.fd-apply .chosen-skills{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.5rem}
+.fd-apply .chosen-skills button{background:#fff3df;color:#652809;font-weight:600;border:1px solid #ebc8a3;border-radius:1.3rem;min-height:44px;padding:.45rem .8rem;max-width:100%;white-space:normal}
+.fd-recruit .fd-apply button[type=submit]{min-height:52px;margin-block:.6rem;width:100%}
+@media(max-width:650px){
+ .fd-recruit .fd-apply .fd-field-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem}
+ .fd-recruit .fd-apply fieldset{padding-inline:0}
+ .fd-recruit .fd-apply :is(legend,h3){font-size:1.1rem;overflow-wrap:anywhere}
+ .fd-recruit .fd-apply .scope-picker :is(label,summary){line-height:1.4}
+}

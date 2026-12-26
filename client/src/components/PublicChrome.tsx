@@ -163,7 +163,7 @@ export function PublicHeader() {
     ["/services", "Services"],
     ["/services/commercial", local("Commercial", "Entreprises")],
     ["/services/recurring", local("Maintenance plans", "Entretien")],
-    ["/services/technicians", local("Technicians", "Techniciens")],
+    ["/technician-application", local("Apply for work", "Postuler")],
     ["/about", local("About", "À propos")],
     ["/contact", "Contact"],
   ];
@@ -267,8 +267,8 @@ export function PublicFooter() {
           <b>{local("Company", "Entreprise")}</b>
           <a href="/about">{local("About us", "À propos")}</a>
           <a href="/coverage">{local("Service areas", "Secteurs desservis")}</a>
-          <a href="/services/technicians">
-            {local("Technician network", "Réseau de techniciens")}
+          <a href="/technician-application">
+            {local("Apply as a technician", "Postuler comme technicien")}
           </a>
           <a href="/portal/login">
             {local("Account sign in", "Espace client")}

@@ -483,10 +483,10 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     website: "",
     ...overrides,
   });
-  for(const overrides of [{city:"Toronto", serviceProvince:"ON",serviceFsa:"M5V"},{visitMode:"REMOTE",repairType:"door-installation"}]){
+  for(const overrides of [{city:"Toronto", serviceProvince:"ON",serviceFsa:"V6B"},{visitMode:"REMOTE",repairType:"door-installation"}]){
     const blocked=await fetch(appUrl+"/api/bookings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(bookingBody(overrides))});
-    assert.equal(blocked.status,422);
-    assert.match((await blocked.json()).error,/No technician|on-site visit/);
+    assert.equal(blocked.status,overrides.city ? 400 : 422);
+    assert.match((await blocked.json()).error,/Invalid booking data|on-site visit/i);
   }
   const noPhoto = await fetch(`${appUrl}/api/bookings`, {
     method: "POST",
@@ -512,6 +512,13 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     null
   );
   assert.equal((await prisma.booking.findUniqueOrThrow({where:{customerToken:noPhotoConfirmation.trackingUrl.split("/").at(-1)}})).staffAssigned,"Richard");
+  assert.match(noPhoto.headers.get("permissions-policy"),/geolocation=\(self\)/);
+  const outside=await fetch(appUrl+"/api/bookings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(bookingBody({city:"Toronto",serviceProvince:"ON",serviceFsa:"M5V",email:"outside@example.invalid"}))});
+  assert.equal(outside.status,201);
+  const inquiry=await outside.json();
+  assert.equal(inquiry.coverage,"ENQUIRY");
+  const unassigned=await prisma.booking.findUniqueOrThrow({where:{customerToken:inquiry.trackingUrl.split("/").at(-1)}});
+  assert.notEqual(unassigned.staffAssigned,"Richard");
   const legacyToken = "legacy".padEnd(64, "a");
   await prisma.booking.create({
     data: {
@@ -976,6 +983,23 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
   ])
     assert.equal((await fetch(endpoint + url)).status, 401);
   assert.equal((await fetch(endpoint+"/invoice-options")).status,401);
+  const staffIntake=body=>fetch(appUrl+"/api/admin/bookings/manual",{method:"POST",headers:{cookie,"content-type":"application/json"},body:JSON.stringify(body)});
+  const staffDetails={name:"Sample enquiry",repairType:"door-repair"};
+  assert.equal((await staffIntake(staffDetails)).status,400);
+  const email="intake@example.invalid";
+  const emailIntake=await ok(await staffIntake({...staffDetails,email}),201);
+  assert.equal(emailIntake.booking.phone,"");
+  const staffUrl="/bookings/"+emailIntake.booking.id+"/payment-draft";
+  const staffAgreed={description:"Door repair",amountCents:15900,email,agreed:true};
+  assert.equal((await call(staffUrl,"POST",{...staffAgreed,agreed:false})).status,400);
+  assert.equal((await call(staffUrl,"POST",{...staffAgreed,email:"other@example.invalid"})).status,409);
+  const draftPayment=await ok(await call(staffUrl,"POST",staffAgreed),201);
+  assert.equal((await call(staffUrl,"POST",staffAgreed)).status,409);
+  const staffPrepared=await prisma.invoice.findUniqueOrThrow({where:{id:draftPayment.id},include:{quote:true}});
+  assert.equal(staffPrepared.quote.bookingId,emailIntake.booking.id);
+  assert.equal(staffPrepared.totalCents,15900);
+  assert.equal(staffPrepared.status,"DRAFT");
+  assert.equal(await prisma.billingNotice.count({where:{invoiceId:staffPrepared.id}}),0);
   const phoneIntake=await ok(await fetch(appUrl+"/api/admin/bookings/manual",{method:"POST",headers:{cookie,"content-type":"application/json"},body:JSON.stringify({name:"Caller Test",phone:"5145550137",repairType:"door-repair",serviceFsa:"h3g 1h6"})}),201);
   const savedCall=await prisma.booking.findUniqueOrThrow({where:{id:phoneIntake.booking.id}});
   assert.equal(savedCall.serviceProvince,"QC");
@@ -983,6 +1007,10 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
   const caller=await ok(await call("/customers/"+phoneIntake.booking.customerId),200);
   assert.equal(caller.phone,"5145550137");
   assert.equal(caller.email,"");
+  const callDraft=await ok(await call("/bookings/"+phoneIntake.booking.id+"/payment-draft","POST",{...staffAgreed,email:"caller@example.invalid"}),201);
+  assert.equal((await prisma.booking.findUniqueOrThrow({where:{id:phoneIntake.booking.id}})).email,"caller@example.invalid");
+  assert.equal((await prisma.customer.findUniqueOrThrow({where:{id:caller.id}})).email,"caller@example.invalid");
+  assert.equal(await prisma.billingNotice.count({where:{invoiceId:callDraft.id}}),0);
   assert.equal((await ok(await call("/bookings/"+phoneIntake.booking.id),200)).customerId,caller.id);
   await ok(await call("/customers","POST",{name:"Phone only",category:"Individual",phone:"5145550141"}),201);
   const person = {

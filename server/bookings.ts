@@ -158,6 +158,8 @@ export function validateBookingStatus(status: any): status is BookingStatus {
 export function normalizeCall(input:unknown){
   const data = {...(input && typeof input==="object"?input:{})} as Record<string,unknown>;
   for (const [field,value] of Object.entries(data)) if(typeof value==="string") data[field]=value.trim();
+  if(data.phone===undefined)data.phone="";
+  if(!data.phone && data.email)data.preferredContactMethod="Email";
   if(typeof data.serviceProvince==="string") data.serviceProvince=data.serviceProvince.toUpperCase();
   if(typeof data.serviceFsa==="string"){
     const postal=data.serviceFsa.toUpperCase().replace(/[ -]/g,"");
@@ -173,10 +175,10 @@ export function callProblem(data:Record<string,unknown>){
     return "Check the province and postal code. Enter H3G or H3G 1H6, or leave the postal code blank.";
   for(const [field,label,max] of [["name","Customer name",100],["phone","Phone",35],["repairType","Service",100],["message","Request details",1000],["adminNotes","Notes",1000],["address","Address",500],["city","City",100]] as const){
     const v=String(data[field]??"");
-    if(!v && ["name","phone","repairType"].includes(field))return label+" is required.";
+    if(!v && ["name","repairType"].includes(field))return label+" is required.";
     if(v.length>max)return label+" must be "+max+" characters or fewer.";
   }
-  return "Check the email address and contact details. Email is optional.";
+  return "Enter a phone number or a valid email address.";
 }
 export function validateManualBooking(body: any): body is ManualBookingRequest {
   if (!body || (body.serviceProvince && !provinces.some(p=>p===body.serviceProvince)) || (body.serviceFsa && (typeof body.serviceFsa!=="string" || !validFsa(body.serviceProvince || "",body.serviceFsa.toUpperCase())))) return false;
@@ -189,7 +191,7 @@ export function validateManualBooking(body: any): body is ManualBookingRequest {
     body.name.trim().length > 0 &&
     body.name.trim().length <= 100 &&
     typeof body.phone === "string" &&
-    body.phone.trim().length > 0 &&
+    (body.phone.trim().length > 0 || email.length > 0) &&
     body.phone.trim().length <= 35 &&
     (body.email===undefined || typeof body.email==="string") && (email === "" || (email.length <= 100 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) &&
     (body.address === undefined || (typeof body.address === "string" && body.address.trim().length <= 500)) &&
@@ -291,7 +293,7 @@ export async function saveManualBooking(booking: ManualBookingRequest): Promise<
     {
       status: "PENDING",
       changedAt: new Date().toISOString(),
-      note: "Manual phone request entered by admin",
+      note: booking.phone ? "Manual phone request entered by admin" : "Email request entered by admin",
     },
   ];
 
@@ -316,19 +318,19 @@ export async function saveManualBooking(booking: ManualBookingRequest): Promise<
       clientId: getClientIdForContact({ phone: booking.phone, email: booking.email || "" }),
       phone: booking.phone.trim(),
       email: booking.email?.trim().toLowerCase() || "",
-      address: booking.address?.trim() || "Phone request - address not confirmed",
+      address: booking.address?.trim() || "Address not confirmed",
       city: booking.city?.trim() || null,
       country: booking.country?.trim() || "Canada",
       preferredContactMethod: booking.preferredContactMethod?.trim() || "Phone call",
       urgency: booking.urgency?.trim() || null,
-      requestScope: "Manual phone request",
+      requestScope: booking.phone ? "Manual phone request" : "Manual email request",
       repairType: booking.repairType.trim(),
       preferredDate: booking.preferredDate?.trim() || null,
       message: booking.message?.trim() || null,
       customerToken: randomUUID().replace(/-/g, ""),
       customerConsent: booking.customerConsent === true,
       appointmentTime,
-      adminNotes: booking.adminNotes?.trim() || "Created from a phone call by admin.",
+      adminNotes: booking.adminNotes?.trim() || "Entered by management.",
       reminderAt,
       reminderWindow: reminderAt ? "2 hours before appointment" : null,
       reminderNote: reminderAt ? `About 2 hours left to go and do the ${booking.repairType.trim()} job. Check the customer details, route, tools, and parts before leaving.` : null,

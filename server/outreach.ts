@@ -81,8 +81,8 @@ export function draft({ topic, fr, province }: Interest) {
       " " +
       (province === "QC"
         ? t(
-            "Our on-site team currently serves Montréal. ",
-            "Notre équipe se déplace actuellement à Montréal. "
+            "Our team checks local availability across Canada. ",
+            "Notre équipe vérifie les disponibilités locales partout au Canada. "
           )
         : "") +
       t(

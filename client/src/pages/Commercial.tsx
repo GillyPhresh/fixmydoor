@@ -70,6 +70,7 @@ type RequestDetail = BookingSummary &
     | "preferredContactMethod"
     | "message"
     | "adminNotes"
+    | "requestScope" | "emailOptOut" | "paymentStatus" | "invoiceStatus" | "quoteAmount"
   > & {
     photos: string[];
     consultation: {
@@ -968,7 +969,7 @@ export default function Commercial() {
                   })
                 }
               >
-                {invoice.data.online?t("Issue invoice · Pay before dispatch","Facturer avant affectation"):t("Issue invoice","Émettre la facture")}
+                {invoice.data.guestEmail && approval===id+":"+invoice.data.guestEmail ? t("Issue and email Stripe link","Émettre et envoyer le lien Stripe") : invoice.data.online?t("Issue invoice · Pay before dispatch","Facturer avant affectation"):t("Issue invoice","Émettre la facture")}
               </button>
             )}
 
@@ -1586,6 +1587,36 @@ export default function Commercial() {
                   b.propertyId ?? ""
                 )}
               </p>
+            )}
+            {["Manual phone request","Manual email request"].includes(b.requestScope||"") && b.status!=="CANCELLED" && (
+              <section className="cm-intake cm-intake-pay" key={b.id}>
+                <h3>{t("Stripe payment by email","Paiement Stripe par courriel")}</h3>
+                {b.quotations.some(q=>q.invoice) ? b.quotations.map(q=>q.invoice && <p key={q.id}>
+                  {link(t("Review invoice","Vérifier la facture")+" · "+money(q.totalCents),"invoice",q.invoice.id)}
+                </p>) : b.quotations.length || b.quoteAmount || b.paymentStatus || b.invoiceStatus ?
+                  <p>{t("Review the existing quote and payment history before billing.","Vérifiez le devis et les paiements existants avant de facturer.")}</p> :
+                  b.emailOptOut ?
+                  <p>{t("A confirmed customer email is needed for a private payment link. Never take card details by phone.","Un courriel confirmé est requis pour le lien privé. Ne prenez jamais les données de carte par téléphone.")}</p> :
+                  <form onSubmit={e=>{
+                    e.preventDefault();
+                    const fields=new FormData(e.currentTarget);
+                    const amountCents=cents(String(fields.get("amount")));
+                    if(!Number.isInteger(amountCents)||amountCents<50||amountCents>2500000){
+                      setError(t("Enter a CAD amount from 0.50 to 25,000.00.","Entrez un montant de 0,50 à 25 000,00 $ CA."));return;
+                    }
+                    void save(async()=>{
+                      const result=await api.post("/bookings/"+b.id+"/payment-draft",{email:b.email||String(fields.get("email")).trim().toLowerCase(),description:fields.get("description"),amountCents,agreed:true});
+                      go("invoice",result.data.id);
+                    });
+                  }}>
+                    <p>{t("For labour only. Review the draft, then verify the email on the invoice to send a private Stripe checkout link. No account needed.","Main-d’œuvre uniquement. Vérifiez le brouillon et confirmez le courriel sur la facture pour envoyer un lien Stripe privé. Aucun compte requis.")}</p>
+                    {b.email?<strong>{b.email}</strong>:<Field label={t("Confirmed email from the caller","Courriel confirmé par téléphone")}><Input type="email" maxLength={100} name="email" autoComplete="off" required/></Field>}
+                    <Field label={t("Agreed service","Service convenu")}><Input name="description" minLength={3} maxLength={160} defaultValue={b.repairType.replaceAll("-"," ")} required/></Field>
+                    <Field label={t("Total in CAD","Total en dollars canadiens")}><Input name="amount" inputMode="decimal" placeholder="0.00" required pattern="[0-9]+([.,][0-9]{1,2})?"/></Field>
+                    <label className="cm-guest"><input type="checkbox" required/><span>{t("I checked availability and the customer agreed to this work and price.","J’ai vérifié la disponibilité et le client a accepté les travaux et le prix.")}</span></label>
+                    <button type="submit" disabled={busy}>{t("Review invoice draft","Vérifier le brouillon")}</button>
+                  </form>}
+              </section>
             )}
             <form
               onSubmit={e => {

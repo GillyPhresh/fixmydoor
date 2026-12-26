@@ -324,6 +324,9 @@ model Job {
   id String @id @default(cuid())
   reference String @unique
   photos JobPhoto[]
+  completionNotice JobCompletionNotice?
+  completionEvidence JobCompletionEvidence?
+  materialCashApprovals JobMaterialCashApproval[]
   quoteId String @unique
   quote Quotation @relation(fields:[quoteId],references:[id],onDelete:Restrict)
   agreement String
@@ -343,6 +346,9 @@ model Job {
   materials String @default("")
   customerSummary String @default("")
   completedAt DateTime?
+  siteLatitude Float?
+  siteLongitude Float?
+  siteLocationSetAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   version Int @default(1)
@@ -355,6 +361,8 @@ model Job {
   @@index([status,technicianResponse,technicianResponseDueAt])
 }
 model JobPhoto {
+  technicianId String?
+  materialApprovalId String?
   id String @id @default(cuid())
   jobId String
   job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
@@ -362,6 +370,52 @@ model JobPhoto {
   image Bytes
   createdAt DateTime @default(now())
   @@index([jobId])
+}
+model JobCompletionEvidence {
+  id String @id @default(cuid())
+  jobId String @unique
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  technicianId String
+  afterPhotoId String
+  accuracyMeters Float
+  distanceMeters Float
+  siteLocationSetAt DateTime
+  submittedAt DateTime @default(now())
+  @@index([technicianId,submittedAt])
+}
+model JobCompletionNotice {
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  tokenHash String? @unique
+  recipientHash String?
+  expiresAt DateTime?
+  respondedAt DateTime?
+  generation Int @default(1)
+  id String @id @default(cuid())
+  jobId String @unique
+  state String @default("queued")
+  attempts Int @default(0)
+  nextAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@index([state,nextAt])
+}
+model JobMaterialCashApproval {
+  id String @id @default(cuid())
+  jobId String
+  job Job @relation(fields:[jobId],references:[id],onDelete:Restrict)
+  technicianId String
+  description String
+  amountCents Int
+  tokenHash String @unique
+  tokenExpiresAt DateTime
+  status String @default("REQUESTED")
+  emailState String @default("PENDING")
+  customerConsentAt DateTime?
+  managementApprovedAt DateTime?
+  collectedAt DateTime?
+  receivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([jobId,status,createdAt])
 }
 model JobEvent {
   id String @id @default(cuid())

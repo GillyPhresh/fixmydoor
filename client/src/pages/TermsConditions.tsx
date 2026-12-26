@@ -73,7 +73,7 @@ const termsSections: TermsSection[] = [
     title: "Payments and invoices",
     Icon: CreditCard,
     body:
-      "Payment terms may depend on the service type, parts, materials, quote, invoice, or agreement. Accepted payment methods may include cash, Interac e-Transfer, card, invoice payment, or other approved methods. Unpaid invoices may delay further service.",
+      "Service and labour charges must be paid through FixMyDoor’s official payment system or directly to management. Technicians may never collect cash for labour, service fees, deposits, or unapproved extras. A separate, exact materials amount may be paid in cash only after the customer gives written consent and FixMyDoor management authorizes it; the technician must provide the purchase receipt and remit the cash to FixMyDoor. Never pay a technician’s personal account. Unpaid invoices may delay further service.",
   },
   {
     title: "Photos, videos, files, and uploads",

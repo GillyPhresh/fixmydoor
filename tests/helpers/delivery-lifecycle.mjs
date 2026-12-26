@@ -130,10 +130,10 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput, prism
   await check(create(second.quoteId,"ELECTRICAL"),400);
   await check(request("/technicians/"+tech.id+"/grants","POST",{...grant,category:"ELECTRICAL"}),400);
   await check(action(job,5,"IN_PROGRESS"),409);
-  await check(step("en-route",5),204);
-  await check(step("on-site",6),204);
-  await check(step("start",7,{safe:true}),204);
-  await check(step("complete",8,{workPerformed:"Assembled",labourMinutes:25,materials:"Screws",customerSummary:"Work finished"}),204);
+  await check(request("/jobs/" + job.id + "/site-location", "POST", { version: 5, latitude: 45.5019, longitude: -73.5674, addressConfirmed: true }), 204);
+  await check(step("en-route",6),204);
+  await check(step("on-site",7),204);
+  await check(step("start",8,{safe:true}),204);
   const photos = "/jobs/" + job.id + "/photos";
   await check(request(photos, "POST", { kind: "BEFORE", image: "bad" }), 400);
   const bytes = await sharp({
@@ -142,16 +142,15 @@ export async function verifyDelivery(call, endpoint, baseline, quoteInput, prism
     .png()
     .toBuffer();
   await check(
-    request(photos, "POST", {
-      kind: "AFTER", consent:true,
-      image: "data:image/png;base64," + bytes.toString("base64"),
-    }),
+    fetch(new URL("jobs/" + job.id + "/photos", portal), { method: "POST", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "AFTER", consent: true, image: "data:image/png;base64," + bytes.toString("base64") }) }),
     201
   );
-  await check(action(job, 9, "COMPLETED"), 409);
-  await check(action(job,9,"REVIEW"),204);
+  await check(step("complete",9,{workPerformed:"Assembled",labourMinutes:25,materials:"Screws",customerSummary:"Work finished",latitude:45.5019,longitude:-73.5674,accuracyMeters:8,capturedAt:Date.now()}),204);
+  await check(request("/jobs/" + job.id + "/site-location", "POST", { version: 10, latitude: 45.502, longitude: -73.5674, addressConfirmed: true }), 409);
+  await check(action(job, 10, "COMPLETED"), 409);
+  await check(action(job,10,"REVIEW"),204);
   await check(
-    action(job, 10, "COMPLETED", {
+    action(job, 11, "COMPLETED", {
       workPerformed: "Assembled",
       labourMinutes: 25,
       materials: "Screws",

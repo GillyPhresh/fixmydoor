@@ -227,12 +227,12 @@ export default function Coverage({ staff = false,code }: { staff?: boolean;code?
           {state === "unavailable" && (
             <p>
               {local(
-                "No technician is available here for this service.",
-                "Aucun technicien disponible ici pour ce service."
+                "We need to confirm availability for this area. You can still request service without paying.",
+                "Nous devons confirmer la disponibilité locale. Vous pouvez soumettre une demande sans paiement."
               )}{" "}
 
-              <a href="/contact">
-                {local("Enquire about service", "Contacter notre équipe")}
+              <a href="/request-a-repair">
+                {local("Request service", "Demander un service")}
               </a>
             </p>
           )}

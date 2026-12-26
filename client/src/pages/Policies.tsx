@@ -42,8 +42,8 @@ export function PaymentNotice() {
       </strong>
       <p>
         {local(
-          "Pay for assigned services only on our official website. Technicians cannot request cash, personal transfers, deposits or extra payments outside FixMyDoor. Never share card details or banking passwords. Report direct payment requests, private cancellations or unauthorized services immediately.",
-          "Payez les services attribués uniquement sur notre site officiel. Aucun technicien ne peut demander d’espèces, de virement personnel, d’acompte ou de supplément hors plateforme. Ne communiquez jamais vos données de carte ou mots de passe bancaires. Signalez immédiatement toute demande de paiement direct, d’annulation privée ou de travail non autorisé."
+          "Pay FixMyDoor service and labour charges through our official payment system or directly with management. A technician must never take cash for labour, service fees, deposits or unapproved extras. The only field cash exception is an exact materials amount that you approve in writing and FixMyDoor management separately authorizes; the technician must provide a purchase receipt and report it. Never pay a personal account. Report any other direct-payment request.",
+          "Payez les frais de service et de main-d’œuvre par notre système officiel ou directement à la direction. Un technicien ne peut jamais recevoir d’argent comptant pour la main-d’œuvre, les frais de service, un acompte ou un supplément non autorisé. La seule exception sur place concerne un montant exact pour des matériaux que vous avez approuvé par écrit et que la direction de FixMyDoor a autorisé séparément; le technicien doit fournir un reçu d’achat et le signaler. Ne payez jamais un compte personnel. Signalez toute autre demande de paiement direct."
         )}
       </p>
       <ReportLink />
@@ -114,8 +114,8 @@ export function Interests() {
     <div className="scope-picker">
       <p>
         {local(
-          "Choose the tasks you have experience with. Only verified, individually assigned work is permitted. Never collect payment directly.",
-          "Sélectionnez vos domaines d’expérience. Seules les tâches vérifiées et attribuées sont permises. Aucun paiement direct."
+          "Choose one or more skills. Never collect service fees. Materials cash requires a written report, customer consent and management approval for the exact amount. Report the collection and upload the purchase receipt.",
+          "Choisissez au moins une compétence. Ne percevez jamais de frais de service. Pour les matériaux payés comptant, il faut un rapport écrit, le consentement du client et l’autorisation de la direction pour le montant exact. Déclarez le paiement et joignez le reçu."
         )}
       </p>
       <label>
@@ -131,6 +131,7 @@ export function Interests() {
       <b aria-live="polite">
         {chosen.length} {local("selected", "sélectionnées")}
       </b>
+      {chosen.length>0 && <div className="chosen-skills">{groups.flatMap(g=>g.items).filter(i=>chosen.includes(i.code)).map(i=><button key={i.code} type="button" aria-label={local("Remove ","Retirer ")+i[language]} onClick={()=>setChosen(prev=>prev.filter(v=>v!==i.code))}>{i[language]} ×</button>)}</div>}
       {chosen.map(c => (
         <input key={c} type="hidden" name="requestedCategories" value={c} />
       ))}

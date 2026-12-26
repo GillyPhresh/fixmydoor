@@ -105,8 +105,8 @@ export default function Discovery({ fr, area }: { fr: boolean; area: string }) {
               "Pourriez-vous préciser les travaux et vos disponibilités ? Nous vérifierons notre disponibilité à Montréal avant de proposer un devis."
             )
           : t(
-              "We currently offer on-site visits only in Montréal. Would you like us to check whether video guidance is appropriate for this repair?",
-              "Nos visites sont limitées à Montréal. Souhaitez-vous vérifier si des conseils vidéo conviennent à cette réparation ?"
+              "We can check local availability. Would you also like us to check whether video guidance is suitable for this repair?",
+              "Nous pouvons vérifier les disponibilités locales. Souhaitez-vous vérifier si des conseils vidéo conviennent à cette réparation ?"
             );
     return (
       t("Hello,", "Bonjour,") +

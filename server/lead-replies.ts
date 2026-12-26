@@ -53,8 +53,8 @@ export function replyDraft(l: Lead, kind: string) {
   const scope = montreal
     ? ""
     : t(
-        " Our on-site team currently serves Montréal. ",
-        " Notre équipe se déplace actuellement à Montréal. "
+        " Our team checks local availability across Canada. ",
+        " Notre équipe vérifie les disponibilités locales partout au Canada. "
       );
   const body =
     hello +

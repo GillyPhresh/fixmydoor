@@ -366,6 +366,9 @@ export function registerStripeAdminRoutes(
             error: "Cancelled requests cannot receive payment links.",
           });
 
+        if (/^paid$/i.test(booking.paymentStatus?.trim() || "") || await prisma.invoice.count({where:{quote:{bookingId},status:{not:"VOIDED"}}}))
+          return res.status(409).json({error:"This request is paid or has a linked invoice. Use its invoice payment history."});
+
         const paid = await prisma.stripePaymentRequest.aggregate({
           where: { bookingId, status: "PAID" },
           _sum: { amountCents: true },
@@ -431,7 +434,12 @@ export function registerStripeAdminRoutes(
           paymentRequest = existing;
         } else {
           try {
-            paymentRequest = await prisma.stripePaymentRequest.create({
+            paymentRequest = await prisma.$transaction(async tx=>{
+              const current=await tx.booking.findUniqueOrThrow({where:{id:bookingId}});
+              if(current.status==="CANCELLED" || current.email!==booking.email || current.quoteAmount!==booking.quoteAmount ||
+                current.paymentStatus!==booking.paymentStatus || await tx.invoice.count({where:{quote:{bookingId},status:{not:"VOIDED"}}}))
+                throw Error("Refresh this booking");
+              return tx.stripePaymentRequest.create({
               data: {
                 id,
                 bookingId,
@@ -443,6 +451,7 @@ export function registerStripeAdminRoutes(
                 activeSlot: slot,
                 expiresAt: new Date(Date.now() + 23 * 60 * 60 * 1000),
               },
+              });
             });
           } catch {
             return res.status(409).json({ error: "A payment request already exists for this booking. Refresh to review it." });

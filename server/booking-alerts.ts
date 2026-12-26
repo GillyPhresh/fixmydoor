@@ -9,7 +9,7 @@ import rateLimit from "express-rate-limit";
 import { prisma } from "./prisma";
 import { managers } from "./auth";
 import { isStagingMode } from "./staging";
-import { emailService } from "./email";
+import { emailService, getPublicBaseUrl } from "./email";
 import { toBooking } from "./bookings";
 const push = createRequire(import.meta.url)("web-push");
 export const live = () =>
@@ -419,6 +419,45 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
       30000
     ).unref();
 }
+async function handleJobCompletionNotice(id:string) {
+  if(!live())return "queued";
+  const now=new Date();
+  const claim=await prisma.jobCompletionNotice.updateMany({
+    where:{id,state:{in:["queued","awaiting"]},nextAt:{lte:now}},
+    data:{attempts:{increment:1},nextAt:new Date(Date.now()+180000)}
+  });
+  if(!claim.count)return "queued";
+  const notice=await prisma.jobCompletionNotice.findUniqueOrThrow({where:{id}});
+  const job=await prisma.job.findUnique({where:{id:notice.jobId},include:{quote:{include:{customer:true,booking:true}}}});
+  let state="skipped";
+  const customer=job?.quote.customer;
+  const booking=job?.quote.booking;
+  const recipient=booking?(booking.emailOptOut?"":booking.email):customer?.email||"";
+  if(job?.status==="COMPLETED" && recipient.trim() && process.env.SESSION_SECRET){
+    const recipientHash = createHash("sha256").update(recipient.trim().toLowerCase()).digest("hex");
+    const token = createHmac("sha256",process.env.SESSION_SECRET)
+      .update(JSON.stringify(["completion-v1",notice.id,notice.generation,recipientHash])).digest("base64url");
+    const saved = await prisma.jobCompletionNotice.updateMany({
+      where:{id,state:"queued",generation:notice.generation,attempts:notice.attempts},
+      data:{tokenHash:createHash("sha256").update(token).digest("hex"),recipientHash,
+        expiresAt:notice.expiresAt ?? new Date(Date.now()+14*86400000)}
+    });
+    if (!saved.count) return "skipped";
+    const language=booking ? toBooking(booking).mailLanguage : undefined;
+    const fr=language ? language==="fr" : job.city.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase()==="MONTREAL";
+    const sent=await emailService.sendJobCompletionEmail(
+      recipient,job.reference,job.category,job.customerSummary,
+      fr,getPublicBaseUrl()+"/work-confirmation?lang="+(fr?"fr":"en")+"#"+token,
+      "job-"+notice.id+"-"+notice.generation
+    ).catch(()=>false);
+    state=sent?"accepted":notice.attempts>=5?"failed":"queued";
+  }
+  await prisma.jobCompletionNotice.updateMany({
+    where:{id,state:"queued",generation:notice.generation,attempts:notice.attempts},
+    data:{state,nextAt:new Date(Date.now()+60000*2**notice.attempts)}
+  });
+  return state;
+}
 export async function handleNotice(id: string,login?:{portalAccountId?:string;portalCredentialVersion?:number}) {
   const now = new Date();
   const claim = await prisma.bookingNotice.updateMany({
@@ -559,4 +598,9 @@ async function flush() {
     orderBy: { nextAt: "asc" },
   });
   await Promise.all(rows.map(row => handleNotice(row.id)));
+  const completionRows=await prisma.jobCompletionNotice.findMany({
+    where:{state:{in:["queued","awaiting"]},nextAt:{lte:new Date()}},
+    take:8,orderBy:{nextAt:"asc"}
+  });
+  await Promise.all(completionRows.map(row=>handleJobCompletionNotice(row.id)));
 }

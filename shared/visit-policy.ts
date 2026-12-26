@@ -1,4 +1,4 @@
-import { cityKey } from "./regions";
+import { cityKey, validFsa, provinces } from "./regions";
 import { priceCode, packages } from "./service-prices";
 
 type Visit = {
@@ -10,7 +10,7 @@ type Visit = {
   repairType?: string | null;
 };
 
-// Temporary owner-only coverage. A visual assessment never includes physical work.
+// Owner dispatch remains local even though intake is national.
 export function inMontreal(v: Visit) {
   return cityKey(v.city || "") === "MONTREAL" &&
     ["CANADA", "CA"].includes(cityKey(v.country || "Canada")) &&
@@ -26,9 +26,14 @@ export function allowsVideo(service = "") {
 export function visitProblem(v: Visit, fr = false) {
   if (v.visitMode === "REMOTE") return allowsVideo(v.repairType || "") ? "" :
     fr ? "Ce service exige une visite sur place." : "This service requires an on-site visit.";
-  if (!v.city?.trim() && (!v.serviceProvince || v.serviceProvince === "QC") && !v.serviceFsa)
-    return fr ? "Indiquez la ville du service." : "Enter the city where you need service.";
-  return inMontreal(v) ? "" : fr
-    ? "Aucun technicien disponible à cette adresse. Les visites sont temporairement limitées à Montréal."
-    : "No technician is available at this address. On-site visits are temporarily limited to Montréal.";
+  if (!v.city?.trim()) return fr ? "Indiquez la ville du service." : "Enter the city where you need service.";
+  if (!["CANADA","CA"].includes(cityKey(v.country || "Canada")))
+    return fr ? "Choisissez une adresse au Canada." : "Choose a Canadian service address.";
+  const province = v.serviceProvince?.trim().toUpperCase();
+  const fsa = v.serviceFsa?.trim().toUpperCase();
+  if ((province && !provinces.some(code => code === province)) ||
+      (province && fsa && !validFsa(province, fsa)) ||
+      (cityKey(v.city) === "MONTREAL" && !inMontreal({...v,serviceProvince:province})))
+    return fr ? "Vérifiez la ville, la province et le code postal." : "Check the city, province and postal code.";
+  return "";
 }

@@ -157,7 +157,7 @@ export function StripePaymentPanel({ bookingId, bookingReference, serviceName, q
               </div>
             )}
           </div>
-          <Button type="button" onClick={() => void createPaymentRequest()} disabled={busy || loading || !ready || !customerEmail.trim() || hasOpen || (purpose === "ASSESSMENT" && !validAssessment)} className="mt-4 min-h-12 w-full bg-[#c73708] text-base font-bold hover:bg-[#a92e07]">
+          <Button type="button" onClick={() => void createPaymentRequest()} disabled={busy || loading || !ready || !customerEmail.trim() || hasOpen || (purpose === "BALANCE" && !quoteAmount?.trim()) || (purpose === "ASSESSMENT" && !validAssessment)} className="mt-4 min-h-12 w-full bg-[#c73708] text-base font-bold hover:bg-[#a92e07]">
             {busy ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
             {emailOptOut ? "Create secure Stripe link" : "Create link and email customer"}
           </Button>

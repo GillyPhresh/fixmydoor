@@ -110,7 +110,7 @@ export function partnerDraft(p: Partner, now = Date.now()) {
         ? "FixMyDoor Services handles door repairs and minor maintenance in Montréal. Do you currently accept vendors for that area? If so, could you share the insurance requirements and next steps?"
         : "We saw your vendor information for " +
           p.city +
-          ". Our on-site team currently serves Montréal only. Before recruiting local technicians, could we check what qualifications and coverage you require for future applicants? We are not offering local dispatch at this time.") +
+          ". We’re recruiting technicians across Canada. Could you share your qualification and coverage requirements for future applicants? We confirm local availability before committing to a visit.") +
       "\n\nThank you,";
   return {
     email,

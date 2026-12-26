@@ -183,9 +183,13 @@ export function Shift({
 export function WorkCamera({
   fr,
   save,
+  label,
+  captureOnly = false,
 }: {
   fr: boolean;
   save: (image: string) => void;
+  label?: string;
+  captureOnly?: boolean;
 }) {
   const [error, setError] = useState(false),
     [busy, setBusy] = useState(false);
@@ -217,7 +221,7 @@ export function WorkCamera({
   }
   return (
     <div>
-      {[true, false].map(camera => (
+      {(captureOnly ? [true] : [true, false]).map(camera => (
         <label
           key={String(camera)}
           style={{
@@ -229,7 +233,7 @@ export function WorkCamera({
             cursor: "pointer",
           }}
         >
-          {camera
+          {camera && label ? label : camera
             ? fr
               ? "Prendre une photo"
               : "Take a photo"

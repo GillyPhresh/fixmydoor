@@ -27,6 +27,7 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "./prisma";
+import { verifyJobSiteLocation } from "./job-safety";
 import { hashPassword, verifyPassword } from "./auth";
 import { emailService, getPublicBaseUrl } from "./email";
 import { decodeDataUrl } from "./attachments";
@@ -182,6 +183,51 @@ export function registerPortal(
   const portal = express.Router();
   app.use("/api/portal", portal);
   portal.use((_req, res, next) => { privateJson(res); next(); });
+
+  const materialApprovalLimit = rateLimit({ windowMs: 60_000, max: 12, standardHeaders: true, legacyHeaders: false });
+  const materialCashRequestLimit = rateLimit({ windowMs: 60_000, max: 6, standardHeaders: true, legacyHeaders: false });
+  const materialToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+  portal.post("/public/work-confirmation",materialApprovalLimit,safeRoute(async(req,res)=>{
+    const {token,decision}=z.object({token:materialToken,decision:z.enum(["CONFIRM","DISPUTE"]).optional()}).strict().parse(req.body);
+    const result=await prisma.$transaction(async tx=>{
+      const now=new Date();
+      const row=await tx.jobCompletionNotice.findUnique({where:{tokenHash:tokenHash(token)},include:{
+        job:{select:{reference:true,status:true,customerSummary:true,quote:{select:{
+          customer:{select:{email:true}},booking:{select:{email:true}}
+        }}}}
+      }});
+      const recipient=row?.job.quote.booking?.email ?? row?.job.quote.customer.email;
+      deny(row && recipient && row.recipientHash===tokenHash(recipient.trim().toLowerCase()) &&
+        row.job.status==="COMPLETED" && row.expiresAt && row.expiresAt>now &&
+        row.state==="accepted" && !row.respondedAt, "This review link is unavailable.");
+      if(!decision)return {reference:row.job.reference,summary:row.job.customerSummary};
+      const change=await tx.jobCompletionNotice.updateMany({
+        where:{id:row.id,state:"accepted",tokenHash:tokenHash(token),respondedAt:null,expiresAt:{gt:now}},
+        data:{state:decision==="CONFIRM"?"confirmed":"disputed",respondedAt:now,tokenHash:null}
+      });
+      deny(change.count===1,"This job was already reviewed.");
+      await tx.auditEvent.create({data:auditData("customer","email-link",decision==="CONFIRM"?"CUSTOMER_CONFIRMED_WORK":"CUSTOMER_DISPUTED_WORK","job",row.jobId,{generation:row.generation})});
+      return {saved:true};
+    });
+    res.json(result);
+  }));
+  portal.post("/public/material-approval/lookup", materialApprovalLimit, safeRoute(async (req, res) => {
+    const { token } = z.object({ token: materialToken }).strict().parse(req.body);
+    const approval = await prisma.jobMaterialCashApproval.findUnique({ where: { tokenHash: tokenHash(token) }, select: { description: true, amountCents: true, status: true, tokenExpiresAt: true, job: { select: { reference: true } } } });
+    if (!approval || approval.tokenExpiresAt <= new Date() || !["REQUESTED", "CUSTOMER_CONSENTED", "CUSTOMER_DECLINED", "AUTHORIZED", "MANAGEMENT_DECLINED", "COLLECTED", "RECEIVED"].includes(approval.status)) { res.status(404).json({ error: "This materials approval link is invalid or expired. Contact FixMyDoor for help." }); return; }
+    res.json({ valid: true, reference: approval.job.reference, description: approval.description, amountCents: approval.amountCents, status: approval.status, expiresAt: approval.tokenExpiresAt.toISOString() });
+  }));
+  portal.post("/public/material-approval/decision", materialApprovalLimit, safeRoute(async (req, res) => {
+    const { token, decision } = z.object({ token: materialToken, decision: z.enum(["CONSENT", "DECLINE"]) }).strict().parse(req.body);
+    const now = new Date();
+    await prisma.$transaction(async tx=>{
+    const changed = await tx.jobMaterialCashApproval.updateMany({ where: { tokenHash: tokenHash(token), status: "REQUESTED", job:{status:"IN_PROGRESS", technicianResponse:"ACCEPTED"}, tokenExpiresAt: { gt: now } }, data: { status: decision === "CONSENT" ? "CUSTOMER_CONSENTED" : "CUSTOMER_DECLINED", customerConsentAt: decision === "CONSENT" ? now : null } });
+    deny(changed.count===1,"This request has already been answered or has expired.");
+    const row = await tx.jobMaterialCashApproval.findUniqueOrThrow({ where: { tokenHash: tokenHash(token) }, select: { id: true, jobId: true } });
+    await tx.auditEvent.create({ data: auditData("customer-email-link", "materials-consent", decision === "CONSENT" ? "MATERIALS_CASH_CONSENT_GIVEN" : "MATERIALS_CASH_CONSENT_DECLINED", "job_material_cash", row.id, { jobId: row.jobId }) });
+    });
+    res.sendStatus(204);
+  }));
 
   portal.post("/auth/register", invitationCreateLimit, safeRoute(async (req, res) => {
     const { email } = z.object({ email: emailSchema }).strict().parse(req.body);
@@ -462,7 +508,7 @@ export function registerPortal(
     if (!account) { res.sendStatus(401); return; }
     if (account.kind === "TECHNICIAN") {
       const documents = await prisma.technicianDocument.findMany({ where: { technicianId: account.technicianId! }, select: { id: true, kind: true, originalName: true, mediaType: true, status: true, reviewNote: true, expiresOn: true, createdAt: true }, orderBy: { createdAt: "desc" } });
-      const assignedJobs = account.technician?.status === "APPROVED" ? await prisma.job.findMany({ where: { technicianId: account.technicianId }, include: { photos: { select: { id: true, kind: true } }, quote: { include: { customer: { select: { name: true, phone: true } }, property: { select: { address: true, city: true, province: true } }, booking: { select: { phone: true, address: true, appointmentTime: true } } } } }, orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }] }) : [];
+      const assignedJobs = account.technician?.status === "APPROVED" ? await prisma.job.findMany({ where: { technicianId: account.technicianId }, include: { photos: { select: { id: true, kind: true, createdAt: true } }, materialCashApprovals: { select: { id: true, description: true, amountCents: true, status: true, emailState: true, customerConsentAt: true, managementApprovedAt: true, tokenExpiresAt: true, createdAt: true } }, completionEvidence: { select: { id: true, accuracyMeters: true, distanceMeters: true, submittedAt: true } }, quote: { include: { customer: { select: { name: true, phone: true } }, property: { select: { address: true, city: true, province: true } }, booking: { select: { phone: true, address: true, appointmentTime: true } } } } }, orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }] }) : [];
       const jobs = [] as typeof assignedJobs;
       for (const job of assignedJobs) if (await hasCurrentTechnicianGrant(prisma, account.technicianId!, job)) jobs.push(job);
       const receiptsForJobs=await prisma.auditEvent.findMany({where:{entityType:"JobReceipt",entityId:{in:assignedJobs.filter(j=>j.status==="COMPLETED").map(j=>j.id)}},select:{metadata:true}});
@@ -509,6 +555,9 @@ export function registerPortal(
               ? { address: job.quote.property.address, city: job.quote.property.city, province: job.quote.property.province }
               : null,
             photos: accepted ? job.photos : [],
+            sitePinSet: accepted && job.siteLatitude !== null && job.siteLongitude !== null && !!job.siteLocationSetAt,
+            materialCashApprovals: accepted ? job.materialCashApprovals : [],
+            completionEvidence: accepted ? job.completionEvidence : null,
           };
         }),
       });
@@ -854,25 +903,73 @@ export function registerPortal(
     });
     res.sendStatus(201);
   }));
+  portal.post("/technician/jobs/:id/material-cash", materialCashRequestLimit, safeRoute(async (req, res) => {
+    const input = z.object({ description: z.string().trim().min(8).max(500), amountCents: z.number().int().min(50).max(250000) }).strict().parse(req.body);
+    const account = await accountFor(req);
+    deny(account?.kind === "TECHNICIAN" && account.technicianId && account.technician?.status === "APPROVED", "Approved technician account required.");
+    const token = randomBytes(32).toString("base64url");
+    const approval = await prisma.$transaction(async tx => {
+      const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId!, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" }, include: { quote: { include: { customer: { select: { email: true } }, booking: { select: { email: true, emailOptOut: true } } } } } });
+      deny(job && await hasCurrentTechnicianGrant(tx, account.technicianId!, job), "Current verified assignment required.");
+      deny(!job.quote.booking?.emailOptOut, "Customer email communication is unavailable. Ask management to contact the customer.");
+      const recipient = job.quote.booking?.email || job.quote.customer.email;
+      deny(z.email().safeParse(recipient).success, "A customer email address is required for written consent.");
+      deny(!(await tx.jobMaterialCashApproval.count({ where: { jobId: job.id, status: { in: ["REQUESTED", "CUSTOMER_CONSENTED", "AUTHORIZED", "COLLECTED"] } } })), "Resolve the existing materials request before creating another.");
+      const saved = await tx.jobMaterialCashApproval.create({ data: { jobId: job.id, technicianId: account.technicianId!, description: input.description, amountCents: input.amountCents, tokenHash: tokenHash(token), tokenExpiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000) } });
+      await tx.auditEvent.create({ data: auditData("technician", account.id, "MATERIALS_CASH_REQUESTED", "job_material_cash", saved.id, { jobId: job.id, amountCents: input.amountCents }) });
+      return { saved, recipient, reference: job.reference, category: job.category, fr: job.province === "QC" };
+    });
+    const sent = await emailService.sendMaterialCashApprovalRequest(approval.recipient, approval.reference, approval.category, input.description, input.amountCents, portalBaseUrl() + "/material-approval?lang="+(approval.fr?"fr":"en")+"#" + token, approval.fr, approval.saved.id).catch(() => false);
+    await prisma.jobMaterialCashApproval.update({ where: { id: approval.saved.id }, data: { emailState: sent ? "SENT" : "FAILED" } });
+    if (!sent) { res.status(503).json({ error: "The request was saved, but the consent email could not be sent. Ask management to resend it before collecting anything." }); return; }
+    res.status(201).json({ id: approval.saved.id, status: approval.saved.status, emailState: "SENT" });
+  }));
+
+  portal.post("/technician/jobs/:id/material-cash/collected", safeRoute(async (req, res) => {
+    const { approvalId } = z.object({ approvalId: z.string().min(1).max(100) }).strict().parse(req.body);
+    const account = await accountFor(req);
+    deny(account?.kind === "TECHNICIAN" && account.technicianId && account.technician?.status === "APPROVED", "Approved technician account required.");
+    await prisma.$transaction(async tx => {
+      const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId!, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" } });
+      deny(job && await hasCurrentTechnicianGrant(tx, account.technicianId!, job), "Current verified assignment required.");
+      const approval = await tx.jobMaterialCashApproval.findFirst({ where: { id: approvalId, jobId: job.id, technicianId: account.technicianId!, status: "AUTHORIZED", customerConsentAt:{not:null},managementApprovedAt:{not:null},tokenExpiresAt:{gt:new Date()} } });
+      deny(approval, "Customer consent and management approval are both required before cash collection.");
+      const changed = await tx.jobMaterialCashApproval.updateMany({ where: { id: approval.id, status: "AUTHORIZED" }, data: { status: "COLLECTED", collectedAt: new Date() } });
+      deny(changed.count === 1, "This approval changed. Refresh the job.");
+      await tx.auditEvent.create({ data: auditData("technician", account.id, "MATERIALS_CASH_REPORTED_COLLECTED", "job_material_cash", approval.id, { jobId: job.id, amountCents: approval.amountCents }) });
+    });
+    res.sendStatus(204);
+  }));
+
   portal.post("/technician/jobs/:id/complete", safeRoute(async (req, res) => {
-    const input = z.object({ version: z.number().int().positive(), workPerformed: z.string().trim().min(5).max(4000), materials: z.string().trim().max(2000), customerSummary: z.string().trim().min(5).max(2000), labourMinutes: z.number().int().min(0).max(100000) }).strict().parse(req.body);
+    const input = z.object({ version: z.number().int().positive(), workPerformed: z.string().trim().min(5).max(4000), materials: z.string().trim().max(2000), customerSummary: z.string().trim().min(5).max(2000), labourMinutes: z.number().int().min(1).max(100000), latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), capturedAt: z.number().int().positive(), accuracyMeters: z.number().positive().max(10000) }).strict().parse(req.body);
     const account = await accountFor(req);
     deny(account?.kind === "TECHNICIAN" && account.technicianId && account.technician?.status === "APPROVED", "Approved technician account required.");
     await prisma.$transaction(async tx => {
       const job = await tx.job.findFirst({ where: { id: req.params.id, technicianId: account.technicianId, version: input.version, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" } });
       deny(input.labourMinutes>0 && input.workPerformed.trim().length>=5 && input.customerSummary.trim().length>=5,"Submit a detailed report and actual working time.");
       deny(job && await hasCurrentTechnicianGrant(tx, account.technicianId!, job), "Current verified service eligibility is required to complete this assignment.");
-      const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version: input.version, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" }, data: { status: "COMPLETION_SUBMITTED", workPerformed: input.workPerformed, materials: input.materials, customerSummary: input.customerSummary, labourMinutes: input.labourMinutes,  version: { increment: 1 } } });
+      const age=Date.now()-input.capturedAt;
+      deny(age>=-15000 && age<=90000,"Get a fresh location at the service address and retry.");
+      deny(!await tx.jobMaterialCashApproval.count({where:{jobId:job.id,status:{in:["REQUESTED","CUSTOMER_CONSENTED","AUTHORIZED","COLLECTED"]}}}), "Resolve pending materials requests and receipts with management first.");
+      const locationCheck = verifyJobSiteLocation({ siteLatitude: job.siteLocationSetAt ? job.siteLatitude : null, siteLongitude: job.siteLocationSetAt ? job.siteLongitude : null, latitude: input.latitude, longitude: input.longitude, accuracyMeters: input.accuracyMeters });
+      deny(locationCheck.ok, locationCheck.reason === "SITE_PIN_REQUIRED" ? "Management must confirm the service address pin before completion." : locationCheck.reason === "LOCATION_ACCURACY_TOO_LOW" ? "Phone location accuracy must be 30 metres or better. Move outdoors and retry." : "Phone location is more than 50 metres from the confirmed service address.");
+      const started = await tx.jobEvent.findFirst({ where: { jobId: job.id, status: "IN_PROGRESS" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+      const afterPhoto = await tx.jobPhoto.findFirst({ where: { jobId: job.id, technicianId: account.technicianId!, kind: "AFTER", ...(started ? { createdAt: { gte: started.createdAt } } : {}) }, orderBy: { createdAt: "desc" }, select: { id: true } });
+      deny(started && afterPhoto, "Take and securely upload a clear after-work photo after starting this job.");
+      deny(!(await tx.jobCompletionEvidence.findUnique({ where: { jobId: job.id }, select: { id: true } })), "Completion proof was already submitted.");
+      const changed = await tx.job.updateMany({ where: { id: job.id, technicianId: account.technicianId, version: input.version, status: "IN_PROGRESS", technicianResponse: "ACCEPTED" }, data: { status: "COMPLETION_SUBMITTED", workPerformed: input.workPerformed, materials: input.materials, customerSummary: input.customerSummary, labourMinutes: input.labourMinutes, version: { increment: 1 } } });
       deny(changed.count === 1, "This job is not in progress or was already submitted.");
+      await tx.jobCompletionEvidence.create({ data: { jobId: job.id, technicianId: account.technicianId!, afterPhotoId: afterPhoto.id, accuracyMeters: input.accuracyMeters, distanceMeters: locationCheck.distanceMeters!, siteLocationSetAt: job.siteLocationSetAt! } });
       await tx.jobEvent.create({ data: { jobId: req.params.id, status: "COMPLETION_SUBMITTED", technicianId: account.technicianId, actor: account.id } });
-      await record(tx,"COMPLETION_REPORT",job.id,"technician:"+account.technicianId,input);
-      await tx.auditEvent.create({ data: auditData("technician", account.id, "JOB_COMPLETION_SUBMITTED", "job", req.params.id) });
+      await record(tx,"COMPLETION_REPORT",job.id,"technician:"+account.technicianId,{workPerformed:input.workPerformed,materials:input.materials,customerSummary:input.customerSummary,labourMinutes:input.labourMinutes,afterPhotoId:afterPhoto.id,accuracyMeters:input.accuracyMeters,distanceMeters:locationCheck.distanceMeters!});
+      await tx.auditEvent.create({ data: auditData("technician", account.id, "JOB_COMPLETION_SUBMITTED", "job", req.params.id, { distanceMeters: Math.round(locationCheck.distanceMeters!), accuracyMeters: Math.round(input.accuracyMeters) }) });
     });
     res.sendStatus(204);
   }));
 
   portal.post("/jobs/:id/photos", safeRoute(async (req, res) => {
-    const input = z.object({ kind: z.enum(["BEFORE", "AFTER"]), consent:z.literal(true), image: z.string().max(2_400_064) }).strict().parse(req.body);
+    const input = z.object({ kind: z.enum(["BEFORE", "AFTER", "MATERIAL_RECEIPT"]), consent:z.literal(true), image: z.string().max(2_400_064) }).strict().parse(req.body);
     const account = await accountFor(req);
     deny(account && account.kind === "TECHNICIAN", "Only an assigned technician can upload work photographs.");
     let bytes: Buffer;
@@ -883,9 +980,14 @@ export function registerPortal(
       const technicianId = account.technicianId;
       const authorized = account.kind === "TECHNICIAN" && account.technician?.status === "APPROVED" && technicianId !== null && job.technicianId === technicianId && job.technicianResponse === "ACCEPTED" && ["SCHEDULED","ON_SITE","IN_PROGRESS"].includes(job.status) && await hasCurrentTechnicianGrant(tx, technicianId, job);
       deny(authorized, "This job is not available to this account.");
-      deny(input.kind !== "AFTER" || job.status === "IN_PROGRESS" || job.status === "COMPLETED", "After-work photos are available during or after work.");
+      deny(input.kind !== "AFTER" || job.status === "IN_PROGRESS", "After-work photos are available while work is in progress.");
+      const purchase = input.kind === "MATERIAL_RECEIPT" ? await tx.jobMaterialCashApproval.findFirst({
+        where:{jobId:job.id, technicianId, status:"COLLECTED",collectedAt:{not:null}},
+        select:{id:true}
+      }) : null;
+      if(input.kind === "MATERIAL_RECEIPT") deny(job.status==="IN_PROGRESS" && purchase,"A receipt must match the current approved purchase.");
       deny(await tx.jobPhoto.count({ where: { jobId: job.id } }) < 12, "Photo limit reached.");
-      const photo = await tx.jobPhoto.create({ data: { id: randomUUID(), jobId: job.id, kind: input.kind, image: bytes }, select: { id: true, kind: true } });
+      const photo = await tx.jobPhoto.create({ data: { id: randomUUID(), jobId: job.id, technicianId, materialApprovalId:purchase?.id, kind: input.kind, image: bytes }, select: { id: true, kind: true } });
       await tx.auditEvent.create({ data: auditData(account.kind === "TECHNICIAN" ? "technician" : "portal", account.id, "JOB_PHOTO_ADDED", "job", job.id, { kind: input.kind, consent: true }) });
       return photo;
     });
@@ -901,7 +1003,7 @@ export function registerPortal(
     if (account.kind !== "TECHNICIAN") {
       try {
         const scope = await activeScope(account, typeof req.query.organizationId === "string" ? req.query.organizationId : undefined);
-        authorized = scope.role !== "BILLING" && scope.customerId === photo.job.quote.customerId &&
+        authorized = photo.kind !== "MATERIAL_RECEIPT" && scope.role !== "BILLING" && scope.customerId === photo.job.quote.customerId &&
           (scope.role !== "REQUESTER" || photo.job.quote.booking?.requestedByPortalAccountId === account.id);
       } catch { authorized = false; }
     }

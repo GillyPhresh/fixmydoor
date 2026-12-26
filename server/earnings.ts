@@ -1,3 +1,4 @@
+import {MAX_JOB_SITE_DISTANCE_METERS,MAX_PHONE_LOCATION_ACCURACY_METERS} from "./job-safety";
 import {policy} from "./benefits";
 import {registerReceipts} from "./receipts";
 import { connectKey, transferMatches, inspectPlatform, destinationState } from "./connect";
@@ -63,10 +64,16 @@ async function records(
       id: true,
       reference: true,
       completedAt: true,
+      completionEvidence: true,
+      siteLocationSetAt:true,
+      photos:{where:{kind:"AFTER"},select:{id:true,technicianId:true}},
+      materialCashApprovals:{where:{status:{in:["REQUESTED","CUSTOMER_CONSENTED","AUTHORIZED","COLLECTED"]}},select:{id:true}},
+      completionNotice:{select:{state:true,respondedAt:true}},
       technicianId: true,
       technician: { select: { name: true } },
       quote: {
         select: {
+          bookingId: true,
           invoice: {
             select: {
               id: true,
@@ -120,7 +127,13 @@ async function records(
     const { lines, ...i } = job.quote.invoice!;
     const cap = eligibleLabour(lines, i.subtotalCents);
     const prior = approvals.find(a => a.entityId === job.id);
-    const eligible =
+    const proof=job.completionEvidence;
+    const verified=proof && proof.technicianId===job.technicianId &&
+      proof.siteLocationSetAt.getTime()===job.siteLocationSetAt?.getTime() &&
+      proof.distanceMeters<=MAX_JOB_SITE_DISTANCE_METERS && proof.accuracyMeters<=MAX_PHONE_LOCATION_ACCURACY_METERS &&
+      job.photos.some(p=>p.id===proof.afterPhotoId && p.technicianId===job.technicianId);
+    const completionEmailState=job.completionNotice?.state??"missing";
+    const paymentComplete =
       i.status === "PAID" &&
       i.totalCents === i.paidCents &&
       i.subtotalCents > 0 &&
@@ -130,7 +143,9 @@ async function records(
         )
       ) &&
       i.payments.reduce((n, p) => n + p.cents, 0) === i.paidCents;
-    if (!eligible && !prior) return [];
+    const eligible=!!verified && !job.materialCashApprovals.length && completionEmailState==="confirmed" &&
+      !!job.completionNotice?.respondedAt && paymentComplete;
+    if ((!job.completionEvidence||!paymentComplete) && !prior) return [];
     const legacy = createHash("sha256")
       .update(JSON.stringify([job.id, job.technicianId, i]))
       .digest("hex");
@@ -187,6 +202,7 @@ async function records(
         connect: !!connectKey(),
         token: version,
         eligible,
+        completionEmailState,
         approved,
         approvedOn: approved ? prior!.createdAt.toISOString() : null,
         payoutApproved: !!approved && !!release,

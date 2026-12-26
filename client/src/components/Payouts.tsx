@@ -93,6 +93,7 @@ function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
       <a href={"/admin/commercial#invoice/" + encodeURIComponent(r.invoiceId)}>
         {t("View invoice", "Voir la facture")} ↗
       </a>
+      {state === "email" && <b role="status">{r.completionEmailState==="disputed" ? t("Customer reported a problem. Resolve it before requesting confirmation again.","Le client signale un problème. Réglez-le avant de redemander sa confirmation.") : t("Payout on hold until the customer confirms the work. Check Dispatch for the email status.","Versement en attente de confirmation du client. Vérifiez le courriel dans la répartition.")}</b>}
       {state === "review" && r.settledBy && (
         <b>
           {t(

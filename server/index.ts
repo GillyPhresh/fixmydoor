@@ -1437,16 +1437,6 @@ async function startServer() {
         frameAncestors: ["'self'"],
       },
     },
-    permissionsPolicy: {
-      features: {
-        camera: [],
-        microphone: [],
-        geolocation: [],
-        payment: [],
-        usb: [],
-        fullscreen: ["self"],
-      },
-    },
     hsts: {
       maxAge: 31536000,
       includeSubDomains: true,
@@ -1459,10 +1449,11 @@ async function startServer() {
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+    res.setHeader("Permissions-Policy", "camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), fullscreen=(self)");
     res.setHeader("X-Download-Options", "noopen");
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
 
-    if (ADMIN_SENSITIVE_PATH_PATTERN.test(req.path) || /^\/(?:track|api\/media|uploads)(?:\/|$)/i.test(req.path)) {
+    if (ADMIN_SENSITIVE_PATH_PATTERN.test(req.path) || /^\/(?:track|work-confirmation|material-approval|api\/media|uploads)(?:\/|$)/i.test(req.path)) {
       res.setHeader("Referrer-Policy", "no-referrer");
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
       res.setHeader("Pragma", "no-cache");
@@ -1631,9 +1622,10 @@ async function startServer() {
     try {
       const {province,city,fsa,category}=input.data;
       const location={serviceProvince:province,city,serviceFsa:fsa};
-      const available=inMontreal(location) && !!defaultStaff(location) && !(await ownerSlotProblem(prisma,{
+      const owner=inMontreal(location) && !!defaultStaff(location) && !(await ownerSlotProblem(prisma,{
         ...location,repairType:category==="ASSEMBLY"?"furniture-assembly":"door-repair"
       },new Date(),false));
+      const available = owner || (await regionalTechnicians(prisma,input.data)).length > 0;
       return res.json({available});
     }
     catch { return res.sendStatus(503); }
@@ -2609,6 +2601,10 @@ async function startServer() {
         const current = await tx.booking.findUniqueOrThrow({where:{id},include:{property:true}});
         if(current.status!==previousStatus||current.appointmentTime!==existingBooking.appointmentTime||(req.body.expectedStatus&&req.body.expectedStatus!==current.status)||("expectedAppointment" in update && req.body.expectedAppointment!==(current.appointmentTime||null)))return null;
         const appointment=("appointmentTime" in update?updateData.appointmentTime:current.appointmentTime) as string|null;
+        if(nextStatus==="COMPLETED" && current.status!=="COMPLETED" &&
+          await tx.job.count({where:{quote:{bookingId:id},status:{notIn:["COMPLETED","CANCELLED"]}}})){
+          conflict="Review the technician’s location, photo and report under Dispatch before completing this booking.";return null;
+        }
         const changingTime=appointment!==current.appointmentTime || !!(appointment && nextStatus==="CONFIRMED" && req.body.timeZone && req.body.timeZone!==current.timeZone);
         if((nextStatus==="CONFIRMED"&&(current.status!==nextStatus||changingTime))||changingTime&&appointment){
           if(!appointment||!(Date.parse(appointment)>Date.now())){conflict="Choose a future appointment date and time.";return null;}
@@ -2860,6 +2856,7 @@ async function startServer() {
       normalizedPath === "/admin/coverage" ||
       normalizedPath === "/admin/recruitment" ||
       normalizedPath === "/request-a-repair" ||
+      normalizedPath === "/material-approval" || normalizedPath === "/work-confirmation" ||
       normalizedPath === "/technician-application" ||
       normalizedPath === "/technician-policy" ||
       normalizedPath === "/service-report" ||
@@ -2885,6 +2882,9 @@ async function startServer() {
       req.path.startsWith("/admin/") ||
       req.path === "/portal" ||
       req.path.startsWith("/portal/") ||
+      req.path === "/work-confirmation" || req.path.startsWith("/work-confirmation/") ||
+      req.path === "/material-approval" ||
+      req.path.startsWith("/material-approval/") ||
       req.path.startsWith("/api/admin/") ||
       req.path === "/api/bookings" ||
       req.path.startsWith("/api/bookings/")

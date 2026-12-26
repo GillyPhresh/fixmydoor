@@ -98,7 +98,7 @@ test("postal coverage check does not promise unapproved areas", async ({ page })
   await page.screenshot({ path: "test-results/national-coverage-375.png", fullPage: true });
 });
 
-test("outside Montréal, offer eligible video advice and prevent on-site submission", async ({
+test("outside Montréal, allow Canadian on-site requests", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -116,11 +116,10 @@ test("outside Montréal, offer eligible video advice and prevent on-site submiss
   await page.locator('input[name="serviceFsa"]').fill("V5K");
   await page.getByPlaceholder("Where is the service needed?").fill("Vancouver");
   await page.locator('input[name="country"]').fill("Canada");
-  await expect(page.getByText(/No technician is available/).first()).toBeVisible();
-  await expect(page.getByRole("button",{name:/Continue to Schedule/})).toBeDisabled();
-  await expect(page.getByPlaceholder("Where is the service needed?")).toBeVisible();
-  await page.getByRole("button",{name:/Switch to video advice/}).click();
-  await expect(page.getByPlaceholder("Where is the job located?")).toHaveCount(0);
+  const next=page.getByRole("button",{name:/Continue to Schedule/});
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(page.getByRole("button",{name:/Continue to/})).toBeVisible();
   await page.screenshot({ path: "test-results/national-request-video-375.png", fullPage: true });
 });
 

@@ -125,3 +125,8 @@
 .cm-guest span{flex:1;min-width:0}
 .cm-shell .cm-guest input{width:22px;height:22px;accent-color:#ad390c}
 @media(max-width:560px){.cm-intake form>*{width:100%;max-width:100%}.cm-shell .cm-grid{grid-template-columns:minmax(0,1fr)}.cm-shell .cm-field input,.cm-shell .cm-field select{font-size:16px;min-height:46px}}
+
+.cm-intake-pay {margin-block:1rem;padding:clamp(.85rem,3vw,1.5rem);border:1px solid #e8c8a5;border-radius:1rem;background:#fffbf5;overflow-wrap:anywhere;min-width:0}
+.cm-intake-pay form {display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem}
+.cm-intake-pay input:not([type=checkbox]),.cm-intake-pay button {min-height:46px;font-size:1rem;width:100%;min-width:0}
+.cm-intake-pay .cm-guest {align-items:flex-start;gap:.7rem}

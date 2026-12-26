@@ -22,6 +22,7 @@ const RestrictedPage = lazy(()=>import("./pages/Policies").then(m=>({default:m.R
 const PolicyPage = lazy(()=>import("./pages/Policies").then(m=>({default:m.PolicyPage})));
 const ReportPage = lazy(()=>import("./pages/Policies").then(m=>({default:m.ReportPage})));
 const RecruitmentReviewPage = lazy(() => import("./pages/Recruitment").then(module => ({ default: module.RecruitmentReviewPage })));
+const WorkConfirmationPage = lazy(() => import("./pages/WorkConfirmation"));
 const TechnicianApplicationPage = lazy(() => import("./pages/Recruitment").then(module => ({ default: module.TechnicianApplicationPage })));
 const ServiceDivisions = lazy(() => import("./pages/ServiceDivisions"));
 const Home = lazy(() => import("./pages/Home"));
@@ -33,6 +34,7 @@ const TermsConditions = lazy(() => import("./pages/TermsConditions"));
 const GhanaBranch = lazy(() => import("./pages/GhanaBranch"));
 const Portal = lazy(() => import("./pages/Portal"));
 const PortalAdmin = lazy(() => import("./pages/PortalAdmin"));
+const MaterialApprovalPage = lazy(() => import("./pages/MaterialApproval"));
 
 const CanadianHome = lazy(() => import("./pages/CanadianHome"));
 
@@ -77,7 +79,7 @@ function GhanaBranchRoute() {
 
 function GoogleAnalytics() {
   const [location] = useLocation();
-  const isPrivatePath = /^\/(?:track\/|portal(?:\/|$)|admin(?:\/|$))/.test(location);
+  const isPrivatePath = /^\/(?:track\/|portal(?:\/|$)|work-confirmation(?:\/|$)|material-approval(?:\/|$)|admin(?:\/|$))/.test(location);
 
   useEffect(() => {
     if (ANALYTICS_DISABLED || isPrivatePath || !GA_MEASUREMENT_ID || !/^G-[A-Z0-9]+$/i.test(GA_MEASUREMENT_ID)) {
@@ -157,6 +159,8 @@ function Router() {
         <Route path={"/portal/recover"} component={Portal} />
         <Route path={"/portal/login"} component={Portal} />
         <Route path={"/portal"} component={Portal} />
+        <Route path="/work-confirmation" component={WorkConfirmationPage} />
+        <Route path="/material-approval" component={MaterialApprovalPage} />
         <Route path="/technician-policy" component={PolicyPage}/>
         <Route path="/service-report" component={ReportPage}/>
         <Route path="/technician-application" component={TechnicianApplicationPage} />

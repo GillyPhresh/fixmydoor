@@ -1,5 +1,17 @@
 # Engineering status
 
+## National intake, job verification and staff billing
+
+Guest service requests and technician applications are open in all provinces and territories. Unstaffed requests wait for coverage review. Keep the Montréal default assignment local and retain service-specific video eligibility.
+
+For phone and email intake use Admin → Add booking → Save request. For an agreed labour price, review the draft invoice, verify the billing email and issue the private Stripe link. Use itemized quotations for mixed work or materials. A draft collects no money and sends no message. Confirm settlement in invoice history.
+
+Management must verify the service entrance pin in Dispatch. The assigned technician starts the job, takes an after-work photo and submits a current high-accuracy location. The server checks a 50 m radius and a maximum reported uncertainty of 30 m. It stores the distance, accuracy and pin timestamp with the photo reference. Browser location and camera inputs are evidence for review, not proof against tampering.
+
+Field cash is limited to the exact purchase in a technician report with written customer consent and separate management approval. Require a receipt for that purchase and management reconciliation. Completion review enqueues a 14-day customer confirmation link. Earnings require a settled invoice, matching job evidence and explicit customer confirmation. Disputed or unanswered work remains on hold. Review existing jobs that lack evidence before rollout, and never backfill unverified approvals.
+
+Run tests/national-layout.mjs after building the client. Set FMD_INTAKE_BROWSER=1 for the local synthetic intake and invoice browser checks. The additive SQLite migration is 20261224120000_job_completion_safety.
+
 ## Opportunity Finder release · December 26, 2026
 
 The 06:00 Montréal worker checks supplier invitations, catches up after restarts and stores its latest shared review list using the existing audit records. Service requests and technician applications keep their authorized reply flow. Partner enquiries require a manager to reserve the inbox and send from their mail app. The worker only logs aggregate source counts and never initiates email. Live verification should check both Railway revisions, database health, access controls and the first production scan summary.

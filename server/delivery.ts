@@ -13,6 +13,9 @@ import { declinedTechnicianSet, nextEligibleTechnician, technicianOfferDeadline 
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "./prisma";
+import {MAX_JOB_SITE_DISTANCE_METERS, MAX_PHONE_LOCATION_ACCURACY_METERS} from "./job-safety";
+import { emailService, getPublicBaseUrl } from "./email";
+import { createHash } from "node:crypto";
 import { randomBytes } from "node:crypto";
 import { decodeDataUrl } from "./attachments";
 import { nextStates, categories } from "../shared/delivery";
@@ -290,6 +293,9 @@ export function deliveryRoutes() {
         await prisma.job.findMany({
           include: {
             photos: { select: { id: true, kind: true } },
+            completionNotice:{select:{state:true,respondedAt:true,expiresAt:true}},
+            completionEvidence: { select: { id: true, technicianId: true, afterPhotoId: true, accuracyMeters: true, distanceMeters: true, siteLocationSetAt: true, submittedAt: true } },
+            materialCashApprovals: { select: { id: true, technicianId: true, description: true, amountCents: true, status: true, emailState: true, customerConsentAt: true, managementApprovedAt: true, collectedAt: true, receivedAt: true, createdAt: true } },
             history: { orderBy: { createdAt: "asc" } },
             quote: {
               select: { customerId: true, propertyId: true, bookingId: true, invoice:{select:{id:true}} },
@@ -300,6 +306,74 @@ export function deliveryRoutes() {
       )
     )
   );
+  r.post("/jobs/:id/completion-email",handle(async(req,res)=>{
+    const now = new Date();
+    const updated = await prisma.jobCompletionNotice.updateMany({
+      where:{jobId:req.params.id,job:{status:"COMPLETED"},state:{in:["accepted","skipped","failed","disputed"]},
+        OR:[{state:{not:"accepted"}},{nextAt:{lte:now}}]},
+      data:{state:"queued",tokenHash:null,recipientHash:null,expiresAt:null,respondedAt:null,attempts:0,nextAt:now,generation:{increment:1}}
+    });
+    requireCondition(updated.count===1,"This confirmation is already queued, confirmed or too recent to resend.");
+    res.sendStatus(204);
+  }));
+  r.post("/jobs/:id/material-cash/:approvalId/cancel",handle(async(req,res)=>{
+    await prisma.$transaction(async tx=>{
+      const change=await tx.jobMaterialCashApproval.updateMany({where:{id:req.params.approvalId,jobId:req.params.id,status:{in:["REQUESTED","CUSTOMER_CONSENTED","AUTHORIZED"]}},data:{status:"CANCELLED",tokenExpiresAt:new Date()}});
+      requireCondition(change.count===1,"Only uncollected requests can be withdrawn.");
+      await tx.auditEvent.create({data:{id:randomBytes(16).toString("hex"),actorType:"admin",actorId:String(req.session.adminId),action:"MATERIALS_WITHDRAWN",entityType:"job_material_cash",entityId:req.params.approvalId,metadata:JSON.stringify({jobId:req.params.id})}});
+    });
+    res.sendStatus(204);
+  }));
+  r.post("/jobs/:id/site-location", handle(async (req, res) => {
+    const input = z.object({ version: z.number().int().positive(), latitude: z.number().min(41).max(84), longitude: z.number().min(-142).max(-52), addressConfirmed: z.literal(true) }).strict().parse(req.body);
+    await prisma.$transaction(async tx => {
+      const job = await tx.job.findUniqueOrThrow({ where: { id: req.params.id }, select: { id: true, location: true, city: true, province: true, version: true, status: true } });
+      requireCondition(job.version === input.version && !["COMPLETION_SUBMITTED", "REVIEW", "CANCELLED", "COMPLETED"].includes(job.status), "Job changed or is closed for location edits. Refresh before setting its location.");
+      const updated = await tx.job.updateMany({ where: { id: job.id, version: input.version }, data: { siteLatitude: input.latitude, siteLongitude: input.longitude, siteLocationSetAt: new Date(), version: { increment: 1 } } });
+      requireCondition(updated.count === 1, "Job changed. Refresh and retry.");
+      await tx.auditEvent.create({ data: { id: randomBytes(16).toString("hex"), actorType: "admin", actorId: String(req.session.adminId), action: "JOB_SITE_PIN_CONFIRMED", entityType: "job", entityId: job.id, metadata: JSON.stringify({ addressConfirmed: true }) } });
+    });
+    res.sendStatus(204);
+  }));
+  r.post("/jobs/:id/material-cash/:approvalId/decision", handle(async (req, res) => {
+    const input = z.object({ decision: z.enum(["APPROVED", "DECLINED"]) }).strict().parse(req.body);
+    await prisma.$transaction(async tx => {
+      const approval = await tx.jobMaterialCashApproval.findFirst({ where: { id: req.params.approvalId, jobId: req.params.id, status: "CUSTOMER_CONSENTED", customerConsentAt:{not:null}, tokenExpiresAt:{gt:new Date()}, job:{status:"IN_PROGRESS"} } });
+      requireCondition(approval, "The customer must consent to the exact materials and amount before staff review.");
+      const updated = await tx.jobMaterialCashApproval.updateMany({ where: { id: approval.id, status: "CUSTOMER_CONSENTED" }, data: { status: input.decision === "APPROVED" ? "AUTHORIZED" : "MANAGEMENT_DECLINED", managementApprovedAt: input.decision === "APPROVED" ? new Date() : null } });
+      requireCondition(updated.count === 1, "Materials request changed. Refresh and retry.");
+      await tx.auditEvent.create({ data: { id: randomBytes(16).toString("hex"), actorType: "admin", actorId: String(req.session.adminId), action: `MATERIALS_CASH_${input.decision}`, entityType: "job_material_cash", entityId: approval.id, metadata: JSON.stringify({ jobId: req.params.id, amountCents: approval.amountCents }) } });
+    });
+    res.sendStatus(204);
+  }));
+  r.post("/jobs/:id/material-cash/:approvalId/resend", handle(async (req, res) => {
+    const token = randomBytes(32).toString("base64url");
+    const result = await prisma.$transaction(async tx => {
+      const approval = await tx.jobMaterialCashApproval.findFirst({ where: { id: req.params.approvalId, jobId: req.params.id, status: "REQUESTED" }, include: { job: { include: { quote: { include: { customer: { select: { email: true } }, booking: { select: { email: true, emailOptOut: true } } } } } } } });
+      requireCondition(approval, "Only a pending customer request can be resent.");
+      requireCondition(!approval.job.quote.booking?.emailOptOut, "Customer email communication is unavailable.");
+      const recipient = approval.job.quote.booking?.email || approval.job.quote.customer.email;
+      requireCondition(z.email().safeParse(recipient).success, "Customer email is unavailable.");
+      await tx.jobMaterialCashApproval.update({ where: { id: approval.id }, data: { tokenHash: createHash("sha256").update(token).digest("hex"), tokenExpiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000), emailState: "PENDING" } });
+      return { approval, recipient };
+    });
+    const sent = await emailService.sendMaterialCashApprovalRequest(result.recipient, result.approval.job.reference, result.approval.job.category, result.approval.description, result.approval.amountCents, getPublicBaseUrl() + "/material-approval?lang="+(result.approval.job.province==="QC"?"fr":"en")+"#" + token, result.approval.job.province === "QC", result.approval.id+"-"+randomBytes(8).toString("hex")).catch(() => false);
+    await prisma.jobMaterialCashApproval.update({ where: { id: result.approval.id }, data: { emailState: sent ? "SENT" : "FAILED" } });
+    if (!sent) { res.status(503).json({ error: "The consent email could not be sent. Check email settings and retry." }); return; }
+    res.sendStatus(204);
+  }));
+  r.post("/jobs/:id/material-cash/:approvalId/received", handle(async (req, res) => {
+    await prisma.$transaction(async tx => {
+      const approval = await tx.jobMaterialCashApproval.findFirst({ where: { id: req.params.approvalId, jobId: req.params.id, status: "COLLECTED" } });
+      requireCondition(approval, "Only cash already collected under a customer-consented and staff-approved materials request can be received.");
+      const receipt = await tx.jobPhoto.findFirst({ where: { jobId: approval.jobId, kind: "MATERIAL_RECEIPT", technicianId:approval.technicianId, materialApprovalId:approval.id, createdAt: { gte: approval.collectedAt! } }, select: { id: true } });
+      requireCondition(receipt, "The materials purchase receipt is missing.");
+      const updated = await tx.jobMaterialCashApproval.updateMany({ where: { id: approval.id, status: "COLLECTED" }, data: { status: "RECEIVED", receivedAt: new Date() } });
+      requireCondition(updated.count === 1, "Materials cash status changed. Refresh and retry.");
+      await tx.auditEvent.create({ data: { id: randomBytes(16).toString("hex"), actorType: "admin", actorId: String(req.session.adminId), action: "MATERIALS_CASH_RECEIVED_BY_COMPANY", entityType: "job_material_cash", entityId: approval.id, metadata: JSON.stringify({ jobId: req.params.id, amountCents: approval.amountCents, receiptPhotoId: receipt.id }) } });
+    });
+    res.sendStatus(204);
+  }));
   r.post(
     "/jobs/:id/photos",
     handle(async (req, res) => {
@@ -498,13 +572,28 @@ export function deliveryRoutes() {
             "Technician lacks current approval, availability or verified service coverage"
           );
         }
+        if(["READY","CANCELLED","ASSIGNED","COMPLETED"].includes(a.status)){
+          requireCondition(!(await tx.jobMaterialCashApproval.count({where:{jobId:j.id,status:{in:["REQUESTED","CUSTOMER_CONSENTED","AUTHORIZED","COLLECTED"]}}})), "Resolve the materials request before closing or reassigning this job.");
+        }
         const done = a.status === "COMPLETED";
         if(done) requireCondition(j.workPerformed && j.customerSummary && j.labourMinutes>0,"Review the submitted completion report first.");
+        if (done) {
+          const proof = await tx.jobCompletionEvidence.findUnique({ where: { jobId: j.id } });
+          requireCondition(proof && proof.technicianId === technicianId && proof.accuracyMeters <= MAX_PHONE_LOCATION_ACCURACY_METERS && proof.distanceMeters <= MAX_JOB_SITE_DISTANCE_METERS && j.siteLocationSetAt && proof.siteLocationSetAt.getTime() === j.siteLocationSetAt.getTime(), "A valid on-site GPS check, matching confirmed address pin, and technician completion proof are required.");
+          requireCondition(await tx.jobPhoto.count({ where: { id: proof.afterPhotoId, jobId: j.id, technicianId, kind: "AFTER" } }) === 1, "The required private after-work photo is missing.");
+        }
         if (done)
           requireCondition(
             a.customerSummary.trim().length >= 5,
             "Record the review decision"
           );
+        if(a.status==="ON_HOLD" && ["COMPLETION_SUBMITTED","REVIEW"].includes(j.status)){
+          const proof=await tx.jobCompletionEvidence.findUnique({where:{jobId:j.id}});
+          if(proof){
+            await record(tx,"RETURNED_FOR_REWORK",j.id,"admin:"+req.session.adminId,{afterPhotoId:proof.afterPhotoId,submittedAt:proof.submittedAt});
+            await tx.jobCompletionEvidence.delete({where:{jobId:j.id}});
+          }
+        }
         const saved = await tx.job.updateMany({
           where: { id: j.id, version: a.version },
           data: {
@@ -539,6 +628,14 @@ export function deliveryRoutes() {
             endsAt,
           },
         });
+        if (done) {
+          const quote = await tx.quotation.findUniqueOrThrow({where:{id:j.quoteId},select:{bookingId:true}});
+          if(quote.bookingId){
+            const changed=await tx.booking.updateMany({where:{id:quote.bookingId,status:{not:"CANCELLED"}},data:{status:"COMPLETED"}});
+            requireCondition(changed.count===1,"Check the linked booking before closing this job.");
+          }
+          await tx.jobCompletionNotice.create({data:{jobId:j.id}});
+        }
       });
       res.sendStatus(204);
     })

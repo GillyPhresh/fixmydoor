@@ -35,6 +35,16 @@ export async function verifyIntake(base,cookie){
  await page.getByRole("button",{name:"Save request",exact:true}).click();
  await page.waitForURL("**/admin/commercial#booking/*");
  await page.getByRole("link",{name:"Customer profile"}).waitFor();
+ const panel=page.locator(".cm-intake-pay");
+ await panel.waitFor();
+ await panel.locator('[name=email]').fill("intake"+width+"@example.invalid");
+ await panel.locator('[name=amount]').fill("159.00");
+ await panel.locator('[type=checkbox]').check();
+ await check("agreed-price");
+ await panel.getByRole("button",{name:"Review invoice draft"}).click();
+ await page.waitForURL("**/admin/commercial#invoice/*");
+ await page.getByRole("button",{name:/Issue invoice/}).waitFor();
+ await check("invoice-review");
  await ctx.close();
  }
  }finally{await browser.close()}
