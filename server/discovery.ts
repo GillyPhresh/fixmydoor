@@ -87,7 +87,14 @@ export async function fresh() {
     .flatMap(r => {
       const data = report.safeParse([JSON.parse(r.metadata)]);
       return data.success
-        ? [{ ...data.data[0], id: r.id, approved: approved.get(r.id) || "" }]
+        ? [
+            {
+              ...data.data[0],
+              id: r.id,
+              approved: approved.get(r.id) || "",
+              foundAt: r.createdAt.toISOString(),
+            },
+          ]
         : [];
     })
     .sort((a, b) => b.date.localeCompare(a.date));

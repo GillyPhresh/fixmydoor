@@ -1,3 +1,4 @@
+import { invitation, partnerRows } from "./partner-enquiries";
 import { prisma } from "./prisma";
 import { provinces, jurisdictionNames } from "../shared/regions";
 type Region = (typeof provinces)[number];
@@ -5,7 +6,7 @@ const sources: [
   string,
   string,
   Region | "CA",
-  "property" | "business",
+  "property" | "business" | "condo" | "portal",
   string,
   string,
   string,
@@ -78,8 +79,8 @@ const sources: [
     "Canada",
     "CA",
     "business",
-    "Commercial facilities and repairs · vendors@hawksfs.com · 888-598-0050",
-    "Entretien et réparation de locaux commerciaux · vendors@hawksfs.com · 888-598-0050",
+    "Commercial facilities and repairs",
+    "Entretien et réparation de locaux commerciaux",
     "https://hawksfs.ca/vendor/",
   ],
   [
@@ -104,7 +105,7 @@ const sources: [
     "Condo1",
     "Toronto • Mississauga",
     "ON",
-    "property",
+    "condo",
     "Condo service providers",
     "Services aux copropriétés",
     "https://www.condo1.ca/become-a-vendor",
@@ -113,9 +114,9 @@ const sources: [
     "TakeOn Property Services",
     "Vancouver",
     "BC",
-    "property",
-    "Strata maintenance contractors · info@takeonpropertyservices.ca",
-    "Entretien de copropriétés · info@takeonpropertyservices.ca",
+    "condo",
+    "Strata maintenance contractors",
+    "Entretien de copropriétés",
     "https://takeonpropertyservices.ca/vendors/",
   ],
   [
@@ -132,8 +133,8 @@ const sources: [
     "Nova Scotia",
     "NS",
     "property",
-    "Contractor registration for quotes · info@jdepropertymgt.ca · 902-580-4381",
-    "Inscription pour soumettre des devis · info@jdepropertymgt.ca · 902-580-4381",
+    "Contractor registration for quotes",
+    "Inscription pour soumettre des devis",
     "https://www.jdepropertymgt.ca/register",
   ],
   [
@@ -153,6 +154,69 @@ const sources: [
     "Housing maintenance contractor list",
     "Liste des entrepreneurs en entretien résidentiel",
     "https://www.nlhc.nl.ca/source-list-applications/",
+  ],
+  [
+    "Office municipal d’habitation de Montréal",
+    "Montréal",
+    "QC",
+    "property",
+    "Supplier requirements for building contractors",
+    "Exigences pour les entrepreneurs du bâtiment",
+    "https://www.omhm.qc.ca/fr/contactez-nous",
+  ],
+  [
+    "Toronto Community Housing",
+    "Toronto",
+    "ON",
+    "property",
+    "General vendor questions only",
+    "Questions générales des fournisseurs",
+    "https://torontohousing.ca/partner-tchc/procurement-opportunities",
+  ],
+  [
+    "AspirePeak Properties",
+    "Calgary / Edmonton",
+    "AB",
+    "condo",
+    "Condo and rental vendor applications",
+    "Demandes de fournisseurs pour copropriétés et logements",
+    "https://www.aspirepeakproperties.com/vendors-needed",
+  ],
+  [
+    "Vantage Property Management",
+    "Kitchener / Waterloo",
+    "ON",
+    "property",
+    "Rental property contractor submissions",
+    "Candidatures de fournisseurs en gestion locative",
+    "https://www.vantageproperty.ca/about-us/vendor-partnership",
+  ],
+  [
+    "Yukon bids & tenders",
+    "Yukon",
+    "YT",
+    "portal",
+    "Review bids on the official portal",
+    "Consulter les offres du portail officiel",
+    "https://yukon.bidsandtenders.ca/Module/Tenders/en",
+  ],
+  [
+    "GNWT Contract Event Opportunities",
+    "Northwest Territories",
+    "NT",
+    "portal",
+    "Review contract opportunities",
+    "Consulter les marchés publics",
+    "https://contracts.fin.gov.nt.ca/",
+  ],
+  [
+    "Nunavut Tenders",
+    "Nunavut",
+    "NU",
+    "portal",
+    "Manual review on the official portal",
+    "Vérification manuelle sur le portail officiel",
+    "https://www.nunavuttenders.ca/",
   ],
 ];
 export function detect(html: string) {
@@ -175,8 +239,51 @@ export function detect(html: string) {
     ? "matched"
     : "review";
 }
+export function allowsPage(robots: string, path: string) {
+  let applies = false,
+    hasRules = false;
+  for (const raw of robots.split(/\r?\n/)) {
+    const line = raw.split("#")[0].trim();
+    const i = line.indexOf(":");
+    if (i < 0) continue;
+    const field = line.slice(0, i).trim().toLowerCase(),
+      value = line.slice(i + 1).trim();
+    if (field === "user-agent") {
+      if (hasRules) applies = false;
+      hasRules = false;
+      applies ||=
+        value === "*" ||
+        (!!value && "fixmydoor".startsWith(value.toLowerCase()));
+    } else {
+      hasRules = true;
+      if (!applies) continue;
+      if (field === "crawl-delay" && Number(value) > 0) return false;
+      if (
+        field === "disallow" &&
+        value &&
+        path.startsWith(value.split("*")[0].replace(/\$/, ""))
+      )
+        return false;
+    }
+  }
+  return true;
+}
 async function check(url: string) {
   try {
+    const target = new URL(url);
+    const rules = await fetch(new URL("/robots.txt", target), {
+      redirect: "error",
+      headers: { "User-Agent": "FixMyDoor (+https://www.fixmydoor.ca)" },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (
+      rules.status !== 404 &&
+      rules.status !== 410 &&
+      (!rules.ok ||
+        Number(rules.headers.get("content-length")) > 200000 ||
+        !allowsPage(await rules.text(), target.pathname))
+    )
+      return { state: "manual" };
     const r = await fetch(url, {
       redirect: "error",
       signal: AbortSignal.timeout(8500),
@@ -190,7 +297,7 @@ async function check(url: string) {
       !r.body
     ) {
       await r.body?.cancel();
-      return "review";
+      return { state: "unavailable" };
     }
     const reader = r.body.getReader(),
       decoder = new TextDecoder();
@@ -204,9 +311,17 @@ async function check(url: string) {
     } finally {
       await reader.cancel();
     }
-    return detect(html);
+    if (html.length >= 1500000) return { state: "manual" };
+    const state = detect(html),
+      email =
+        /captcha challenge|inscriptions fermées|ne prenons plus|not (?:currently )?accepting|no longer accepting|applications? closed/i.test(
+          html
+        )
+          ? undefined
+          : invitation(url, html);
+    return { state: email ? "matched" : state, email };
   } catch {
-    return "review";
+    return { state: "unavailable" };
   }
 }
 const directory = sources.map(([name, city, province, kind, en, fr, url]) => ({
@@ -217,19 +332,26 @@ const directory = sources.map(([name, city, province, kind, en, fr, url]) => ({
   en,
   fr,
   url,
-  state: "unchecked",
+  state: kind === "portal" ? "manual" : "unchecked",
+  email: undefined as string | undefined,
+  verifiedOn: undefined as string | undefined,
+  expiresOn: undefined as string | undefined,
+  evidence: undefined as string | undefined,
   checked: 0,
 }));
 let last = 0,
   scanning = false;
-export async function scan() {
-  if (scanning || Date.now() - last < 86400000) return;
+export async function scan(force = false) {
+  if (scanning || (!force && Date.now() - last < 86400000)) return;
   scanning = true;
   try {
     for (let i = 0; i < directory.length; i += 3)
       await Promise.all(
         directory.slice(i, i + 3).map(async row => {
-          row.state = await check(row.url);
+          if (row.kind === "portal") return;
+          const result = await check(row.url);
+          row.state = result.state;
+          row.email = "email" in result ? result.email : undefined;
           row.checked = Date.now();
         })
       );
@@ -246,8 +368,11 @@ export function region(value: string | null) {
     ) || ""
   );
 }
-import {replyDraft,liveReplies} from "./lead-replies";
-export async function market() {
+import { replyDraft, liveReplies } from "./lead-replies";
+export async function market(
+  actor = "",
+  state?: { directory: typeof directory; scanning: boolean; daily: unknown }
+) {
   const [jobs, trade] = await Promise.all([
     prisma.booking.findMany({
       where: { status: "PENDING" },
@@ -258,7 +383,11 @@ export async function market() {
         name: true,
         city: true,
         serviceProvince: true,
-        repairType: true,email:true,customerConsent:true,emailOptOut:true,statusHistory:true,
+        repairType: true,
+        email: true,
+        customerConsent: true,
+        emailOptOut: true,
+        statusHistory: true,
         createdAt: true,
         customer: { select: { category: true } },
       },
@@ -273,26 +402,40 @@ export async function market() {
         city: true,
         province: true,
         createdAt: true,
-        requestedCategories: true,email:true,
+        requestedCategories: true,
+        email: true,
       },
     }),
   ]);
-  const history=await prisma.auditEvent.findMany({where:{entityType:"LeadReply"},select:{entityId:true,action:true,createdAt:true}});
-  const sent=new Map(history.map(h=>[h.entityId,h]));
-  function compose(l:Parameters<typeof replyDraft>[0],kind:string){
-   const draft=replyDraft(l,kind);
-   if(!draft)return;
-   const event=sent.get(draft.key);
-   return {...draft,status:event?.action||"READY",at:event?.createdAt}
+  const history = await prisma.auditEvent.findMany({
+    where: {
+      entityType: "LeadReply",
+      entityId: {
+        in: [
+          ...jobs.flatMap(j => replyDraft(j, "request")?.key || []),
+          ...trade.flatMap(t => replyDraft(t, "application")?.key || []),
+        ],
+      },
+    },
+    select: { entityId: true, action: true, createdAt: true },
+  });
+  const sent = new Map(history.map(h => [h.entityId, h]));
+  function compose(l: Parameters<typeof replyDraft>[0], kind: string) {
+    const draft = replyDraft(l, kind);
+    if (!draft) return;
+    const event = sent.get(draft.key);
+    return { ...draft, status: event?.action || "READY", at: event?.createdAt };
   }
   return {
-    canReply:liveReplies(),
-    directory,
-    scanning,
+    canReply: liveReplies(),
+    directory: await partnerRows(state?.directory || directory, actor),
+    scanning: state?.scanning ?? scanning,
+    daily: state?.daily,
     leads: [
       ...jobs.map(j => ({
         id: j.id,
-        kind: "request",reply:compose(j,'request'),
+        kind: "request",
+        reply: compose(j, "request"),
         name: j.name,
         city: j.city,
         province: region(j.serviceProvince),
@@ -303,7 +446,8 @@ export async function market() {
       })),
       ...trade.map(t => ({
         id: t.id,
-        kind: "application",reply:compose(t,"application"),
+        kind: "application",
+        reply: compose(t, "application"),
         name: t.name,
         city: t.city,
         province: region(t.province),

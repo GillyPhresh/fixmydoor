@@ -9,8 +9,19 @@ type Lead = {
   url: string;
   kind: string;
   approved: string;
+  foundAt?: string;
 };
 const path = "/api/admin/outreach/discovery";
+function torontoDay(value: Date | string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Toronto",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const part = (type: string) => parts.find(item => item.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
 export default function Discovery({ fr, area }: { fr: boolean; area: string }) {
   const t = (en: string, f: string) => (fr ? f : en);
   const [rows, set] = useState<Lead[]>([]),
@@ -65,6 +76,10 @@ export default function Discovery({ fr, area }: { fr: boolean; area: string }) {
   const visible = rows.filter(
     l => (!area || area === l.province) && (!kind || kind === l.kind)
   );
+  const foundToday = rows.filter(
+    l => l.foundAt && torontoDay(l.foundAt) === torontoDay(new Date())
+  ).length;
+  const progress = Math.min(100, Math.round((foundToday / 20) * 100));
   const slug = area && provinces.find(p => p === area);
   const region = slug
     ? jurisdictionNames[slug][0].toLowerCase().replaceAll(" ", "-")
@@ -111,6 +126,28 @@ export default function Discovery({ fr, area }: { fr: boolean; area: string }) {
       <summary>
         {t("Daily search", "Recherche quotidienne")} · {visible.length}
       </summary>
+      <section className="discovery-goal" aria-label={t("Daily scan progress", "Progression de la recherche quotidienne")}>
+        <div className="discovery-goal-heading">
+          <strong>{foundToday} / 20</strong>
+          <span>{t("new public listings recorded today across Canada", "nouvelles annonces publiques consignées aujourd’hui au Canada")}</span>
+        </div>
+        <div
+          className="discovery-progress"
+          role="progressbar"
+          aria-label={t("Daily public-listing target", "Objectif quotidien d’annonces publiques")}
+          aria-valuemin={0}
+          aria-valuemax={20}
+          aria-valuenow={Math.min(20, foundToday)}
+        >
+          <span style={{ width: `${progress}%` }} />
+        </div>
+        <p>
+          {t(
+            "Twenty is a research target, not a guaranteed result. Never pad the scan. Public listings are for review and permitted replies; they are not permission to send marketing email.",
+            "Vingt est un objectif de recherche, pas un résultat garanti. N’ajoutez jamais de faux résultats. Les annonces publiques servent à la vérification et aux réponses autorisées; elles ne donnent pas la permission d’envoyer des courriels promotionnels."
+          )}
+        </p>
+      </section>
       <p>
         {t(
           "Import the dated JSON report from this PC. Only the last 14 days are shown. Verify each listing and use its permitted reply channel.",

@@ -1,5 +1,11 @@
 # Engineering status
 
+## Opportunity Finder release · December 26, 2026
+
+The 06:00 Montréal worker checks supplier invitations, catches up after restarts and stores its latest shared review list using the existing audit records. Service requests and technician applications keep their authorized reply flow. Partner enquiries require a manager to reserve the inbox and send from their mail app. The worker only logs aggregate source counts and never initiates email. Live verification should check both Railway revisions, database health, access controls and the first production scan summary.
+
+This code-only release keeps the staff Stripe payment flow from `4644f77`. No payment settings, schema, volumes or billing changes are included. Both environments have the optional Brave queries disabled. See [outreach operations](outreach.md) for provider requirements.
+
 ## Stripe Connect readiness
 
 The management earnings page checks platform identity, Canadian currency, platform charges and payouts, and read access to connected accounts and transfers. It counts linked approved technicians separately. It cannot certify write access or successful payouts. Approved technicians can review their own verification on the earnings statement. Express accounts must match the stored technician ID, country and account ID. The read-only checks never register accounts or initiate funds movement.

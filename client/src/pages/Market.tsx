@@ -1,10 +1,13 @@
+import PartnerReply, { type PartnerDraft } from "./PartnerReply";
 import Discovery from "./Discovery";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Search, MapPin } from "lucide-react";
 import { provinces, jurisdictionNames } from "../../../shared/regions";
-import { LeadReply, Enquiry, type DraftReply } from "./LeadReply";
+import { LeadReply, type DraftReply } from "./LeadReply";
 type Entry = {
+  partner?: PartnerDraft;
   id?: string;
+  evidence?: string;
   reply?: DraftReply;
   name: string;
   province: string;
@@ -19,7 +22,22 @@ type Entry = {
 type Results = {
   canReply: boolean;
   scanning: boolean;
+  daily?: {
+    day: string;
+    current: boolean;
+    checked: number;
+    directoryStatus: string;
+    search?: {
+      enabled: boolean;
+      total: number;
+      completed: number;
+      items: Array<{ url: string; kind: string; province: string }>;
+    };
+  };
   directory: Array<{
+    partner?: PartnerDraft;
+    evidence?: string;
+    verifiedOn?: string;
     name: string;
     city: string;
     province: string;
@@ -55,7 +73,7 @@ export default function Market({
   const t = (en: string, frText: string) => (fr ? frText : en);
   const [data, set] = useState<Results>(),
     [kind, choose] = useState(""),
-    [stage, filterStage] = useState(""),
+    [stage, filterStage] = useState("READY"),
     [query, search] = useState(""),
     [error, fail] = useState(false),
     [retry, bump] = useState(0);
@@ -90,6 +108,8 @@ export default function Market({
     request: t("Pending repairs", "Demandes en attente"),
     application: t("New applicants", "Candidatures"),
     property: t("Property managers & owners", "Gestionnaires et propriétaires"),
+    condo: t("Condo & strata", "Copropriétés"),
+    portal: t("Procurement portals", "Portails publics"),
     business: t("Businesses & suppliers", "Entreprises et fournisseurs"),
   };
   const date = (v: string | number) =>
@@ -119,19 +139,34 @@ export default function Market({
       ...d,
       detail: fr ? d.fr : d.en,
       href: d.url,
-      stamp: d.checked
-        ? (d.state === "matched"
-            ? t("Registration wording found", "Mention d’inscription")
-            : t("Check manually", "À vérifier")) +
-          " · " +
-          date(d.checked)
-        : t("Unchecked", "Non vérifié"),
-      label: t("Visit supplier page", "Voir la page fournisseur"),
+      stamp: d.verifiedOn
+        ? t("Invitation checked", "Invitation vérifiée") + " · " + d.verifiedOn
+        : d.partner
+          ? t("Vendor enquiry", "Demande fournisseur") + " · " + date(d.checked)
+          : d.state === "manual"
+            ? t("Use official site", "Voir le site officiel")
+            : d.checked
+              ? (d.state === "matched"
+                  ? t("Registration wording found", "Mention d’inscription")
+                  : t("Check manually", "À vérifier")) +
+                " · " +
+                date(d.checked)
+              : t("Unchecked", "Non vérifié"),
+      label: t("Check original source", "Vérifier la source"),
       rank: (d.province === "CA" ? 4 : 1) + (d.state === "matched" ? 0 : 1),
     })),
   ];
-  const entries = all
-    .filter(e => !stage || e.reply?.status === stage)
+  const stageOf = (e: Entry) =>
+    e.partner?.status === "SENT"
+      ? "ACCEPTED"
+      : e.partner?.status === "MINE"
+        ? "READY"
+        : e.partner?.status === "HELD"
+          ? "REVIEW"
+          : e.partner?.status ||
+            (e.reply?.status === "SENDING" ? "REVIEW" : e.reply?.status) ||
+            "SOURCE";
+  const filtered = all
     .filter(
       e =>
         (!kind || kind === e.kind) &&
@@ -140,6 +175,7 @@ export default function Market({
           [
             e.name,
             e.reply?.email,
+            e.partner?.email,
             e.city,
             e.detail,
             e.province,
@@ -147,15 +183,104 @@ export default function Market({
           ].join(" ")
         ).includes(norm(query.trim()))
     )
-    .sort((a, b) => a.rank - b.rank);
+    .sort(
+      (a, b) =>
+        Number(stageOf(b) === "READY") - Number(stageOf(a) === "READY") ||
+        a.rank - b.rank
+    );
+  const entries = filtered.filter(e => !stage || stageOf(e) === stage);
+  const daily = data?.daily;
+  const searchRun = daily?.search;
+  const ready = new Set(
+    filtered
+      .filter(e => stageOf(e) === "READY")
+      .map(e => (e.partner?.email || e.reply?.email)?.toLowerCase())
+  );
+  const gaps = provinces.filter(
+    p => !all.some(e => stageOf(e) === "READY" && e.province === p)
+  );
+  const links =
+    searchRun?.items.filter(l => !area || l.province === area) || [];
+
   return (
     <section>
-      <h2>
+      <h2 className="daily-title">
         <MapPin />
-        {t("Local opportunities", "Occasions locales")}
+        {t("Daily opportunities", "Occasions du jour")}
       </h2>
+      {data && (
+        <div className="daily-brief">
+          <div className="reach-line">
+            <strong>
+              {ready.size}{" "}
+              {t("unique inboxes ready", "adresses distinctes disponibles")}
+            </strong>
+            <span>
+              {data.scanning
+                ? t("Checking sources…", "Vérification…")
+                : daily?.current
+                  ? new Date(daily.checked).toLocaleString(
+                      fr ? "fr-CA" : "en-CA",
+                      {
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      }
+                    )
+                  : t("Awaiting scan", "En attente")}
+            </span>
+          </div>
+          <details>
+            <summary>
+              {t("Daily scan & coverage", "Recherche et couverture")}
+            </summary>
+            <p>
+              {t(
+                "6 a.m. Montréal time. Requests and applications update throughout the day.",
+                "À 6 h, heure de Montréal. Les demandes et candidatures sont actualisées en continu."
+              )}
+            </p>
+            <p>
+              {t(
+                "Regions without a ready email",
+                "Régions sans adresse disponible"
+              )}{" "}
+              · {gaps.join(", ") || "—"}
+            </p>
+            <p>
+              {data.directory.filter(d => d.state === "matched").length}{" "}
+              {t("partner pages matched", "pages partenaires trouvées")} ·{" "}
+              {data.directory.filter(d => d.state === "unavailable").length}{" "}
+              {t("unreachable", "inaccessibles")}
+            </p>
+            {daily?.directoryStatus === "failed" && (
+              <p role="alert">
+                {t(
+                  "Approved business file unavailable",
+                  "Fichier commercial indisponible"
+                )}
+              </p>
+            )}
+            {searchRun &&
+              (searchRun.enabled ? (
+                <p>
+                  {t("Web searches completed", "Recherches Web terminées")} ·{" "}
+                  {searchRun.completed}/{searchRun.total}
+                </p>
+              ) : (
+                <p>
+                  {t(
+                    "Extended web search is off. Public feeds and partner checks run independently.",
+                    "Recherche Web étendue désactivée. Les flux publics et les partenaires sont vérifiés séparément."
+                  )}
+                </p>
+              ))}
+          </details>
+        </div>
+      )}
       <div className="reply-tabs">
-        {["", "READY", "ACCEPTED", "REVIEW"].map((v, n) => (
+        {["", "READY", "ACCEPTED", "SOURCE", "REVIEW"].map((v, n) => (
           <button
             key={v}
             aria-pressed={stage === v}
@@ -166,52 +291,172 @@ export default function Market({
                 t("All", "Tout"),
                 t("To reply", "À traiter"),
                 t("Sent", "Envoyé"),
+                t("Source only", "Source seule"),
                 t("Check", "À vérifier"),
               ][n]
             }{" "}
-            <b>{all.filter(e => !v || e.reply?.status === v).length}</b>
+            <b>{filtered.filter(e => !v || stageOf(e) === v).length}</b>
           </button>
         ))}
       </div>
-      <div className="reach-tools market-tools">
-        <select
-          aria-label={t("Province or territory", "Province ou territoire")}
-          value={area}
-          onChange={e => setArea(e.target.value)}
-        >
-          <option value="">{t("All Canada", "Tout le Canada")}</option>
-          {provinces.map(p => (
-            <option key={p} value={p}>
-              {jurisdictionNames[p][Number(fr)]}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label={t("Source", "Source")}
-          value={kind}
-          onChange={e => choose(e.target.value)}
-        >
-          <option value="">{t("All sources", "Toutes les sources")}</option>
-          {Object.entries(labels).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-        <label>
-          <Search size={18} />
-          <input
-            type="search"
-            value={query}
-            onChange={e => search(e.target.value)}
-            aria-label={t("Search leads", "Rechercher")}
-            placeholder={t(
-              "City, trade or company",
-              "Ville, métier ou entreprise"
+      <details className="source-tools daily-filters">
+        <summary>
+          {t("Filter and search", "Filtrer et rechercher")}
+          {area && " · " + area}
+          {kind && " · " + labels[kind]}
+          {query && " · " + query}
+        </summary>
+        <div className="reach-tools market-tools">
+          <select
+            aria-label={t("Province or territory", "Province ou territoire")}
+            value={area}
+            onChange={e => setArea(e.target.value)}
+          >
+            <option value="">{t("All Canada", "Tout le Canada")}</option>
+            {provinces.map(p => (
+              <option key={p} value={p}>
+                {jurisdictionNames[p][Number(fr)]}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t("Source", "Source")}
+            value={kind}
+            onChange={e => choose(e.target.value)}
+          >
+            <option value="">{t("All sources", "Toutes les sources")}</option>
+            {Object.entries(labels).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+          <label>
+            <Search size={18} />
+            <input
+              type="search"
+              value={query}
+              onChange={e => search(e.target.value)}
+              aria-label={t("Search leads", "Rechercher")}
+              placeholder={t(
+                "City, trade or company",
+                "Ville, métier ou entreprise"
+              )}
+            />
+          </label>
+        </div>
+      </details>
+      {error ? (
+        <button onClick={() => bump(n => n + 1)}>
+          {t("Unable to load. Retry", "Erreur. Réessayer")}
+        </button>
+      ) : !data ? (
+        <p role="status">{t("Loading…", "Chargement…")}</p>
+      ) : (
+        <>
+          <p role="status">
+            {entries.length}{" "}
+            {stage === "READY"
+              ? t("drafts", "brouillons")
+              : t("results", "résultats")}{" "}
+            ·{" "}
+            {data.scanning
+              ? t("Checking websites…", "Vérification en cours…")
+              : t(
+                  stage === "READY"
+                    ? "Review each recipient and message"
+                    : "Requests, applications and partner sources",
+                  stage === "READY"
+                    ? "Vérifiez le destinataire et le message"
+                    : "Demandes, candidatures et sources partenaires"
+                )}
+          </p>
+          {!entries.length && (
+            <p>
+              {t(
+                stage === "READY"
+                  ? "No email drafts match. Choose Source only for official forms and portals."
+                  : "No matching leads. Try another filter.",
+                stage === "READY"
+                  ? "Aucun brouillon. Choisissez Source seule pour consulter les formulaires et portails."
+                  : "Aucune piste. Essayez un autre filtre."
+              )}
+            </p>
+          )}
+          <div className="reach-grid">
+            {entries.map(e => (
+              <article key={e.id || e.href}>
+                <small>
+                  {labels[e.kind]} ·{" "}
+                  {e.province === "CA" ? t("National", "National") : e.province}
+                </small>
+                <h3>{e.name}</h3>
+                <strong>{e.city}</strong>
+                <p>{e.detail}</p>
+                <small>{e.stamp}</small>
+                {e.partner && e.evidence && <p>{e.evidence}</p>}
+                {e.partner ? (
+                  <PartnerReply
+                    key={e.partner.id + e.partner.status}
+                    fr={fr}
+                    draft={e.partner}
+                    refresh={() => bump(n => n + 1)}
+                  />
+                ) : e.id ? (
+                  <LeadReply
+                    key={e.reply?.revision}
+                    id={e.id}
+                    draft={e.reply}
+                    kind={e.kind}
+                    fr={fr}
+                    enabled={data.canReply}
+                  />
+                ) : (
+                  <small className="source-only">
+                    {t(
+                      "Check the source for its permitted reply channel.",
+                      "Vérifiez le canal autorisé sur la page."
+                    )}
+                  </small>
+                )}
+                <a
+                  href={e.href}
+                  target={e.rank ? "_blank" : undefined}
+                  rel="noreferrer"
+                >
+                  {e.label}
+                  <ArrowUpRight size={18} />
+                </a>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+      {!!links.length && (
+        <details className="source-tools">
+          <summary>
+            {t("New web links to verify", "Liens Web à vérifier")} ·{" "}
+            {links.length}
+          </summary>
+          <p>
+            {t(
+              "Confirm the date, location, need and permitted reply method on each site. Search matches are unverified.",
+              "Vérifiez la date, le lieu, le besoin et le canal de réponse sur chaque site. Résultats non vérifiés."
             )}
-          />
-        </label>
-      </div>
+          </p>
+          {links.map(l => (
+            <a key={l.url} href={l.url} target="_blank" rel="noreferrer">
+              {l.province} ·{" "}
+              {l.kind === "home"
+                ? t("Residential", "Résidentiel")
+                : l.kind === "trade"
+                  ? t("Trade", "Métier")
+                  : t("Business", "Entreprise")}{" "}
+              · {new URL(l.url).hostname} ↗
+            </a>
+          ))}
+        </details>
+      )}
       <details className="source-tools">
         <summary>
           {t("Listing search & imports", "Recherche et importations")}
@@ -236,7 +481,10 @@ export default function Market({
           </a>
         </article>
       )}
-      <details className="reach-note"><summary>{t('Supplier checks & campaigns','Fournisseurs et campagnes')}</summary>
+      <details className="reach-note">
+        <summary>
+          {t("Supplier checks & campaigns", "Fournisseurs et campagnes")}
+        </summary>
         {t(
           "Supplier pages are checked daily for registration language. Confirm local coverage and demand directly. Only opted-in contacts appear in drafts.",
           "Vérification quotidienne des mentions d’inscription. Confirmez les besoins et la couverture locale. Seuls les abonnés figurent dans les brouillons."
@@ -256,59 +504,6 @@ export default function Market({
           {t("Review opt-in drafts", "Vérifier les brouillons")} {area}
         </button>
       </details>
-      {error ? (
-        <button onClick={() => bump(n => n + 1)}>
-          {t("Unable to load. Retry", "Erreur. Réessayer")}
-        </button>
-      ) : !data ? (
-        <p role="status">{t("Loading…", "Chargement…")}</p>
-      ) : (
-        <>
-          <p role="status">
-            {entries.length} {t("results", "résultats")} ·{" "}
-            {data.scanning
-              ? t("Checking websites…", "Vérification en cours…")
-              : t(
-                  "Latest 200 per internal list plus supplier pages",
-                  "200 derniers par liste interne et pages fournisseurs"
-                )}
-          </p>
-          {!entries.length&&<p>{t("No matching leads. Try another filter.","Aucune piste. Essayez un autre filtre.")}</p>}<div className="reach-grid">
-            {entries.map(e => (
-              <article key={e.id || e.href}>
-                <small>
-                  {labels[e.kind]} ·{" "}
-                  {e.province === "CA" ? t("National", "National") : e.province}
-                </small>
-                <h3>{e.name}</h3>
-                <strong>{e.city}</strong>
-                <p>{e.detail}</p>
-                <small>{e.stamp}</small>
-                {e.id ? (
-                  <LeadReply
-                    key={e.reply?.revision}
-                    id={e.id}
-                    draft={e.reply}
-                    kind={e.kind}
-                    fr={fr}
-                    enabled={data.canReply}
-                  />
-                ) : (
-                  <Enquiry fr={fr} name={e.name} />
-                )}
-                <a
-                  href={e.href}
-                  target={e.rank ? "_blank" : undefined}
-                  rel="noreferrer"
-                >
-                  {e.label}
-                  <ArrowUpRight size={18} />
-                </a>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
     </section>
   );
 }

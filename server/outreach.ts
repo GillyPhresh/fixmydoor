@@ -9,7 +9,8 @@ import { card, escapeMail } from "./mail-design";
 import {registerReplies} from "./lead-replies";
 import {collect,registerSignals} from "./management-signals";
 import {registerDiscovery} from "./discovery";
-import { market, scan } from "./market";
+import {market} from "./market";
+import {startDaily,dailyState,registerDaily} from "./opportunity-worker";
 import { signals } from "./tenders";
 import rateLimit from "express-rate-limit";
 
@@ -363,10 +364,10 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
   registerReplies(app,route);
   registerSignals(app,route+"/updates");
   registerDiscovery(app,route+"/discovery");
-  app.get(route+"/market",async (_,res)=>{
+  registerDaily(app,route);
+  app.get(route+"/market",async (req,res)=>{
     try{
-      if(!isStagingMode && process.env.NODE_ENV==="production") void scan();
-      res.json(await market());
+      res.json(await market(req.session?.adminId,await dailyState()));
     }catch{res.sendStatus(503)}
   });
   app.get(route+"/alerts",(_,res)=>{
@@ -501,10 +502,10 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
       try{const {fresh}=await outreachState();await collect(signals(),fresh.map(t=>t.key))}
       catch{console.warn("Management signal check delayed")}finally{polling=false}
     };
+    startDaily();
     void monitor();
     setInterval(() => {
       void monitor();
-      void scan();
       void tick().catch(() => console.warn("Outreach check failed"));
     }, 60000).unref();
   }

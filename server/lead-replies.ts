@@ -47,16 +47,44 @@ export function replyDraft(l: Lead, kind: string) {
         "A quick question about your service request",
         "Votre demande de service — précisions"
       );
+  const montreal =
+    regionalLanguage(l.city || "", l.serviceProvince || l.province || "") ===
+    "fr";
+  const scope = montreal
+    ? ""
+    : t(
+        " Our on-site team currently serves Montréal. ",
+        " Notre équipe se déplace actuellement à Montréal. "
+      );
   const body =
     hello +
     (tech
       ? t(
-          "thank you for applying to FixMyDoor Services. Could you reply with the areas you cover and two convenient times for a short introductory call? Please include your time zone. We’ll confirm a time by email. Please keep identity and banking documents out of email.",
-          "merci pour votre candidature chez FixMyDoor Services. Pourriez-vous indiquer les secteurs desservis et deux disponibilités pour un court appel, avec votre fuseau horaire ? Nous confirmerons par courriel. Ne joignez aucun document bancaire ou d’identité."
+          "thank you for applying to FixMyDoor Services." +
+            (montreal
+              ? " "
+              : scope + "We’re reviewing candidates for future coverage. ") +
+            "Could you reply with the areas you cover and two convenient times for a short introductory call? Please include your time zone. We’ll confirm a time by email. Please keep identity and banking documents out of email.",
+          "merci pour votre candidature chez FixMyDoor Services." +
+            (montreal
+              ? " "
+              : scope +
+                "Nous étudions les candidatures pour une couverture future. ") +
+            "Pourriez-vous indiquer les secteurs desservis et deux disponibilités pour un court appel, avec votre fuseau horaire ? Nous confirmerons par courriel. Ne joignez aucun document bancaire ou d’identité."
         )
       : t(
-          "thank you for contacting FixMyDoor Services. Could you confirm whether you still need assistance and suggest two convenient times to reach you? If you had trouble at checkout, reply here and we’ll help you check the balance. Please don’t send card details. We’ll confirm availability separately.",
-          "merci d’avoir contacté FixMyDoor Services. Avez-vous toujours besoin d’aide ? Proposez-nous deux moments pour vous joindre. En cas de difficulté de paiement, répondez ici et nous vérifierons le solde. Ne communiquez aucune donnée de carte. Nous confirmerons nos disponibilités séparément."
+          "thank you for contacting FixMyDoor Services." +
+            (montreal
+              ? " "
+              : scope +
+                "We can check whether your request qualifies for video advice. ") +
+            "Could you confirm whether you still need assistance and suggest two convenient times to reach you? If you had trouble at checkout, reply here and we’ll help you check the balance. Please don’t send card details. We’ll confirm availability separately.",
+          "merci d’avoir contacté FixMyDoor Services." +
+            (montreal
+              ? " "
+              : scope +
+                "Nous pouvons vérifier si votre demande se prête à une consultation vidéo. ") +
+            "Avez-vous toujours besoin d’aide ? Proposez-nous deux moments pour vous joindre. En cas de difficulté de paiement, répondez ici et nous vérifierons le solde. Ne communiquez aucune donnée de carte. Nous confirmerons nos disponibilités séparément."
         ));
   const email = l.email.trim(),
     key = hash(kind + "-" + l.id);

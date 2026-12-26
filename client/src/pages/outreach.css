@@ -27,6 +27,14 @@
 .reach .market-tools select{width:100%;font-size:16px}.reach .market-tools label{grid-column:1/-1}.reach .reach-note .approve{margin:10px 0 0}@media(min-width:580px){.cm-shell .reach nav{grid-template-columns:repeat(4,minmax(0,1fr))}.reach .market-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .reach .discovery{margin:16px 0;padding:16px;background:white;border:1px solid #ecd6bd;border-radius:16px;overflow-wrap:anywhere}
+.reach-goal,.discovery-goal{margin:14px 0;padding:14px;background:#fff7e9;border:1px solid #e7c79f;border-radius:14px;min-width:0}
+.reach-goal-heading,.discovery-goal-heading{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:#5c2b13}
+.reach-goal-heading strong,.discovery-goal-heading strong{font-size:20px;white-space:nowrap}
+.reach-goal-heading span,.discovery-goal-heading span{font-size:14px;font-weight:650}
+.reach-progress,.discovery-progress{height:9px;margin:10px 0 6px;overflow:hidden;border-radius:999px;background:#eadbca}
+.reach-progress span,.discovery-progress span{display:block;height:100%;border-radius:inherit;background:#b53a0b;transition:width .2s ease}
+.reach .reach-goal p,.reach .discovery-goal p{margin:6px 0 0;font-size:13px;line-height:1.45}
+.reach-goal :focus-visible,.discovery-goal :focus-visible{outline:3px solid #b54800;outline-offset:3px}
 .reach .discovery summary{padding:12px 0;cursor:pointer;font-weight:750}
 .reach .discovery :is(input,textarea,label){box-sizing:border-box;width:100%;min-width:0;max-width:100%}
 .reach .discovery textarea{font-size:16px;padding:10px;border:1px solid #deb68c;border-radius:10px}
@@ -45,3 +53,32 @@
 .reach .reply-box [role=status]:not(:empty){font-size:14px;font-weight:600}
 .reach .reply-box :focus-visible{outline:3px solid #b54800;outline-offset:3px}
 @media(max-width:540px){.reach .reply-tabs{grid-template-columns:1fr 1fr}.cm-shell .reach nav{grid-template-columns:repeat(4,minmax(0,1fr))}.cm-shell .reach nav button{font-size:12px}.reach .reach-head{padding:14px;margin-top:6px}.reach .reach-head h1{font-size:24px;margin:4px 0}.reach .reach-head small{display:none}.reach select{font-size:16px}.reach .market-tools{gap:6px;margin:8px 0}.reach .reply-box{padding:10px}}
+
+.reach .daily-brief{padding:12px 16px;margin:12px 0;background:#fff;border:1px solid #ebded1;border-radius:15px}
+.reach .daily-brief span,.reach .daily-brief p{font-size:14px}
+.reach .daily-brief details{border:0}
+.reach .daily-brief summary{min-height:44px;padding-bottom:4px}
+.reach .source-only{display:block;margin-top:12px}
+.cm-shell .reach .compose-mail{justify-content:center;border-radius:10px;color:white;background:#a93508;padding:12px;margin-top:12px;text-decoration:none}
+.cm-shell .reach .reply-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.reach .partner-mail strong{display:block;overflow-wrap:anywhere}
+.cm-shell .reach :is(button,a,summary):focus-visible{outline:3px solid #ab4300;outline-offset:2px}
+@media(max-width:600px){
+.cm-shell .reach .reply-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+.cm-shell .reach .reply-tabs button{grid-column:span 2;font-size:13px}
+.cm-shell .reach .reply-tabs button:nth-child(n+4){grid-column:span 3}
+.cm-shell .reach article{padding:14px;margin:4px 0}
+}
+
+.reach .daily-filters{margin-top:12px}
+.reach .daily-filters summary{padding:12px 2px;overflow-wrap:anywhere}
+@media(max-width:540px){
+  .reach h2.daily-title{font-size:19px;margin:12px 0 6px}
+  .reach .daily-brief{margin:6px 0;padding:8px 12px}
+  .reach .daily-brief .reach-line{gap:4px;font-size:14px}
+  .reach .daily-brief span{font-size:12px}
+  .reach .daily-brief summary{padding:10px 0 6px}
+  .reach .reply-tabs{margin-top:8px}
+  .reach .reach-grid{margin-top:6px}
+  .reach .daily-filters + p{font-size:13px;margin:6px 0}
+}

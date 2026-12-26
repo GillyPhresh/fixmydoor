@@ -34,9 +34,7 @@ type Notice = {
   fr: string;
   buyer: string;
   region: string;
-  address: string;
-  phone: string;
-  email: string;
+  source?:string;
   fit: string;
   close: string;
   link: string;
@@ -52,7 +50,7 @@ type Board = {reply:string;
   people: Person[];
   queue: { key: string; name?: string; due: number }[];
   samples: Draft[];
-  feed: { rows: Notice[]; checked: number; loading: boolean; failed: boolean };
+  feed: {sources?:Array<{source:string;checked:number;next:number;failed:boolean;status?:number}>; rows: Notice[]; checked: number; loading: boolean; failed: boolean };
 };
 export default function Outreach({ fr }: { fr: boolean }) {
   const t = (a: string, b: string) => (fr ? b : a);
@@ -164,7 +162,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
     n =>
       (!fit || n.fit === fit) &&
       norm(
-        [n.id, n.title, n.fr, n.buyer, n.address, n.region].join(" ")
+        [n.id, n.title, n.fr, n.buyer, n.source, n.region].join(" ")
       ).includes(norm(filter.trim()))
   );
   return (
@@ -172,11 +170,11 @@ export default function Outreach({ fr }: { fr: boolean }) {
       <div className="reach-head">
         <small>FIXMYDOOR · CANADA</small>
         <h1>{t("Outreach", "Prospection")}</h1>
-        <div role="status">
+        {page!==3&&<div role="status">
           <Bell size={18} />
           {unread.length} {unread.length===1?t("new tender","nouvel appel d’offres"):t("new tenders", "nouveaux appels d’offres")} ·{" "}
           {data?.total ?? 0} {data?.total===1?t("opt-in","inscription"):t("opt-ins", "inscriptions")}
-        </div>
+        </div>}
       </div>
       <nav>
         {[
@@ -209,7 +207,7 @@ export default function Outreach({ fr }: { fr: boolean }) {
             {t("Open tenders", "Appels d’offres ouverts")}
           </h2>
           <p>
-            CanadaBuys ·{" "}
+            {t("Last successful check","Dernière vérification réussie")} ·{" "}
             {data.feed.checked
               ? new Date(data.feed.checked).toLocaleString(
                   fr ? "fr-CA" : "en-CA"
@@ -245,24 +243,16 @@ export default function Outreach({ fr }: { fr: boolean }) {
           </div>
           <p>
             {t(
-              "Check the scope, closing time and bid rules in the original notice. Buyer contacts are for tender enquiries only.",
-              "Vérifiez les critères et l’heure de clôture dans l’avis. Coordonnées réservées aux questions sur le marché."
+              "Verify current status, closing time and reply rules on the original notice. Weekly bulletins can lag behind changes.",
+              "Vérifiez le statut, la clôture et le canal autorisé dans l’avis. Les bulletins hebdomadaires peuvent être décalés."
             )}
           </p>
           {data.feed.loading && (
             <p role="status">
-              {t("Scanning CanadaBuys…", "Analyse de CanadaBuys…")}
+              {t("Checking tender feeds…", "Vérification des flux…")}
             </p>
           )}
-          {data.feed.failed&&<a href="https://canadabuys.canada.ca/" target="_blank" rel="noreferrer">{t("Search CanadaBuys directly","Voir les appels sur AchatsCanada")} ↗</a>}
-          {data.feed.failed && (
-            <p role="alert">
-              {t(
-                "Feed unavailable. Any previous results may be stale. Automatic retry in 15 minutes.",
-                "Source indisponible. Les résultats peuvent être périmés. Nouvel essai dans 15 minutes."
-              )}
-            </p>
-          )}
+          {data.feed.sources?.map(source=><p key={source.source} role={source.failed?"alert":undefined}><b>{source.source}</b> · {source.failed?(t("Unavailable","Indisponible")+(source.status?" (HTTP "+source.status+")":"")+" · "+t("Next check","Nouvel essai")+" "+new Date(source.next).toLocaleString(fr?"fr-CA":"en-CA")):source.checked?new Date(source.checked).toLocaleString(fr?"fr-CA":"en-CA"):t("Checking…","Vérification…")}</p>)}
           <div className="reach-line">
             <strong>
               {results.length} {results.length===1?t("match","résultat"):t("matches", "résultats")}
@@ -294,26 +284,17 @@ export default function Outreach({ fr }: { fr: boolean }) {
                 <h3>{fr ? n.fr : n.title}</h3>
                 <strong>{n.buyer}</strong>
                 <p>{n.region.replaceAll("*", " · ")}</p>
-                <details>
-                  <summary>
-                    {t("Buyer contact", "Contact de l’acheteur")}
-                  </summary>
-                  <p>{n.address}</p>
-                  <p>
-                    {n.email}
-                    <br />
-                    {n.phone}
-                  </p>
-                </details>
-                <p>{n.id}</p><Enquiry fr={fr} name={n.buyer} reference={n.id}/>
+                <p>{t("Posted","Publié")} · {n.published?.slice(0,10)||"—"}</p>
+                <p>{n.id}</p><Enquiry fr={fr||n.source==="SEAO"} name={n.buyer} reference={n.id}/>
                 <a href={n.link} target="_blank" rel="noreferrer">
-                  CanadaBuys <ArrowUpRight size={17} />
+                  {n.source||"CanadaBuys"} <ArrowUpRight size={17} />
                 </a>
               </article>
             ))}
           </div>
           <p>
             <a
+              href="https://www.donneesquebec.ca/recherche/fr/dataset/systeme-electronique-dappel-doffres-seao" target="_blank" rel="noreferrer">SEAO · Données Québec · CC BY 4.0 ↗</a><a
               href="https://open.canada.ca/data/en/dataset/6abd20d4-7a1c-4b38-baa2-9525d0bb2fd2"
               rel="noreferrer"
               target="_blank"
@@ -375,6 +356,28 @@ export default function Outreach({ fr }: { fr: boolean }) {
               </p>
             </article>
           )}
+          <section className="reach-goal" aria-label={t("Opt-in email readiness", "Préparation des courriels autorisés") }>
+            <div className="reach-goal-heading">
+              <strong>{Math.min(people.length, 20)} / 20</strong>
+              <span>{t("opted-in contacts ready to review · target 20", "contacts inscrits prêts à vérifier · objectif 20")}</span>
+            </div>
+            <div
+              className="reach-progress"
+              role="progressbar"
+              aria-label={t("Opt-in contact planning target", "Objectif de planification des contacts inscrits")}
+              aria-valuemin={0}
+              aria-valuemax={20}
+              aria-valuenow={Math.min(people.length, 20)}
+            >
+              <span style={{ width: `${Math.min(100, Math.round((people.length / 20) * 100))}%` }} />
+            </div>
+            <p>
+              {t(
+                "This is the eligible opted-in audience currently available for this topic and region. Twenty new email contacts every day cannot be guaranteed; public listings and scraped addresses are excluded. Review each prepared message, then use Approve & send now or select contacts to schedule.",
+                "Il s’agit des contacts actuellement admissibles et inscrits pour ce sujet et cette région. Vingt nouveaux contacts courriel par jour ne peuvent pas être garantis; les annonces publiques et les adresses récupérées automatiquement sont exclues. Vérifiez chaque message, puis choisissez Approuver et envoyer ou sélectionnez des contacts à planifier."
+              )}
+            </p>
+          </section>
           <h3>
             {people.length} {people.length===1?t("eligible contact","contact admissible"):t("eligible contacts", "contacts admissibles")} ·{" "}
             EN / FR

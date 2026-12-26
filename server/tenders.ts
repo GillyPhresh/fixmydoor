@@ -1,20 +1,21 @@
+import { serviceFit } from "./tender-fit";
+import { quebec, readText } from "./quebec-tenders";
+export type Tender = {
+  id: string;
+  title: string;
+  fr: string;
+  buyer: string;
+  region: string;
+  fit: string;
+  close: string;
+  link: string;
+  published: string;
+  expires: number;
+  source: "CanadaBuys" | "SEAO";
+};
 const url =
   "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv";
 const clean = (v = "") => v.trim().replace(/\s+/g, " ").slice(0, 300);
-const subjects = [
-  [
-    "Doors",
-    /\b(?:doors?|doorways?|portes?|charnières?|hinges?|weatherstripping)\b/i,
-  ],
-  [
-    "Furniture",
-    /\b(?:furniture|furnishings|meubles?|mobilier|ébénisterie|millwork|cabinetry)\b/i,
-  ],
-  [
-    "Property care",
-    /\b(?:building repairs?|building maintenance|property maintenance|facility maintenance|handyman|carpentry|menuiserie|entretien (?:des |de )?(?:immeubles?|bâtiments?)|rénovation intérieure)\b/i,
-  ],
-] as const;
 // RFC 4180 quoted fields may contain newlines, including long bilingual descriptions.
 function* records(csv: string) {
   let row: string[] = [],
@@ -41,23 +42,7 @@ function* records(csv: string) {
 }
 export function tenders(csv: string, now = Date.now()) {
   let headers: string[] = [];
-  const rows = new Map<
-    string,
-    {
-      id: string;
-      title: string;
-      fr: string;
-      buyer: string;
-      region: string;
-      address: string;
-      phone: string;
-      email: string;
-      fit: string;
-      close: string;
-      link: string;
-      published: string;
-    }
-  >();
+  const rows = new Map<string, Tender>();
   for (const row of records(csv)) {
     if (!headers.length) {
       headers = row;
@@ -72,7 +57,7 @@ export function tenders(csv: string, now = Date.now()) {
       clean(row[headers.findIndex(h => h.split("-")[0] === k)]);
     const title = field("title"),
       fr = clean(row[headers.indexOf("title-titre-fra")]) || title;
-    const fit = subjects.find(([, rx]) => rx.test(title + " " + fr))?.[0];
+    const fit = serviceFit(title + " " + fr);
     if (!fit) continue;
     const id = field("referenceNumber"),
       close = field("tenderClosingDate");
@@ -80,7 +65,7 @@ export function tenders(csv: string, now = Date.now()) {
       !id ||
       !/^open$/i.test(field("tenderStatus")) ||
       !Number.isFinite(Date.parse(close)) ||
-      Date.parse(close) + 86400000 < now
+      Date.parse(close) <= now
     )
       continue;
     const link = field("noticeURL");
@@ -91,17 +76,8 @@ export function tenders(csv: string, now = Date.now()) {
       buyer: field("contractingEntityName"),
       region:
         field("regionsOfDelivery") || field("contractingEntityAddressProvince"),
-      address: [
-        "contractingEntityAddressLine",
-        "contractingEntityAddressCity",
-        "contractingEntityAddressProvince",
-        "contractingEntityAddressPostalCode",
-      ]
-        .map(field)
-        .filter(Boolean)
-        .join(", "),
-      phone: field("contactInfoPhone"),
-      email: field("contactInfoEmail"),
+      expires: Date.parse(close),
+      source: "CanadaBuys",
       fit,
       close: close.slice(0, 10),
       published: field("publicationDate"),
@@ -116,42 +92,67 @@ export function tenders(csv: string, now = Date.now()) {
       b.published.localeCompare(a.published) || a.close.localeCompare(b.close)
   );
 }
-let result = {
-    rows: [] as ReturnType<typeof tenders>,
-    checked: 0,
-    failed: false,
-  },
-  next = 0,
-  active: Promise<void> | undefined;
-async function update() {
+
+type Status = {
+  source: Tender["source"];
+  checked: number;
+  failed: boolean;
+  next: number;
+  rows: Tender[];
+  status?: number;
+};
+const feeds: Status[] = (["CanadaBuys", "SEAO"] as const).map(source => ({
+  source,
+  checked: 0,
+  failed: false,
+  next: 0,
+  rows: [],
+}));
+let active: Promise<void> | undefined;
+async function refresh(f: Status) {
   try {
-    const r = await fetch(url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(60000),
-    });
-    if (!r.ok || !r.body) throw Error();
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const data of r.body as any) {
-      size += data.length;
-      if (size > 32_000_000) throw Error();
-      chunks.push(Buffer.from(data));
-    }
-    result = {
-      rows: tenders(Buffer.concat(chunks).toString("utf8")),
-      checked: Date.now(),
-      failed: false,
-    };
-    next = Date.now() + 12 * 3600000;
-  } catch {
-    result.failed = true;
-    next = Date.now() + 900000;
+    f.rows =
+      f.source === "SEAO"
+        ? await quebec()
+        : tenders(await readText(url, 48000000));
+    f.checked = Date.now();
+    f.next = f.checked + (f.source === "SEAO" ? 24 : 12) * 3600000;
+    f.failed = false;
+    f.status = undefined;
+  } catch (e) {
+    f.rows = [];
+    f.failed = true;
+    f.status =
+      Number((e as Error)?.message?.match(/^Feed status (\d+)$/)?.[1]) ||
+      undefined;
+    f.next = Date.now() + (f.status === 403 ? 12 * 3600000 : 900000);
   }
 }
 export function signals() {
-  if (Date.now() > next && !active)
-    active = update().finally(() => {
+  const now = Date.now();
+  const due = feeds.filter(f => f.next <= now);
+  if (!active && due.length)
+    active = (async () => {
+      for (const source of due) await refresh(source);
+    })().finally(() => {
       active = undefined;
     });
-  return { ...result, loading: !!active };
+  const rows = feeds
+    .filter(f => !f.failed)
+    .flatMap(f => f.rows)
+    .filter(
+      r =>
+        r.expires > now &&
+        Date.parse(r.published) <= now &&
+        Date.parse(r.published) + 15 * 86400000 > now &&
+        !r.link.endsWith("/tender-opportunities/tender-notices")
+    )
+    .sort((a, b) => b.published.localeCompare(a.published));
+  return {
+    rows,
+    loading: !!active,
+    checked: Math.max(...feeds.map(f => f.checked)),
+    failed: feeds.every(f => f.failed),
+    sources: feeds.map(({ rows, ...s }) => s),
+  };
 }
