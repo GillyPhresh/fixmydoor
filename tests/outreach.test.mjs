@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import {recipientKey,nextWindow,draft,registerOutreach} from "../server/outreach.ts";
 import {tenders} from "../server/tenders.ts";
 import express from "express";
+test("CanadaBuys resolves native CB references with no external notice URL", () => {
+ const header = "title-titre-eng,referenceNumber-numeroReference,tenderStatus-appelOffresStatut-eng,tenderClosingDate-appelOffresDateCloture,noticeURL-URLavis-eng,publicationDate-datePublication";
+ const record = (id, link="") => `Door repairs,${id},Open,2027-01-02,${link},2026-12-23`;
+ const results = tenders([header,record("cb-123-45678901"),record("MX-123"),record("cb-1-2/../evil"),record("cb-4-5","https://example.invalid/third-party")].join("\r\n"), Date.UTC(2026,11,26));
+ const base = "https://canadabuys.canada.ca/en/tender-opportunities/";
+ assert.equal(results[0].link, base+"tender-notice/cb-123-45678901");
+ assert.deepEqual(results.slice(1).map(r=>r.link),Array(3).fill(base+"tender-notices"));
+});
 test("open tenders preserve quoted fields, filter closed notices and deduplicate references",()=>{
  const h="title-titre-eng,referenceNumber-numeroReference,tenderStatus-eng,tenderClosingDate-date,noticeURL-eng,contractingEntityName-eng";
  const item='"Office furniture, repair",x,Open,2099-01-01,javascript:evil,"School, Board"';

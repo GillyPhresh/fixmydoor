@@ -68,7 +68,12 @@ export function tenders(csv: string, now = Date.now()) {
       Date.parse(close) <= now
     )
       continue;
-    const link = field("noticeURL");
+    // CanadaBuys-native notices often omit noticeURL. Their public detail
+    // page is keyed by the CB reference. Never guess a third-party link.
+    const supplied = field("noticeURL");
+    const link = !supplied && /^cb-\d{1,6}-\d{1,16}$/i.test(id)
+      ? "https://canadabuys.canada.ca/en/tender-opportunities/tender-notice/" + id.toLowerCase()
+      : supplied;
     rows.set(id, {
       id,
       title: title || fr,
