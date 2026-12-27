@@ -1,9 +1,10 @@
-import { card, escapeMail } from "./mail-design";
+import { card, escapeMail, marketingPostalAddress } from "./mail-design";
 import { tiers } from "../shared/plans";
 import type { Prisma } from "@prisma/client";
 
-// A draft is tied to one explicit opt-in, never to a booking checkbox.
-// No send path until sender details, unsubscribe processing and audience are approved.
+// Portal welcome drafts are tied to one explicit portal opt-in.
+// Guest booking consent is recorded separately by the outreach module.
+// No welcome-offer send path exists in this module.
 export async function holdOffer(
   tx: Prisma.TransactionClient,
   customerId: string,
@@ -62,7 +63,7 @@ export function offerPreview(base: string, contact: string, fr = false) {
  ${share("/technician-application", t("Invite a technician to apply", "Inviter un technicien à postuler"))}
  <div style="border-top:1px solid #eadacc;padding-top:12px;margin-top:12px">
  ${social.map(([label, url]) => `<a href="${escapeMail(url)}" style="display:inline-block;background:#f9f2e9;border-radius:6px;color:#603924;padding:10px;margin:4px 3px;font-size:13px;text-decoration:none">${label}</a>`).join("")}</div>
- <div style="font-size:13px">${t("You opted in to offers.", "Vous avez accepté les offres.")} ${link("/portal", t("Preferences", "Préférences"))}</div>`;
+ <div style="font-size:13px;margin-top:18px;padding-top:14px;border-top:1px solid #eadacc">FixMyDoor Services · ${escapeMail(marketingPostalAddress())}<br>${t("You opted in to offers. Manage your preferences at any time.", "Vous avez accepté les offres. Gérez vos préférences en tout temps.")} ${link("/portal", t("Preferences", "Préférences"))}</div>`;
   return card(base, {
     fr,
     contact,

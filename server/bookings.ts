@@ -147,7 +147,8 @@ export function validateBooking(body: any): body is BookingRequest {
     passedSecurityCheck &&
     OPTIONAL_TEXT_FIELDS.every((field) => validateOptionalText(body, field)) &&
     validatePhotos(body.photos) &&
-    body.customerConsent === true
+    body.customerConsent === true &&
+    (body.marketingEmailOptIn === undefined || typeof body.marketingEmailOptIn === "boolean")
   );
 }
 

@@ -5,7 +5,7 @@ import { prisma } from "./prisma";
 import { isStagingMode } from "./staging";
 import { zoneFor } from "../shared/appointment";
 import { provinces } from "../shared/regions";
-import { card, escapeMail } from "./mail-design";
+import { card, escapeMail, marketingPostalAddress } from "./mail-design";
 import {registerReplies} from "./lead-replies";
 import {collect,registerSignals} from "./management-signals";
 import {registerDiscovery} from "./discovery";
@@ -25,7 +25,7 @@ export function recipientKey(email: string) {
 }
 const reply = "booking@fixmydoor.ca",
   base = "https://www.fixmydoor.ca";
-const postal = () => process.env.FMD_MARKETING_POSTAL_ADDRESS?.trim() || "";
+const postal = marketingPostalAddress;
 function ready() {
   return (
     !isStagingMode &&
@@ -41,7 +41,7 @@ function ready() {
 export const interest = z
   .object({
     topic: z.enum(["home", "business", "trade"]),
-    province: z.enum(provinces),
+    province: z.enum([...provinces, "CA"]),
     fr: z.boolean(),
   })
   .strict();
@@ -133,6 +133,7 @@ type Target = Interest & {
   key: string;
   zone: string;
   captured: string;
+  consentSource: "GUEST_BOOKING" | "CUSTOMER_PORTAL";
 };
 async function audience() {
   const eligible = await prisma.$queryRaw<
@@ -147,8 +148,9 @@ async function audience() {
   >`
  SELECT u.name,u.email,c.customerId,c.id AS consentId,c.source,c.capturedAt
  FROM CommunicationConsent c JOIN Customer u ON u.id=c.customerId
- JOIN PortalAccount p ON p.customerId=u.id AND p.kind='CUSTOMER' AND p.status='ACTIVE' AND lower(p.email)=lower(u.email)
- WHERE c.channel='EMAIL' AND c.purpose='MARKETING' AND c.granted=1 AND c.source LIKE 'OUTREACH1:%'
+ LEFT JOIN PortalAccount p ON p.customerId=u.id AND p.kind='CUSTOMER' AND p.status='ACTIVE' AND lower(p.email)=lower(u.email)
+ WHERE c.channel='EMAIL' AND c.purpose='MARKETING' AND c.granted=1
+ AND ((c.source LIKE 'OUTREACH1:%' AND p.id IS NOT NULL) OR c.source LIKE 'GUESTBOOK1:%')
  AND NOT EXISTS (SELECT 1 FROM CommunicationConsent n WHERE n.customerId=u.id AND n.channel='EMAIL' AND n.purpose='MARKETING'
  AND (n.capturedAt>c.capturedAt OR (n.capturedAt=c.capturedAt AND n.granted=0)))
  AND NOT EXISTS (SELECT 1 FROM Booking b WHERE lower(b.email)=lower(u.email) AND b.emailOptOut=1)
@@ -158,9 +160,9 @@ async function audience() {
     if (!z.email().safeParse(c.email).success) continue;
     const key = recipientKey(c.email);
     if (map.has(key)) continue;
-    const [_, bound, topic, province, lang] = c.source.split(":");
+    const [origin, bound, topic, province, lang] = c.source.split(":");
     const meta = interest.safeParse({ topic, province, fr: lang === "fr" });
-    if (!meta.success || bound !== hash(c.email.trim().toLowerCase())) continue;
+    if (!meta.success || !["OUTREACH1", "GUESTBOOK1"].includes(origin) || bound !== hash(c.email.trim().toLowerCase())) continue;
     map.set(key, {
       ...meta.data,
       key,
@@ -170,6 +172,7 @@ async function audience() {
       consentId: c.consentId,
       zone: zoneFor(meta.data.province),
       captured: new Date(c.capturedAt).toISOString(),
+      consentSource: origin === "GUESTBOOK1" ? "GUEST_BOOKING" : "CUSTOMER_PORTAL",
     });
   }
   return map;
@@ -182,6 +185,50 @@ export function source(email: string, meta: Interest) {
     meta.province,
     meta.fr ? "fr" : "en",
   ].join(":");
+}
+export async function recordGuestMarketingOptIn(input: {
+  email: string;
+  name: string;
+  phone: string;
+  province: string;
+  fr: boolean;
+}) {
+  const parsed = z.object({
+    email: z.string().trim().email().max(100),
+    name: z.string().trim().min(1).max(100),
+    phone: z.string().trim().min(1).max(35),
+    province: z.enum([...provinces, "CA"]),
+    fr: z.boolean(),
+  }).strict().safeParse(input);
+  if (!parsed.success) throw new Error("Invalid guest marketing consent");
+  const value = parsed.data;
+  const email = value.email.toLowerCase();
+  return prisma.$transaction(async tx => {
+    let customer = await tx.customer.findFirst({ where: { email }, select: { id: true } });
+    if (!customer) customer = await tx.customer.create({
+      data: {
+        name: value.name,
+        email,
+        phone: value.phone,
+        category: "Individual",
+        preferredContactMethod: "Email",
+        notes: "",
+      },
+      select: { id: true },
+    });
+    const consent = await tx.communicationConsent.create({
+      data: {
+        id: randomBytes(16).toString("hex"),
+        customerId: customer.id,
+        channel: "EMAIL",
+        purpose: "MARKETING",
+        granted: true,
+        source: ["GUESTBOOK1", hash(email), "home", value.province, value.fr ? "fr" : "en"].join(":"),
+      },
+      select: { id: true },
+    });
+    return consent.id;
+  });
 }
 const record = (
   id: string,
@@ -237,10 +284,50 @@ export async function outreachState() {
     .sort((a, b) => a.due - b.due);
   return { people, fresh, queue, events };
 }
+function campaignDetails(t: Target) {
+  const tr = (en: string, fr: string) => (t.fr ? fr : en);
+  const services = t.topic === "trade"
+    ? [
+        tr("Door and furniture repair", "Réparation de portes et de meubles"),
+        tr("Installation and assembly", "Installation et assemblage"),
+        tr("Local coverage and qualifications are reviewed before assignments", "La couverture locale et les qualifications sont vérifiées avant les mandats"),
+      ]
+    : t.topic === "business"
+      ? [
+          tr("Door repairs and adjustments", "Réparation et ajustement de portes"),
+          tr("Furniture assembly and minor property fixes", "Assemblage de meubles et petites réparations immobilières"),
+          tr("Service availability is checked for each location", "La disponibilité est vérifiée pour chaque emplacement"),
+        ]
+      : [
+          tr("Door repair, adjustment and installation", "Réparation, ajustement et installation de portes"),
+          tr("Furniture assembly and minor home repairs", "Assemblage de meubles et petites réparations résidentielles"),
+          tr("Eligible video consultations, with the price shown before booking", "Consultations vidéo admissibles, avec le prix affiché avant la réservation"),
+        ];
+  return {
+    heading: tr("A few ways we can help", "Quelques façons de vous aider"),
+    services,
+    shareIntro: tr("Explore the services and current options on our website. Know someone who needs help? Share this link:", "Découvrez nos services et les options disponibles sur notre site. Une personne de votre entourage a besoin d’aide? Partagez ce lien :"),
+    shareLabel: tr("FixMyDoor Services", "Services FixMyDoor"),
+    shareUrl: base + (t.topic === "trade" ? "/technician-application" : "/request-a-repair"),
+    planIntro: t.topic === "trade" ? "" : tr("Compare current maintenance plans and review their terms before choosing.", "Comparez les forfaits d’entretien actuels et leurs conditions avant de choisir."),
+    planLabel: t.topic === "trade" ? "" : tr("View plans", "Voir les forfaits"),
+    planUrl: t.topic === "trade" ? "" : base + "/portal",
+    socialHeading: tr("Follow FixMyDoor", "Suivez FixMyDoor"),
+    socialLinks: [
+      { label: "Instagram", href: "https://www.instagram.com/fixmydoor_services/" },
+      { label: "X", href: "https://x.com/fixmydoor" },
+    ],
+    consent: tr("You’re receiving this because you asked to receive occasional FixMyDoor email offers. You can unsubscribe at any time.", "Vous recevez ce message parce que vous avez demandé à recevoir occasionnellement les offres de FixMyDoor par courriel. Vous pouvez vous désabonner en tout temps."),
+  };
+}
 function render(t: Target, token: string) {
   const d = draft(t),
     stop = base + "/api/outreach/unsubscribe/" + token;
   const text = t.fr ? "Se désabonner" : "Unsubscribe";
+  const campaign = campaignDetails(t);
+  const serviceHtml = campaign.services.map(item =>
+    '<tr><td valign="top" width="24" style="padding:5px 0;color:#a73b0d;font-weight:bold">&#10003;</td><td style="padding:5px 0;color:#50331f;font-size:14px;line-height:1.45">' + escapeMail(item) + "</td></tr>"
+  ).join("");
   const msg = card(base, {
     ...d,
     contact: reply,
@@ -248,13 +335,17 @@ function render(t: Target, token: string) {
     tag: "FIXMYDOOR SERVICES",
     copy: d.body,
     extra:
-      '<p style="font-size:14px">FixMyDoor Services · ' +
-      escapeMail(postal()) +
-      '<br><a href="' +
-      stop +
-      '">' +
-      text +
-      "</a></p>",
+      '<section style="margin:22px 0 0;padding:18px 16px;background:#fff7ec;border:1px solid #f0d9bd;border-radius:14px">' +
+      '<h2 style="font-size:18px;line-height:1.25;margin:0 0 8px;color:#482716">' + escapeMail(campaign.heading) + "</h2>" +
+      '<table role="presentation" width="100%" cellspacing="0" cellpadding="0">' + serviceHtml + "</table>" +
+      '<p style="font-size:14px;line-height:1.5;margin:14px 0 0;color:#50331f">' + escapeMail(campaign.shareIntro) +
+      ' <a href="' + escapeMail(campaign.shareUrl) + '" style="color:#a73b0d;font-weight:bold">' + escapeMail(campaign.shareLabel) + "</a></p></section>" +
+      (campaign.planUrl ? '<p style="font-size:14px;line-height:1.5;margin:14px 0 0;color:#50331f">' + escapeMail(campaign.planIntro) + ' <a href="' + escapeMail(campaign.planUrl) + '" style="color:#a73b0d;font-weight:bold">' + escapeMail(campaign.planLabel) + "</a></p>" : "") +
+      '<p style="font-size:13px;line-height:1.5;margin:18px 0 8px;color:#684c38">' + escapeMail(campaign.socialHeading) + "</p>" +
+      campaign.socialLinks.map(link => '<a href="' + escapeMail(link.href) + '" style="display:inline-block;margin:0 8px 8px 0;padding:8px 12px;border:1px solid #ead8c5;border-radius:8px;color:#6a351a;font-size:13px;text-decoration:none">' + escapeMail(link.label) + "</a>").join("") +
+      '<p style="font-size:12px;line-height:1.5;margin:12px 0 0;color:#6b625a">' + escapeMail(campaign.consent) +
+      '<br>FixMyDoor Services · ' + escapeMail(postal()) +
+      '<br><a href="' + stop + '" style="color:#843407">' + escapeMail(text) + "</a></p>",
   });
   return {
     from: "FixMyDoor Services <" + reply + ">",
@@ -264,6 +355,13 @@ function render(t: Target, token: string) {
     html: msg.html,
     text:
       msg.text +
+      "\n\n" +
+      campaign.heading +
+      "\n• " + campaign.services.join("\n• ") +
+      "\n\n" + campaign.shareIntro + " " + campaign.shareUrl +
+      (campaign.planUrl ? "\n\n" + campaign.planIntro + " " + campaign.planUrl : "") +
+      "\n" + campaign.socialLinks.map(link => link.label + ": " + link.href).join("\n") +
+      "\n\n" + campaign.consent +
       "\nFixMyDoor Services · " +
       postal() +
       "\n" +
@@ -384,7 +482,7 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
         reply,
         people: fresh
           .slice(0, 200)
-          .map(t => ({ ...t, draft: draft(t), revision: signature(t) })),
+          .map(t => ({ ...t, draft: draft(t), campaign: campaignDetails(t), revision: signature(t) })),
         total: fresh.length,
         queue: queue
           .slice(0, 50)

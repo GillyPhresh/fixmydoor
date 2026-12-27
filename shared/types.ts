@@ -28,6 +28,7 @@ export interface BookingRequest {
   budget?: string;
   securityAnswer?: string;
   customerConsent?: boolean;
+  marketingEmailOptIn?: boolean;
   submittedAt?: string;
   website?: string;
 }

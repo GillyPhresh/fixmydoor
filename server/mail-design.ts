@@ -4,6 +4,11 @@ import { zoneFor } from "../shared/appointment";
 import { packageTerms,priceCode, rateName, localizedScope } from "../shared/service-prices";
 import { formatBookingDisplayId } from "../shared/booking-code";
 
+export const defaultMarketingPostalAddress = "10158 Rue Berri, Montreal, Quebec H3L 2G6, Canada";
+export function marketingPostalAddress() {
+  return process.env.FMD_MARKETING_POSTAL_ADDRESS?.trim() || defaultMarketingPostalAddress;
+}
+
 export type PaymentView = {
   kind:
     | "full"

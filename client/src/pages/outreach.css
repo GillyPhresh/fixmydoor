@@ -22,6 +22,11 @@
 .reach a,.reach summary{font-weight:650;color:#9e360f;cursor:pointer;min-height:44px;padding:10px 0}
 .reach details{border-block:1px solid #ebded1}
 .reach .reach-note{background:#fff2dd;color:#753f0a}
+.reach .campaign-preview{margin:14px 0;padding:16px;background:#fff7ec;border:1px solid #f0d9bd;border-radius:14px;overflow-wrap:anywhere}
+.reach .campaign-preview h4{margin:0 0 8px;color:#482716;font-size:17px;line-height:1.3}
+.reach .campaign-preview ul{padding-left:22px;margin:8px 0 14px;color:#50331f}
+.reach .campaign-preview li{padding:3px 0;line-height:1.45}
+.reach .campaign-preview small{display:block;color:#6b625a;font-size:12px;line-height:1.55}
 @media(min-width:760px){.reach-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.reach-tools{grid-template-columns:1fr auto}}
 
 .reach .market-tools select{width:100%;font-size:16px}.reach .market-tools label{grid-column:1/-1}.reach .reach-note .approve{margin:10px 0 0}@media(min-width:580px){.cm-shell .reach nav{grid-template-columns:repeat(4,minmax(0,1fr))}.reach .market-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}

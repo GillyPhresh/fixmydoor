@@ -17,6 +17,19 @@ type Draft = {
   topic: string;
   fr: boolean;
 };
+type Campaign = {
+  heading: string;
+  services: string[];
+  shareIntro: string;
+  shareLabel: string;
+  shareUrl: string;
+  planIntro: string;
+  planLabel: string;
+  planUrl: string;
+  socialHeading: string;
+  socialLinks: { label: string; href: string }[];
+  consent: string;
+};
 type Person = {
   key: string;
   name: string;
@@ -26,7 +39,9 @@ type Person = {
   captured: string;
   province: string;
   draft: Draft;
+  campaign: Campaign;
   revision: string;
+  consentSource: "GUEST_BOOKING" | "CUSTOMER_PORTAL";
 };
 type Notice = {
   id: string;
@@ -311,8 +326,8 @@ export default function Outreach({ fr }: { fr: boolean }) {
       {data && (page===1||page===2) && !data.ready && (
         <p className="reach-note">
           {t(
-            "Marketing is paused. A postal address, verified sender and activation are required. Service replies are separate.",
-            "Envois suspendus. Vérifiez les brouillons. Adresse postale, expéditeur vérifié et activation requis."
+            "Promotional sending is paused until the sender is verified and management activates it. Service replies are separate.",
+            "Les envois promotionnels sont suspendus jusqu’à la vérification de l’expéditeur et à leur activation par la direction. Les réponses de service sont distinctes."
           )}
         </p>
       )}
@@ -384,8 +399,8 @@ export default function Outreach({ fr }: { fr: boolean }) {
           </h3>
           <p>
             {t(
-              "Only customers who chose this topic appear here. Open each draft before selecting it. Up to 50 per day.",
-              "Seules les personnes inscrites à ce sujet figurent ici. Vérifiez chaque message avant de le sélectionner. Maximum de 50 par jour."
+              "Only people who separately opted in through the guest booking form or customer portal appear here. A service request alone never subscribes anyone. Open each draft before selecting it. Up to 50 per day.",
+              "Seules les personnes qui ont choisi séparément de s’inscrire dans le formulaire de réservation ou le portail client figurent ici. Une demande de service seule n’inscrit personne. Vérifiez chaque message avant de le sélectionner. Maximum de 50 par jour."
             )}
           </p>
           {people.map(p => (
@@ -397,12 +412,19 @@ export default function Outreach({ fr }: { fr: boolean }) {
                 {p.email} · {p.zone}
               </p>
               <small>
-                {t("Opted in", "Inscription")} {p.captured.slice(0, 10)}
+                {t("Opted in", "Inscription")} {p.captured.slice(0, 10)} · {p.consentSource === "GUEST_BOOKING" ? t("Guest booking form", "Formulaire de réservation invité") : t("Customer portal", "Portail client")}
               </small>
               <h3>{p.draft.title}</h3>
               <p>{p.draft.body}</p>
-              <a href={p.draft.url}>{p.draft.button}</a>
-              <p>FixMyDoor Services · {data.reply} · {data.postal} · {p.draft.fr?"Se désabonner":"Unsubscribe"}</p>
+              <p><a href={p.draft.url} target="_blank" rel="noopener noreferrer">{p.draft.button}</a></p>
+              <section className="campaign-preview" aria-label={t("Full email preview", "Aperçu complet du courriel")}>
+                <h4>{p.campaign.heading}</h4>
+                <ul>{p.campaign.services.map(item=><li key={item}>{item}</li>)}</ul>
+                <p>{p.campaign.shareIntro} <a href={p.campaign.shareUrl} target="_blank" rel="noopener noreferrer">{p.campaign.shareLabel}</a></p>
+                {p.campaign.planUrl&&<p>{p.campaign.planIntro} <a href={p.campaign.planUrl} target="_blank" rel="noopener noreferrer">{p.campaign.planLabel}</a></p>}
+                <p>{p.campaign.socialHeading}: {p.campaign.socialLinks.map((link,index)=><span key={link.href}>{index>0?" · ":""}<a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a></span>)}</p>
+                <small>{p.campaign.consent}<br />FixMyDoor Services · {data.postal}<br />{p.draft.fr?"Se désabonner":"Unsubscribe"}</small>
+              </section>
               <button type="button" className="reply-action" disabled={!data.ready||busy} onClick={()=>act("send",[p])}>{t("Approve & send now","Approuver et envoyer")}</button>
               <label>
                 <input

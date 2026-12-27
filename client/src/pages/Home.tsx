@@ -106,6 +106,7 @@ const bookingSchema = z.object({
   budget: z.string().optional(),
   securityAnswer: z.string().refine((value): boolean => value === "verified-customer", "Please confirm that you are a real customer"),
   customerConsent: z.boolean().refine(Boolean, "Please confirm that FixMyDoor Services can contact you about this request"),
+  marketingEmailOptIn: z.boolean(),
 }).refine(data => data.visitMode === "REMOTE" || data.address.trim().length >= 5, {path:["address"],message:"Please enter your full address"});
 
 type BookingFormData = z.infer<typeof bookingSchema>;
@@ -613,6 +614,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       budget: "",
       securityAnswer: "",
       customerConsent: false,
+      marketingEmailOptIn: false,
     },
   });
   const currentCity=form.watch("city"), currentProvince=form.watch("serviceProvince");
@@ -1131,15 +1133,20 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       budget: data.budget?.trim() || undefined,
       securityAnswer: data.securityAnswer.trim(),
       customerConsent: data.customerConsent,
+      marketingEmailOptIn: data.marketingEmailOptIn,
       submittedAt: new Date(formReadyAtRef.current).toISOString(),
       website: document.querySelector<HTMLInputElement>('#booking-form input[name="website"]')?.value || "",
     };
 
     try {
       submitting.current=true;
-      const response = await axios.post<{ success: boolean; coverage?:string; trackingUrl?: string; email?: { customer?: boolean; admin?: boolean; queued?: boolean } }>("/api/bookings", payload);
+      const response = await axios.post<{ success: boolean; coverage?:string; trackingUrl?: string; email?: { customer?: boolean; admin?: boolean; queued?: boolean }; marketingConsentSaved?: boolean | null }>("/api/bookings", payload);
       const emailStatus = response.data.email;
       const trackingUrl = response.data.trackingUrl;
+      const marketingConsentSaved = response.data.marketingConsentSaved === true;
+      if (data.marketingEmailOptIn && !marketingConsentSaved) {
+        toast.error(local("Your request was saved, but the email preference could not be recorded. Please contact FixMyDoor if you still want to subscribe.","Votre demande a été enregistrée, mais la préférence courriel n’a pas pu être sauvegardée. Communiquez avec FixMyDoor si vous souhaitez toujours vous inscrire."));
+      }
       try{sessionStorage.removeItem("fmd-preference")}catch{}
       if(purchase&&offer&&trackingUrl){
         try{await buyNow(trackingUrl.split("/").pop()!,offer,language==="fr",method,upfront);return}
@@ -1155,16 +1162,22 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
             },
           }
         : undefined;
+      const marketingConfirmation = data.marketingEmailOptIn && marketingConsentSaved
+        ? local("Your optional FixMyDoor email preference has been saved.","Votre préférence facultative pour les courriels FixMyDoor a été enregistrée.")
+        : undefined;
 
       if (emailStatus?.queued) {
         toast.message("Your request was received.", {
-          description: "Email is still being sent. Use the tracking button here if the email is delayed.",
+          description: marketingConfirmation || "Email is still being sent. Use the tracking button here if the email is delayed.",
           ...toastOptions,
         });
       } else if (emailStatus && (!emailStatus.customer || !emailStatus.admin)) {
-        toast.warning("Your request was saved, but email delivery needs attention. Please call or WhatsApp us if no email arrives.", toastOptions);
+        toast.warning("Your request was saved, but email delivery needs attention. Please call or WhatsApp us if no email arrives.", {
+          description: marketingConfirmation,
+          ...toastOptions,
+        });
       } else {
-        toast.success("Thanks, your request was received. A tracking link is available now.", toastOptions);
+        toast.success(marketingConfirmation || "Thanks, your request was received. A tracking link is available now.", toastOptions);
       }
       form.reset();
       setPhotoPreviews([]);
@@ -2527,6 +2540,30 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                         <FormLabel className="font-semibold text-foreground">{local("I agree that FixMyDoor Services may contact me about this request.","Je confirme ma demande et j’accepte que FixMyDoor Services communique avec moi à ce sujet.")}</FormLabel>
 
                         <FormMessage />
+                      </div>
+                    </div>
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="marketingEmailOptIn" render={({ field }) => (
+                  <FormItem className="sm:col-span-2 rounded-[20px] border border-primary/12 bg-white p-4">
+                    <div className="flex items-start gap-3">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={checked => field.onChange(checked === true)}
+                          aria-label={local("Optional FixMyDoor promotional emails","Courriels promotionnels facultatifs de FixMyDoor")}
+                        />
+                      </FormControl>
+                      <div>
+                        <FormLabel className="font-semibold text-foreground">
+                          {local(
+                            "Yes, send me occasional FixMyDoor emails with home and property maintenance tips and special offers. I can unsubscribe at any time.",
+                            "Oui, envoyez-moi à l’occasion des courriels FixMyDoor avec des conseils d’entretien et des offres. Je peux me désabonner en tout temps."
+                          )}
+                        </FormLabel>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {local("Optional. Separate from messages about this service request.","Facultatif. Séparé des messages concernant cette demande de service.")}
+                        </p>
                       </div>
                     </div>
                   </FormItem>

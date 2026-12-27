@@ -1,6 +1,6 @@
 import { registration } from "../shared/registration";
 import { upcoming } from "../shared/upcoming";
-import { registerOutreach } from "./outreach";
+import { recordGuestMarketingOptIn, registerOutreach } from "./outreach";
 import { visitProblem, inMontreal } from "../shared/visit-policy";
 import {queueClient} from "./client-alerts";
 import {assignOpen,defaultStaff,nearbyOwnerArea,ownerSlotProblem} from "./montreal";
@@ -2244,6 +2244,25 @@ async function startServer() {
       const coverage = booking.visitMode === "REMOTE" ? "REMOTE" : booking.country && !["CANADA","CA"].includes(cityKey(booking.country)) ? "ENQUIRY" :
         (await regionalTechnicians(prisma,{province:booking.serviceProvince || "",city:booking.city || "",fsa:booking.serviceFsa,category:bookingCategory(booking.repairType)})).length ? "AVAILABLE" : "ENQUIRY";
       const savedBooking = await saveWithAttachments(booking, req.session.uploadOwner);
+      let marketingConsentSaved: boolean | null = null;
+      if (booking.marketingEmailOptIn === true) {
+        marketingConsentSaved = false;
+        const consentProvince = booking.serviceProvince && provinces.includes(booking.serviceProvince as typeof provinces[number])
+          ? booking.serviceProvince
+          : "CA";
+        try {
+          await recordGuestMarketingOptIn({
+            email: booking.email,
+            name: booking.name,
+            phone: booking.phone,
+            province: consentProvince,
+            fr: booking.mailLanguage === "fr",
+          });
+          marketingConsentSaved = true;
+        } catch {
+          console.warn("Guest marketing consent could not be recorded");
+        }
+      }
       const trackingUrl = savedBooking.customerToken ? `${getPublicBaseUrl()}/track/${savedBooking.customerToken}` : "";
       void alertManagers(savedBooking.id).catch(()=>console.warn("Manager push unavailable"));
       const emailStatus=live()?await queueMail(savedBooking.id,req.session).then(()=>({queued:true})).catch(()=>{
@@ -2256,6 +2275,7 @@ async function startServer() {
         trackingUrl,
         coverage:coverage==="ENQUIRY"&&await bookingOffer(prisma,savedBooking).catch(()=>undefined)?"AVAILABLE":coverage,
         email: emailStatus,
+        marketingConsentSaved,
       });
     } catch (error) {
       if (error instanceof AttachmentError) return res.status(400).json({ error: error.message });
