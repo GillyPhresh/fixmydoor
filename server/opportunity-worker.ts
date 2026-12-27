@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "./prisma";
 import { nationalSearch, type Candidate } from "./national-search";
 import { approvedRows, approvedPartner } from "./opportunities";
-import { registerPartners } from "./partner-enquiries";
+import { registerPartners, partnerRows } from "./partner-enquiries";
 import { scan, publicDirectory, region } from "./market";
 import type { Express } from "express";
 
@@ -16,6 +16,11 @@ type Summary = {
 };
 const lease = 15 * 60000;
 const snapshotKey = "opportunity-worker-current";
+// Recheck the vendor directory after a rule change, even if today's earlier scan ran.
+// Reuse that day's independent search results and provider budget.
+const directoryVersion = "vendor-channels-2";
+const runId = (day: string) =>
+  "opportunity-worker-" + day + "-" + directoryVersion;
 export function businessDay(now: number) {
   const fmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Toronto",
@@ -51,14 +56,23 @@ async function readApproved() {
   }
 }
 export async function buildSummary(day: string): Promise<Summary> {
+  const latest = await prisma.auditEvent.findUnique({
+    where: { id: snapshotKey },
+    select: { metadata: true },
+  });
+  const previous: Summary | undefined = latest
+    ? JSON.parse(latest.metadata)
+    : undefined;
   const [_, approved, search] = await Promise.all([
     scan(true),
     readApproved(),
-    nationalSearch(
-      process.env.FMD_DAILY_WEB_SEARCH === "true"
-        ? process.env.FMD_BRAVE_SEARCH_KEY?.trim()
-        : undefined
-    ),
+    previous?.day === day
+      ? previous.search
+      : nationalSearch(
+          process.env.FMD_DAILY_WEB_SEARCH === "true"
+            ? process.env.FMD_BRAVE_SEARCH_KEY?.trim()
+            : undefined
+        ),
   ]);
   const unique = new Map(
     [...publicDirectory(), ...approved.rows].map(d => [d.url, d])
@@ -78,7 +92,7 @@ const base = {
 };
 export async function runDaily(now = Date.now(), build = buildSummary) {
   const day = businessDay(now),
-    id = "opportunity-worker-" + day;
+    id = runId(day);
   const claimed = await prisma.$transaction(async tx => {
     const old = await tx.auditEvent.findUnique({ where: { id } });
     if (old && (old.action === "DONE" || +old.createdAt > now - lease))
@@ -126,15 +140,25 @@ export async function runDaily(now = Date.now(), build = buildSummary) {
       ...report.directory.map(d => fingerprint(d.url)),
     ]);
     const old = await tx.auditEvent.findUnique({ where: { id: snapshotKey } });
-    const recent: Record<string, number> = old
-      ? JSON.parse(old.metadata).recent || {}
-      : {};
+    const prior = old ? JSON.parse(old.metadata) : undefined;
+    const retained = new Set<string>(
+      old?.entityId === day
+        ? prior?.search?.items?.map((item: Candidate) => fingerprint(item.url))
+        : []
+    );
+    const recent: Record<string, number> = prior?.recent || {};
     for (const k in recent)
       if (recent[k] < now - 14 * 86400000) delete recent[k];
     let count = 0;
     report.search.items = report.search.items.filter((r: Candidate) => {
       const key = fingerprint(r.url);
-      if (count >= 80 || excluded.has(key) || recent[key]) return false;
+      if (
+        count >= 80 ||
+        excluded.has(key) ||
+        (recent[key] && !retained.has(key))
+      )
+        return false;
+      excluded.add(key);
       count++;
       recent[key] = now;
       return true;
@@ -164,7 +188,7 @@ export async function dailyState() {
   const [latest, run] = await Promise.all([
     prisma.auditEvent.findUnique({ where: { id: snapshotKey } }),
     prisma.auditEvent.findUnique({
-      where: { id: "opportunity-worker-" + day },
+      where: { id: runId(day) },
     }),
   ]);
   const summary: Summary | undefined = latest
@@ -205,6 +229,14 @@ export function startDaily() {
       await runDaily();
       const { daily, directory } = await dailyState();
       if (daily.current) {
+        if (
+          !(await prisma.auditEvent.findFirst({
+            where: { id: runId(day), action: "DONE" },
+            select: { id: true },
+          }))
+        )
+          return;
+        const partners = await partnerRows(directory, "");
         lastDay = day;
         // Report only aggregate readiness. Never log contacts, URLs or search terms.
         console.info(
@@ -213,8 +245,19 @@ export function startDaily() {
             day,
             matched: directory.filter(p => p.state === "matched").length,
             manual: directory.filter(p => p.state === "manual").length,
-            unavailable: directory.filter(p => p.state === "unavailable").length,
-            vendorInboxes: new Set(directory.flatMap(p => p.email ? [p.email] : [])).size,
+            unavailable: directory.filter(p => p.state === "unavailable")
+              .length,
+            vendorInboxes: new Set(
+              directory.flatMap(p => (p.email ? [p.email] : []))
+            ).size,
+            readyVendorInboxes: partners.filter(
+              p => p.partner?.status === "READY" && !p.partner.requirement
+            ).length,
+            documentInboxes: partners.filter(
+              p => p.partner?.status === "READY" && p.partner.requirement
+            ).length,
+            markedSent: partners.filter(p => p.partner?.status === "SENT")
+              .length,
             webQueries: daily.search?.completed ?? 0,
           })
         );

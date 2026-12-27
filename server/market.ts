@@ -192,6 +192,42 @@ const sources: [
     "https://www.vantageproperty.ca/about-us/vendor-partnership",
   ],
   [
+    "KEILTY",
+    "Kingston • Ontario",
+    "ON",
+    "property",
+    "Trade partners for managed properties",
+    "Métiers et entretien des immeubles en gestion",
+    "https://www.keilty.com/vendors",
+  ],
+  [
+    "PREFECT PSI",
+    "Metro Vancouver",
+    "BC",
+    "property",
+    "Vendor relations and trade categories",
+    "Relations avec les fournisseurs et catégories de métiers",
+    "https://prefectpsi.ca/vendor-categories/",
+  ],
+  [
+    "Corporation du Fort St-Jean",
+    "Saint-Jean-sur-Richelieu",
+    "QC",
+    "business",
+    "Supplier introductions and company information",
+    "Présentation et inscription des fournisseurs",
+    "https://www.cfsj.qc.ca/devenir-fournisseur/",
+  ],
+  [
+    "Rental Care Pros",
+    "Calgary",
+    "AB",
+    "property",
+    "Vendor application with supporting documents",
+    "Candidature de fournisseur avec pièces justificatives",
+    "https://www.rentalcarepros.com/vendors.html",
+  ],
+  [
     "Yukon bids & tenders",
     "Yukon",
     "YT",
@@ -239,6 +275,27 @@ export function detect(html: string) {
     ? "matched"
     : "review";
 }
+// Match a robots path against the actual request target, including the query.
+// A rule like /*?lightbox=... applies to that query, not every public page.
+// No regular expressions compiled from remote robots.txt content.
+function blockedTarget(path: string, rule: string) {
+  const anchored = rule.endsWith("$");
+  const parts = (anchored ? rule.slice(0, -1) : rule).split("*");
+  const first = parts.shift()!;
+  if (!path.startsWith(first)) return false;
+  if (!parts.length) return !anchored || path === first;
+  let offset = first.length;
+  const tail = parts.pop()!;
+  for (const part of parts) {
+    if (!part) continue;
+    const at = path.indexOf(part, offset);
+    if (at < 0) return false;
+    offset = at + part.length;
+  }
+  return anchored
+    ? path.length - tail.length >= offset && path.endsWith(tail)
+    : path.includes(tail, offset);
+}
 export function allowsPage(robots: string, path: string) {
   let applies = false,
     hasRules = false;
@@ -258,11 +315,7 @@ export function allowsPage(robots: string, path: string) {
       hasRules = true;
       if (!applies) continue;
       if (field === "crawl-delay" && Number(value) > 0) return false;
-      if (
-        field === "disallow" &&
-        value &&
-        path.startsWith(value.split("*")[0].replace(/\$/, ""))
-      )
+      if (field === "disallow" && value && blockedTarget(path, value))
         return false;
     }
   }
@@ -281,7 +334,7 @@ async function check(url: string) {
       rules.status !== 410 &&
       (!rules.ok ||
         Number(rules.headers.get("content-length")) > 200000 ||
-        !allowsPage(await rules.text(), target.pathname))
+        !allowsPage(await rules.text(), target.pathname + target.search))
     )
       return { state: "manual" };
     const r = await fetch(url, {

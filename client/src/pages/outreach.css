@@ -60,13 +60,17 @@
 .reach .daily-brief summary{min-height:44px;padding-bottom:4px}
 .reach .source-only{display:block;margin-top:12px}
 .cm-shell .reach .compose-mail{justify-content:center;border-radius:10px;color:white;background:#a93508;padding:12px;margin-top:12px;text-decoration:none}
-.cm-shell .reach .reply-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cm-shell .reach .reply-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
 .reach .partner-mail strong{display:block;overflow-wrap:anywhere}
 .cm-shell .reach :is(button,a,summary):focus-visible{outline:3px solid #ab4300;outline-offset:2px}
+@media(max-width:900px){
+.cm-shell .reach .reply-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cm-shell .reach .reply-tabs button{font-size:13px;padding:6px 2px;gap:3px}
+}
+@media(max-width:360px){
+.cm-shell .reach .reply-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:600px){
-.cm-shell .reach .reply-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
-.cm-shell .reach .reply-tabs button{grid-column:span 2;font-size:13px}
-.cm-shell .reach .reply-tabs button:nth-child(n+4){grid-column:span 3}
 .cm-shell .reach article{padding:14px;margin:4px 0}
 }
 
@@ -82,3 +86,19 @@
   .reach .reach-grid{margin-top:6px}
   .reach .daily-filters + p{font-size:13px;margin:6px 0}
 }
+
+
+.reach .partner-address{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 10px}
+.reach .partner-address strong{font-size:16px;line-height:1.45;min-width:0;user-select:all;color:#402211}
+.cm-shell .reach .partner-address .copy-address{width:auto;min-height:44px;margin:0;font-size:14px}
+.reach .partner-address small{width:100%}
+.reach .partner-subject{display:block;margin-top:12px}
+.reach .partner-history{background:#faf6f1}
+.reach .partner-history .partner-address,.reach .partner-history p{padding-bottom:0;margin-bottom:0}
+.reach .partner-requirement,.reach .document-check{font-size:14px}
+.reach .document-check input{flex:none;accent-color:#a93508}
+.cm-shell .reach .partner-mail .compose-gmail,.cm-shell .reach .partner-mail .compose-mail{justify-content:center;min-height:46px;font-weight:650;text-decoration:none;border-radius:10px;padding:10px;margin-top:10px}
+.cm-shell .reach .partner-mail .compose-gmail{color:#fff;background:#a93508}
+.cm-shell .reach .partner-mail .compose-mail{color:#562811;background:#fff;border:1px solid #dec7b4}
+.reach .inbox-empty{padding:14px;border:1px solid #ebded1;border-radius:12px;background:#fff;display:flex;flex-wrap:wrap;gap:10px}
+.reach .inbox-empty p{width:100%;margin:0 0 4px}

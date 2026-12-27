@@ -152,20 +152,23 @@ export default function Market({
                 " · " +
                 date(d.checked)
               : t("Unchecked", "Non vérifié"),
-      label: t("Check original source", "Vérifier la source"),
+      label:
+        d.url === "https://amesca.ca/partenaires"
+          ? t("Open partner form", "Ouvrir le formulaire de partenariat")
+          : t("Check original source", "Vérifier la source"),
       rank: (d.province === "CA" ? 4 : 1) + (d.state === "matched" ? 0 : 1),
     })),
   ];
-  const stageOf = (e: Entry) =>
-    e.partner?.status === "SENT"
-      ? "ACCEPTED"
-      : e.partner?.status === "MINE"
-        ? "READY"
-        : e.partner?.status === "HELD"
-          ? "REVIEW"
-          : e.partner?.status ||
-            (e.reply?.status === "SENDING" ? "REVIEW" : e.reply?.status) ||
-            "SOURCE";
+  const stageOf = (e: Entry) => {
+    if (e.partner) {
+      if (e.partner.status === "SENT") return "ACCEPTED";
+      if (e.partner.status === "HELD" || e.partner.changed) return "REVIEW";
+      return e.partner.requirement ? "DOCS" : "READY";
+    }
+    return (
+      (e.reply?.status === "SENDING" ? "REVIEW" : e.reply?.status) || "SOURCE"
+    );
+  };
   const filtered = all
     .filter(
       e =>
@@ -186,6 +189,7 @@ export default function Market({
     .sort(
       (a, b) =>
         Number(stageOf(b) === "READY") - Number(stageOf(a) === "READY") ||
+        Number(stageOf(b) === "DOCS") - Number(stageOf(a) === "DOCS") ||
         a.rank - b.rank
     );
   const entries = filtered.filter(e => !stage || stageOf(e) === stage);
@@ -196,6 +200,7 @@ export default function Market({
       .filter(e => stageOf(e) === "READY")
       .map(e => (e.partner?.email || e.reply?.email)?.toLowerCase())
   );
+  const docs = filtered.filter(e => stageOf(e) === "DOCS").length;
   const gaps = provinces.filter(
     p => !all.some(e => stageOf(e) === "READY" && e.province === p)
   );
@@ -213,7 +218,10 @@ export default function Market({
           <div className="reach-line">
             <strong>
               {ready.size}{" "}
-              {t("unique inboxes ready", "adresses distinctes disponibles")}
+              {t(
+                "inboxes ready for a quick reply",
+                "adresses pour une réponse rapide"
+              )}
             </strong>
             <span>
               {data.scanning
@@ -231,6 +239,15 @@ export default function Market({
                   : t("Awaiting scan", "En attente")}
             </span>
           </div>
+          {docs > 0 && (
+            <p>
+              {t(
+                "Applications requiring documents",
+                "Candidatures avec pièces à joindre"
+              )}{" "}
+              · {docs}
+            </p>
+          )}
           <details>
             <summary>
               {t("Daily scan & coverage", "Recherche et couverture")}
@@ -280,7 +297,7 @@ export default function Market({
         </div>
       )}
       <div className="reply-tabs">
-        {["", "READY", "ACCEPTED", "SOURCE", "REVIEW"].map((v, n) => (
+        {["", "READY", "DOCS", "ACCEPTED", "SOURCE", "REVIEW"].map((v, n) => (
           <button
             key={v}
             aria-pressed={stage === v}
@@ -290,6 +307,7 @@ export default function Market({
               [
                 t("All", "Tout"),
                 t("To reply", "À traiter"),
+                t("Documents", "Documents"),
                 t("Sent", "Envoyé"),
                 t("Source only", "Source seule"),
                 t("Check", "À vérifier"),
@@ -339,8 +357,8 @@ export default function Market({
               onChange={e => search(e.target.value)}
               aria-label={t("Search leads", "Rechercher")}
               placeholder={t(
-                "City, trade or company",
-                "Ville, métier ou entreprise"
+                "Company, email, city or trade",
+                "Entreprise, courriel, ville ou métier"
               )}
             />
           </label>
@@ -372,16 +390,40 @@ export default function Market({
                 )}
           </p>
           {!entries.length && (
-            <p>
-              {t(
-                stage === "READY"
-                  ? "No email drafts match. Choose Source only for official forms and portals."
-                  : "No matching leads. Try another filter.",
-                stage === "READY"
-                  ? "Aucun brouillon. Choisissez Source seule pour consulter les formulaires et portails."
-                  : "Aucune piste. Essayez un autre filtre."
+            <div className="inbox-empty">
+              <p>
+                {stage === "READY"
+                  ? t(
+                      "No new quick replies here. Sent keeps the addresses you’ve already contacted. Source only lists websites without a verified email for this request.",
+                      "Aucune nouvelle réponse rapide ici. Les adresses déjà contactées restent sous Envoyé. Source seule regroupe les sites sans courriel vérifié pour cette demande."
+                    )
+                  : t(
+                      "No results in this view.",
+                      "Aucun résultat dans cette vue."
+                    )}
+              </p>
+              {(area || kind || query) && (
+                <button
+                  onClick={() => {
+                    setArea("");
+                    choose("");
+                    search("");
+                  }}
+                >
+                  {t("Clear filters", "Effacer les filtres")}
+                </button>
               )}
-            </p>
+              {stage === "READY" && docs > 0 && (
+                <button onClick={() => filterStage("DOCS")}>
+                  {t("View applications", "Voir les dossiers")} · {docs}
+                </button>
+              )}
+              {stage !== "" && filtered.length > 0 && (
+                <button onClick={() => filterStage("")}>
+                  {t("View all", "Tout afficher")}
+                </button>
+              )}
+            </div>
           )}
           <div className="reach-grid">
             {entries.map(e => (
@@ -397,7 +439,7 @@ export default function Market({
                 {e.partner && e.evidence && <p>{e.evidence}</p>}
                 {e.partner ? (
                   <PartnerReply
-                    key={e.partner.id + e.partner.status}
+                    key={e.partner.id + e.partner.status + e.partner.revision}
                     fr={fr}
                     draft={e.partner}
                     refresh={() => bump(n => n + 1)}
@@ -413,9 +455,27 @@ export default function Market({
                   />
                 ) : (
                   <small className="source-only">
-                    {t(
-                      "Check the source for its permitted reply channel.",
-                      "Vérifiez le canal autorisé sur la page."
+                    {e.kind === "portal"
+                      ? t(
+                          "Follow the reply instructions on the individual bid.",
+                          "Suivez les consignes de l’appel d’offres."
+                        )
+                      : t(
+                          "No verified email for this enquiry. Follow the instructions on the official page.",
+                          "Aucun courriel vérifié pour cette demande. Suivez les consignes du site officiel."
+                        )}
+                    {e.href === "https://brydgespm.com/forms" && (
+                      <a
+                        href="https://brydgespm.com/pdf/Contractors-Pre-Qualification-Checklist.pdf"
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        {t(
+                          "Contractor checklist (PDF)",
+                          "Liste de préqualification (PDF)"
+                        )}{" "}
+                        <ArrowUpRight size={18} />
+                      </a>
                     )}
                   </small>
                 )}
@@ -486,8 +546,8 @@ export default function Market({
           {t("Supplier checks & campaigns", "Fournisseurs et campagnes")}
         </summary>
         {t(
-          "Supplier pages are checked daily for registration language. Confirm local coverage and demand directly. Only opted-in contacts appear in drafts.",
-          "Vérification quotidienne des mentions d’inscription. Confirmez les besoins et la couverture locale. Seuls les abonnés figurent dans les brouillons."
+          "Each partner inbox is checked daily for its stated purpose. Confirm local availability before committing to work. Only opted-in contacts appear in marketing campaigns.",
+          "Chaque adresse partenaire est vérifiée quotidiennement selon l’usage prévu. Confirmez la disponibilité locale avant de vous engager. Seuls les abonnés figurent dans les campagnes."
         )}
         <button
           className="approve"

@@ -1,5 +1,13 @@
 # Engineering status
 
+## Opportunity Finder partner enquiries
+
+In Admin → Opportunity Finder → Local leads, use To reply for individual enquiries. Check the published purpose, review the message and choose Take this enquiry. Open in Gmail or the device mail app, verify the sending account and send manually. Record Mark as sent only after sending. Release an unsent draft for another manager. The Sent view keeps the currently verified address visible without inviting a repeat enquiry.
+
+Documents separates applications that require forms or attachments. Confirm eligibility and attach the files in the mail app. Source only includes portals and pages without a currently verified contact for this purpose. A partner page does not establish demand for work or permission to send advertising. Marketing opt-ins remain separate.
+
+The daily directory refresh at 06:00 Montréal time checks reviewed role addresses in context. A directory rules revision rechecks pages while retaining that day’s web search budget and results. Check the aggregate Opportunity scan ready log and run tests/opportunity-worker.test.mjs plus tests/outreach-layout.mjs against an isolated build.
+
 ## National intake, job verification and staff billing
 
 Guest service requests and technician applications are open in all provinces and territories. Unstaffed requests wait for coverage review. Keep the Montréal default assignment local and retain service-specific video eligibility.

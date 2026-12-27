@@ -60,6 +60,39 @@ test("robots exclusions and only page-specific, explicit business roles", () => 
     ),
     true
   );
+  const robots =
+    "User-agent: *\nDisallow: *?lightbox=\nDisallow: /*?*q=*\nDisallow: /private/*/file$";
+  assert.equal(allowsPage(robots, "/vendors-needed"), true);
+  for (const blocked of [
+    "/p?lightbox=abc",
+    "/p?abc=1&q=2",
+    "/private/one/file",
+  ])
+    assert.equal(allowsPage(robots, blocked), false);
+  assert.equal(allowsPage(robots, "/private/one/file-extra"), true);
+  const ridgely = "https://ridgely.ca/providers";
+  const inbox = "providers@ridgely.ca";
+  assert.equal(
+    invitation(
+      ridgely,
+      "Questions first? Email <a href='mailto:" + inbox + "'>" + inbox + "</a>."
+    ),
+    inbox
+  );
+  for (const text of [
+    "Contact us " + inbox,
+    "Questions first? Email admin@ridgely.ca",
+    "No solicitations. Questions first? Email " + inbox,
+    "Questions first? Email " + inbox + ".example.ca",
+  ])
+    assert.equal(invitation(ridgely, text), undefined);
+  assert.equal(
+    invitation(
+      "https://www.nlhc.nl.ca/source-list-applications/",
+      "Complete a source list application. Applications must be emailed to sourcelist@nlhc.nl.ca"
+    ),
+    "sourcelist@nlhc.nl.ca"
+  );
   const address = "info@takeonpropertyservices.ca";
   assert.equal(invitation(url, "Questions? Email " + address), address);
   for (const body of [
@@ -217,15 +250,45 @@ test("restart-safe worker, protected drafts, double claims, manager handoff and 
     checked: Date.now(),
     email: "vendors@example.ca",
   };
+  const docs = {
+    ...p,
+    email: "documents@example.ca",
+    city: "Calgary",
+    province: "AB",
+    url: "https://www.rentalcarepros.com/vendors.html",
+  };
+  const listing = {
+    url: "https://example.ca/requests/314",
+    kind: "business",
+    province: "ON",
+  };
+  const day = businessDay(Date.now());
+  const { createHash } = await import("node:crypto");
+  const key = "lead-" + createHash("sha256").update(listing.url).digest("hex");
+  await prisma.auditEvent.create({
+    data: {
+      id: "opportunity-worker-current",
+      actorType: "system",
+      actorId: "worker",
+      entityType: "OpportunityRun",
+      entityId: day,
+      action: "SNAPSHOT",
+      metadata: JSON.stringify({
+        day,
+        search: { items: [listing] },
+        recent: { [key]: Date.now() },
+      }),
+    },
+  });
   let runs = 0;
   const build = async day => {
     runs++;
     return {
       day,
       checked: Date.now(),
-      directory: [p],
+      directory: [p, docs],
       directoryStatus: "ok",
-      search: { completed: 0, enabled: false, items: [] },
+      search: { completed: 1, enabled: true, items: [listing, listing] },
     };
   };
   const now = Date.now();
@@ -233,6 +296,7 @@ test("restart-safe worker, protected drafts, double claims, manager handoff and 
   await runDaily(now + 1, build);
   assert.equal(runs, 1);
   assert.equal((await dailyState()).daily.current, true);
+  assert.deepEqual((await dailyState()).daily.search.items, [listing]);
   const [first, duplicate] = await partnerRows([p, p], "one");
   assert(!duplicate.partner);
   assert.equal(first.partner.fr, true);
@@ -267,14 +331,54 @@ test("restart-safe worker, protected drafts, double claims, manager handoff and 
       await post("one", "reserve", { revision: "0".repeat(64) }),
       409
     );
+    const [application] = await partnerRows([docs], "one");
+    assert.match(application.partner.requirement[0], /Attach WCB/);
+    const doc = {
+      id: application.partner.id,
+      revision: application.partner.revision,
+    };
+    assert.equal(await post("one", "reserve", { documentsReady: true }), 400);
+    assert.equal(await post("one", "reserve", doc), 409);
+    assert.equal(
+      await post("one", "reserve", { ...doc, documentsReady: true }),
+      200
+    );
+    assert.equal(
+      await post("two", "reserve", { ...doc, documentsReady: true }),
+      409
+    );
+    assert.equal(await post("one", "release", doc), 200);
     assert.equal(await post("one", "reserve"), 200);
     assert.equal(await post("two", "reserve"), 409);
     assert.equal(await post("two", "release"), 409);
+    const [changed] = await partnerRows(
+      [{ ...p, city: "Ottawa", province: "ON" }],
+      "one"
+    );
+    assert.equal(changed.partner.changed, true);
+    assert.equal(
+      await post("one", "sent", { revision: changed.partner.revision }),
+      409
+    );
     assert.equal(await post("one", "release"), 200);
     assert.equal(await post("two", "reserve"), 200);
     assert.equal(await post("two", "sent"), 200);
     assert.equal(await post("one", "reserve"), 409);
-    assert.equal((await partnerRows([p], "one"))[0].partner.status, "SENT");
+    const [history] = await partnerRows([p], "one");
+    assert.equal(history.partner.status, "SENT");
+    assert.equal(history.partner.email, p.email);
+    await prisma.auditEvent.create({
+      data: {
+        id: "stop-" + id,
+        entityType: "PartnerEnquiry",
+        entityId: id,
+        action: "STOP",
+        actorType: "admin",
+        actorId: "one",
+      },
+    });
+    const [hidden] = await partnerRows([p], "one");
+    assert.ok(!hidden.partner && !hidden.email);
     assert.equal(
       await prisma.auditEvent.count({
         where: { entityType: { in: ["LeadReply", "Outreach"] } },
