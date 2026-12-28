@@ -12,6 +12,7 @@ import { z } from "zod";
 import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
 import rateLimit from "express-rate-limit";
 import { prisma } from "./prisma";
+import { assessmentInvoice, stripePaid, callAvailable, callLength, scheduleNotices } from "./remote-consultation";
 import { billingConfig } from "./memberships";
 import { liveStripe } from "./stripe-test-config";
 import {payable} from "./stripe-invoice";
@@ -52,6 +53,19 @@ const range = (date: string, zone: string) =>
         d.getTime() < Date.now() + day * 60
     );
 const active = ["SCHEDULED", "EN_ROUTE", "ON_SITE", "IN_PROGRESS"];
+async function remoteOpenings(tx: Tx, date: string, zone: string, bookingId = "") {
+  const slots: Date[] = [];
+  // Offer weekday hours in Montréal, displayed on the customer's chosen day.
+  for (const offset of [-1, 0, 1]) {
+    const hostDate = new Date(Date.parse(date + "T00:00Z") + offset * day);
+    if ([0, 6].includes(hostDate.getUTCDay())) continue;
+    for (const start of range(hostDate.toISOString().slice(0, 10), "America/Toronto")) {
+      if (local(start, zone).slice(0, 10) === date && await callAvailable(tx, bookingId, start))
+        slots.push(start);
+    }
+  }
+  return slots;
+}
 async function covered(tx: Tx, b: Booking, until: Date) {
   return regionalTechnicians(
     tx,
@@ -315,8 +329,33 @@ export async function visit(tx: Tx, data: z.infer<typeof input>,login?:Login) {
     where: { quote: { bookingId: b.id }, status: { in: active } },
     take: 2,
   });
-  const job = jobs.length === 1 ? jobs[0] : undefined;
+  const job = b.visitMode !== "REMOTE" && jobs.length === 1 ? jobs[0] : undefined;
   const slots: string[] = [];
+  const call = b.visitMode === "REMOTE" && b.status === "CONFIRMED" ?
+    await tx.remoteConsultation.findUnique({
+      where: { bookingId: b.id },
+      include: { quote: { select: { status: true, invoice: { select: assessmentInvoice } } } },
+    }) : null;
+  const remoteStart = call && call.meetingUrl && !call.completedAt && call.quote.status === "ACCEPTED" &&
+    stripePaid(call.quote.invoice) && b.appointmentTime === call.scheduledAt.toISOString() ? call.scheduledAt : undefined;
+  const canMoveCall = remoteStart && canMove(remoteStart);
+  if (data.date && remoteStart && canMoveCall) {
+    for (const start of await remoteOpenings(tx, data.date, zone, b.id)) {
+      if (+start !== +remoteStart && canMove(start)) slots.push(start.toISOString());
+    }
+    if (data.action === "move" && data.previous === remoteStart.toISOString() &&
+        data.start && slots.includes(data.start)) {
+      const scheduledAt = new Date(data.start);
+      await tx.remoteConsultation.update({ where: { bookingId: b.id }, data: { scheduledAt } });
+      await tx.booking.update({ where: { id: b.id }, data: { appointmentTime: data.start } });
+      await scheduleNotices(tx, b.id, scheduledAt);
+      await tx.operationsTask.create({ data: {
+        title: "Video consultation rescheduled · " + b.id, owner: "Management",
+        due: new Date().toISOString().slice(0, 10),
+      } });
+      return { saved: true, remote: true };
+    }
+  }
   const movable =
     job?.status === "SCHEDULED" &&
     job.startsAt &&
@@ -421,9 +460,9 @@ export async function visit(tx: Tx, data: z.infer<typeof input>,login?:Login) {
   return {
     zone,
     slots,
-    movable: !!movable,
-    start: job?.startsAt,
-    end: job?.endsAt,
+    movable: !!(movable || canMoveCall),
+    start: remoteStart ?? job?.startsAt,
+    end: remoteStart ? new Date(+remoteStart + callLength) : job?.endsAt,
     eta: eta?.metadata,
     messages,
     quote: invoice?undefined:await fullQuote(tx,b),
@@ -588,6 +627,17 @@ export function registerDesk(app: Express, auth: RequestHandler) {
   });
   app.post("/api/openings", limit, async (req, res) => {
     res.set("Cache-Control", "no-store");
+    if (req.body?.remote === true) {
+      const remote = z.object({ remote: z.literal(true), date: z.iso.date(), zone: z.string().min(1).max(80) }).strict().safeParse(req.body);
+      if (!remote.success || zoneFor("", remote.data.zone) !== remote.data.zone) return void res.sendStatus(400);
+      const { date, zone } = remote.data;
+      try {
+        const starts = await remoteOpenings(prisma, date, zone);
+        return void res.json({ zone, slots: starts.map(start => local(start, zone).slice(-5)) });
+      } catch {
+        return void res.sendStatus(503);
+      }
+    }
     const parsed = z
       .object({
         province: z.string().length(2),

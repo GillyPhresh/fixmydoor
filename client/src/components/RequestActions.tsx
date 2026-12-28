@@ -313,10 +313,16 @@ export function RequestActions({ id }: { id: string }) {
               </p>
             )}
             <a href={"/admin/commercial#booking/" + encodeURIComponent(id)}>
-              Full booking details →
+              {row.visitMode === "REMOTE" ? "Manage video consultation →" : "Full booking details →"}
             </a>
           </section>
-          <form
+          {row.visitMode === "REMOTE" ? (
+            <section>
+              <h2><CalendarDays /> Video assessment</h2>
+              <p>Open the consultation to verify Stripe payment, confirm the customer’s local time and add the Google Meet link.</p>
+              <a href={"/admin/commercial#booking/" + encodeURIComponent(id)}>Open consultation →</a>
+            </section>
+          ) : <form
             onSubmit={async e => {
               e.preventDefault();
               fail("");
@@ -518,7 +524,7 @@ export function RequestActions({ id }: { id: string }) {
                   } as Record<string, string>
                 )[row.notification]}
             </div>
-          </form>
+          </form>}
         </>
       )}
       {!row && !error && <p>Loading request…</p>}

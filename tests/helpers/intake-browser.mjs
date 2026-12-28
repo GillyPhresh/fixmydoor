@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import {chromium,expect} from "@playwright/test";
 export async function verifyIntake(base,cookie){
  const browser=await chromium.launch();
@@ -15,6 +16,14 @@ export async function verifyIntake(base,cookie){
  await page.goto(base+"/request-a-repair");
  await page.locator(".fd-book-choices").first().waitFor();
  await check("guest");
+ await page.goto(base+"/request-a-repair?visit=remote");
+ const remoteCard=page.getByTestId("remote-assessment-card");
+ await expect(remoteCard).toBeVisible();
+ const remoteCardBox=await remoteCard.boundingBox();
+ assert.ok(remoteCardBox&&remoteCardBox.y<page.viewportSize().height-100,"remote price and booking option should appear before the fold");
+ await page.getByText(/Pay the full assessment price securely through Stripe at review/).waitFor();
+ await page.getByLabel(/Your time zone for the call/).waitFor();
+ await check("remote-assessment");
  const i=cookie.indexOf("=");
  await ctx.addCookies([{name:cookie.slice(0,i),value:cookie.slice(i+1),url:base}]);
  await page.goto(base+"/admin/commercial#newCustomer");

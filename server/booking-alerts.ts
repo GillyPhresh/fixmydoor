@@ -7,6 +7,7 @@ import { createHash, createHmac, ECDH } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { prisma } from "./prisma";
+import { assessmentInvoice, stripePaid } from "./remote-consultation";
 import { managers } from "./auth";
 import { isStagingMode } from "./staging";
 import { emailService, getPublicBaseUrl } from "./email";
@@ -482,6 +483,43 @@ export async function handleNotice(id: string,login?:{portalAccountId?:string;po
       const sent = await (job.status==="CLIENT_EMAIL"?
         emailService.sendBookingConfirmation(toBooking(row),id,payment):
         emailService.sendAdminNotification(toBooking(row),id,payment)).catch(()=>false);
+      state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
+    }
+  } else if (job.status.startsWith("REMOTE_")) {
+    const consultation = await prisma.remoteConsultation.findUnique({ where: { bookingId: job.bookingId } });
+    const invoice = consultation ? await prisma.invoice.findFirst({
+      where: { quoteId: consultation.quoteId, status: "PAID", quote: { status: "ACCEPTED" } },
+      select: assessmentInvoice,
+    }) : null;
+    const scheduledAt = consultation?.scheduledAt.getTime() ?? 0;
+    const isReminder = job.status.startsWith("REMOTE_REMINDER_");
+    const validReminder = job.status === "REMOTE_REMINDER_24H"
+      ? scheduledAt > Date.now() + 3 * 3600000
+      : job.status === "REMOTE_REMINDER_2H"
+        ? scheduledAt > Date.now() + 15 * 60000
+        : !isReminder;
+    const kind = job.status === "REMOTE_COMPLETION"
+      ? "completed"
+      : job.status === "REMOTE_REMINDER_24H"
+        ? "reminder24"
+        : job.status === "REMOTE_REMINDER_2H"
+          ? "reminder2"
+          : "confirmation";
+    if (
+      row && live() && (kind === "completed" ? row.status === "COMPLETED" :
+        row.status === "CONFIRMED" && !consultation?.completedAt && scheduledAt > Date.now()) &&
+      row.appointmentTime === consultation?.scheduledAt.toISOString() &&
+      (job.status === "REMOTE_COMPLETION" || job.appointment === consultation?.scheduledAt.toISOString()) &&
+      consultation?.meetingUrl && stripePaid(invoice) &&
+      row.email?.trim() && !row.emailOptOut && validReminder &&
+      (kind !== "completed" || Boolean(consultation.completedAt && consultation.customerSummary.trim()))
+    ) {
+      const sent = await emailService.sendRemoteConsultationNotice(
+        toBooking(row),
+        consultation,
+        id,
+        kind
+      ).catch(() => false);
       state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
     }
   } else if (job.status.startsWith("CLIENT_PUSH:")) {

@@ -15,7 +15,10 @@ import express, { RequestHandler, Request, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "./prisma";
+import { assessmentInvoice, stripePaid, callAvailable, scheduleNotices } from "./remote-consultation";
 import { sandboxKey } from "./payment-sandbox";
+import { handleNotice } from "./booking-alerts";
+import { instant, zoneFor } from "../shared/appointment";
 
 const required = (max: number) => z.string().trim().min(1).max(max);
 const optional = (max: number) => z.string().trim().max(max).default("");
@@ -83,6 +86,7 @@ const summary = {
   propertyId: true,
   preferredDate: true,
   appointmentTime: true,
+  timeZone: true,
 } as const;
 const quoteSummary = {
   invoice:{select:{id:true,status:true}},
@@ -182,10 +186,17 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         .object({
           quoteId: id,
           serviceType: required(120),
-          durationMinutes: z.number().int().min(5).max(480),
-          requiresPayment: z.boolean(),
+          durationMinutes: z.literal(20),
           availability: optional(400),
-          scheduledAt: z.iso.datetime(),
+          scheduledLocal: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+          meetingUrl: z.string().trim().url().max(500).refine(value => {
+            try {
+              const url = new URL(value);
+              return url.origin === "https://meet.google.com" && /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/.test(url.pathname) && !url.username && !url.password;
+            } catch {
+              return false;
+            }
+          }, "Enter a secure Google Meet link.").transform(value => "https://meet.google.com" + new URL(value).pathname.replace(/\/$/, "")),
         })
         .strict()
         .parse(req.body);
@@ -198,44 +209,117 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
             status: "ACCEPTED",
             booking: { visitMode: "REMOTE" },
           },
-          include: { invoice: true },
+          include: {
+            invoice: { select: assessmentInvoice },
+            booking: { select: { id: true, status: true, statusHistory: true, timeZone: true, serviceProvince: true, email: true, emailOptOut: true } },
+          },
         });
-        if (!quote)
+        if (!quote || !quote.booking)
           throw new Conflict(
             "Select an accepted quotation for this remote request."
           );
-        if ((config.requiresPayment||liveStripe()&&quote.totalCents>0||quote.invoice?.createdBy==="fixed-service") && quote.invoice?.status !== "PAID")
+        if (!["PENDING", "CONFIRMED"].includes(quote.booking.status))
+          throw new Conflict("Only a pending or confirmed remote request can be scheduled.");
+        if (!stripePaid(quote.invoice) || quote.invoice?.totalCents !== quote.totalCents)
           throw new Conflict(
-            "Payment is required before confirming this appointment."
+            "Stripe must verify full payment of the assessment before confirmation."
           );
-        if (new Date(config.scheduledAt) <= new Date())
+        const existingConsultation = await tx.remoteConsultation.findUnique({ where: { bookingId } });
+        if (existingConsultation?.completedAt)
+          throw new Conflict("A completed consultation cannot be rescheduled.");
+        if (existingConsultation && existingConsultation.quoteId !== quote.id)
+          throw new Conflict("Keep the original assessment invoice for rescheduling.");
+        const timeZone = zoneFor(quote.booking.serviceProvince || "", quote.booking.timeZone || undefined);
+        const scheduledAt = instant(config.scheduledLocal, timeZone);
+        if (!Number.isFinite(scheduledAt.getTime()))
+          throw new Conflict("Choose a valid local time. Times skipped or repeated at a daylight-saving change cannot be booked.");
+        if (scheduledAt <= new Date())
           throw new Conflict("Choose a future appointment.");
-        if (await tx.remoteConsultation.findUnique({ where: { bookingId } }))
-          throw new Conflict("Consultation already confirmed.");
-        return tx.remoteConsultation.create({ data: { ...config, bookingId } });
+        if (!await callAvailable(tx, bookingId, scheduledAt, config.meetingUrl))
+          throw new Conflict("This time or Meet link is in use. Choose an open time and a unique link.");
+        const history = (() => {
+          try {
+            const parsed = JSON.parse(quote.booking.statusHistory || "[]");
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        })();
+        if (quote.booking.status !== "CONFIRMED")
+          history.push({ status: "CONFIRMED", changedAt: new Date().toISOString() });
+        const consultationData = {
+            bookingId,
+            quoteId: config.quoteId,
+            serviceType: config.serviceType,
+            durationMinutes: 20,
+            availability: config.availability,
+            requiresPayment: true,
+            scheduledAt,
+            meetingUrl: config.meetingUrl,
+        };
+        const created = existingConsultation
+          ? await tx.remoteConsultation.update({ where: { bookingId }, data: consultationData })
+          : await tx.remoteConsultation.create({ data: consultationData });
+        await tx.booking.update({
+          where: { id: bookingId },
+          data: {
+            status: "CONFIRMED",
+            appointmentTime: scheduledAt.toISOString(),
+            timeZone,
+            statusHistory: JSON.stringify(history),
+          },
+        });
+        return { consultation: created, noticeId: await scheduleNotices(tx, bookingId, scheduledAt) };
       });
-      res.status(201).json(consult);
+      void handleNotice(consult.noticeId).catch(() => console.warn("Remote consultation email deferred"));
+      res.status(201).json(consult.consultation);
     })
   );
   r.post(
     "/bookings/:id/consultation/complete",
     route(async (req, res) => {
-      const { outcome } = z
-        .object({ outcome: required(2000) })
+      const { outcome, customerSummary } = z
+        .object({ outcome: required(2000), customerSummary: required(1600) })
         .strict()
         .parse(req.body);
-      const result = await prisma.remoteConsultation.updateMany({
-        where: {
-          bookingId: req.params.id,
-          completedAt: null,
-          scheduledAt: { lte: new Date() },
-        },
-        data: { outcome, completedAt: new Date() },
+      const result = await prisma.$transaction(async tx => {
+        const call = await tx.remoteConsultation.findUnique({
+          where: { bookingId: req.params.id },
+          include: {
+            booking: { select: { status: true, appointmentTime: true, statusHistory: true } },
+            quote: { select: { status: true, invoice: { select: assessmentInvoice } } },
+          },
+        });
+        if (!call || !call.meetingUrl || !["CONFIRMED", "IN_PROGRESS"].includes(call.booking.status) ||
+            call.booking.appointmentTime !== call.scheduledAt.toISOString() ||
+            call.quote.status !== "ACCEPTED" || !stripePaid(call.quote.invoice)) return null;
+        const updated = await tx.remoteConsultation.updateMany({
+          where: {
+            bookingId: req.params.id,
+            completedAt: null,
+            scheduledAt: { lte: new Date() },
+          },
+          data: { outcome, customerSummary, completedAt: new Date() },
+        });
+        if (!updated.count) return null;
+        const history = JSON.parse(call.booking.statusHistory || "[]");
+        await tx.booking.update({
+          where: { id: req.params.id },
+          data: { status: "COMPLETED", statusHistory: JSON.stringify([
+            ...(Array.isArray(history) ? history : []), { status: "COMPLETED", changedAt: new Date().toISOString() },
+          ]) },
+        });
+        await tx.bookingNotice.updateMany({
+          where: { bookingId: req.params.id, status: { startsWith: "REMOTE_" }, state: "queued" },
+          data: { state: "skipped" },
+        });
+        return tx.bookingNotice.create({ data: { bookingId: req.params.id, status: "REMOTE_COMPLETION" } });
       });
-      if (!result.count)
+      if (!result)
         throw new Conflict(
           "A confirmed consultation must have started before completion."
         );
+      void handleNotice(result.id).catch(() => console.warn("Remote consultation follow-up email deferred"));
       res.sendStatus(204);
     })
   );
@@ -1131,7 +1215,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
               id: true,
               description: true,
               totalCents: true,
-              invoice: { select: { id: true, status: true } },
+              invoice: { select: assessmentInvoice },
             },
           },
         },
@@ -1139,6 +1223,10 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
       const photos: unknown = b.photos ? JSON.parse(b.photos) : [];
       res.json({
         ...b,
+        quotations: b.quotations.map(q => ({
+          ...q, invoice: q.invoice && { id: q.invoice.id, status: q.invoice.status,
+            verified: stripePaid(q.invoice) && q.invoice.totalCents === q.totalCents },
+        })),
         photos: Array.isArray(photos)
           ? photos.map(
               (_, i) =>

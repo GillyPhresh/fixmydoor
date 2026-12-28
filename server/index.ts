@@ -41,6 +41,7 @@ import { UnavailableAppointment, getClientIdForContact, parseStatusHistory, save
 import { listAdminReviews, listReviews, saveAdminReview, saveReview, validateReview, validateReviewStatus } from "./reviews";
 import { createContentItem, listAdminContent, listPublicContent, updateContentItem, validateContentItem } from "./content";
 import { prisma } from "./prisma";
+import { assessmentInvoice, stripePaid } from "./remote-consultation";
 import { findAdminByUsername, managers, verifyPassword, hashPassword } from "./auth";
 import { emailService, getPublicBaseUrl } from "./email";
 import { parseCadAmount, registerStripeAdminRoutes, registerStripeWebhook } from "./stripe-payments";
@@ -2308,10 +2309,11 @@ async function startServer() {
     }
 
     try {
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
       const booking = await prisma.booking.findUnique({
         where: { customerToken: token },
-        select: { repairType: true, preferredDate: true, status: true, appointmentTime: true, quoteAmount: true, invoiceStatus: true, paymentStatus: true, statusHistory: true,
-          consultation: { select: { scheduledAt: true } },
+        select: { repairType: true, visitMode: true, timeZone: true, preferredDate: true, status: true, appointmentTime: true, quoteAmount: true, invoiceStatus: true, paymentStatus: true, statusHistory: true,
+          consultation: { select: { scheduledAt: true, durationMinutes: true, meetingUrl: true, customerSummary: true, completedAt: true, quote: { select: { status: true, invoice: { select: assessmentInvoice } } } } },
           quotations: { where: { job: { status: "COMPLETED" } }, orderBy: { createdAt: "asc" }, select: { job: { select: { customerSummary: true } } } } },
       });
 
@@ -2320,10 +2322,23 @@ async function startServer() {
       }
 
       const { statusHistory, quotations, consultation, ...details } = booking;
-      if (consultation) details.appointmentTime = consultation.scheduledAt.toISOString();
+      const consultationPaid = consultation?.quote.status === "ACCEPTED" && stripePaid(consultation.quote.invoice);
+      if (booking.visitMode === "REMOTE") {
+        const paid = consultation ? consultationPaid : (await prisma.quotation.findMany({
+          where: { booking: { customerToken: token }, status: "ACCEPTED" },
+          select: { invoice: { select: assessmentInvoice } },
+        })).some(q => stripePaid(q.invoice));
+        details.paymentStatus = paid ? "PAID" : null;
+      }
+      const publicConsultation = consultation && booking.visitMode === "REMOTE" &&
+        (consultation.completedAt ? booking.status === "COMPLETED" : ["CONFIRMED", "IN_PROGRESS"].includes(booking.status)) &&
+        booking.appointmentTime === consultation.scheduledAt.toISOString() && consultationPaid && consultation.meetingUrl
+        ? { scheduledAt: consultation.scheduledAt.toISOString(), durationMinutes: consultation.durationMinutes, meetingUrl: consultation.completedAt ? "" : consultation.meetingUrl, completedAt: consultation.completedAt?.toISOString() ?? null, customerSummary: consultation.completedAt ? consultation.customerSummary : "" }
+        : null;
+      if (publicConsultation) details.appointmentTime = publicConsultation.scheduledAt;
       const completionSummaries = quotations.flatMap(q => q.job?.customerSummary ? [q.job.customerSummary] : []);
       const history = parseStatusHistory(statusHistory).filter(entry => validateBookingStatus(entry.status) && Number.isFinite(Date.parse(entry.changedAt))).map(({ status, changedAt }) => ({ status, changedAt: new Date(changedAt).toISOString() }));
-      return res.json({ booking: { ...details, statusHistory: history, ...(completionSummaries.length ? { completionSummaries } : {}) } });
+      return res.json({ booking: { ...details, consultation: publicConsultation, statusHistory: history, ...(completionSummaries.length ? { completionSummaries } : {}) } });
     } catch (error) {
       console.error("Booking tracking lookup failed");
       return res.status(500).json({ success: false, error: "Failed to load booking status" });
@@ -2631,6 +2646,18 @@ async function startServer() {
           if(req.body.timeZone){
             try{new Intl.DateTimeFormat("en-CA",{timeZone:req.body.timeZone});}catch{conflict="Select a valid time zone.";return null}
             updateData.timeZone=req.body.timeZone;
+          }
+        }
+        if(current.visitMode === "REMOTE" && (changingTime || (nextStatus !== current.status && nextStatus !== "CANCELLED"))) {
+          conflict="Open Consultations to schedule or finish a paid video assessment.";
+          return null;
+        }
+        if(current.visitMode === "REMOTE" && ["CONFIRMED", "IN_PROGRESS"].includes(nextStatus)) {
+          const consultation = await tx.remoteConsultation.findUnique({ where: { bookingId: id }, include: { quote: { select: { invoice: { select: assessmentInvoice } } } } });
+          const invoice = consultation?.quote.invoice;
+          if(!consultation || !consultation.meetingUrl || !appointment || consultation.scheduledAt.toISOString() !== appointment || !stripePaid(invoice)) {
+            conflict="A remote assessment can be confirmed or started only after its full invoice is paid, its time is saved and a Google Meet link is added.";
+            return null;
           }
         }
         const setsAppointment = "appointmentTime" in update && !!updateData.appointmentTime && updateData.appointmentTime!==current.appointmentTime;

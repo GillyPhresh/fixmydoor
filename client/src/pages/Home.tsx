@@ -2,6 +2,7 @@ import { registration } from "../../../shared/registration";
 import {postalAreas,Suggestions,towns} from "@/components/Choices";
 import {applyLocationDefault} from "@/components/language";
 import {allowsVideo,visitProblem} from "@shared/visit-policy";
+import { zones as appointmentZones } from "@shared/appointment";
 import {packageTerms} from "@shared/service-prices";
 import "./service-tracker.scss";
 import {priceCode,rateName,localizedScope} from "@shared/service-prices";
@@ -28,6 +29,14 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+
+function detectBrowserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Toronto";
+  } catch {
+    return "America/Toronto";
+  }
+}
 import {
   ArrowLeft,
   ArrowRight,
@@ -595,7 +604,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       address: "",
       city: "",
       country: "Canada",
-      timeZone: "",
+      timeZone: detectBrowserTimeZone(),
       visitMode: selectedArea?.slug === "remote" || (bookingOnly || window.location.hash === "#booking-form") && new URLSearchParams(window.location.search).get("visit") === "remote" ? "REMOTE" : "ONSITE",
       preferredContactMethod: "WhatsApp",
       urgency: "Standard",
@@ -1074,6 +1083,30 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
     if(videoChoice&&serviceChoice&&!canVideo) form.setValue("visitMode","ONSITE");
   },[videoChoice,serviceChoice,canVideo,form]);
   const currentPrice=form.watch("visitMode")==="REMOTE"?prices.find(r=>r.code==="remote"):findPrice(form.watch("repairType")||"");
+  const timeZoneChoices = Array.from(new Set([form.watch("timeZone"), ...appointmentZones].filter((zone): zone is string => Boolean(zone))));
+  const remoteAssessmentCard = (
+    <div className="sm:col-span-2 rounded-2xl border border-[#ead8bf] bg-[#fff8ed] p-4" data-testid="remote-assessment-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="text-lg text-secondary">{local("Remote assessment · 20 minutes","Évaluation à distance · 20 minutes")}</strong>
+        <strong className="rounded-full bg-white px-3 py-1 text-primary">{currentPrice ? moneyCAD(currentPrice) : "CA$49"}</strong>
+      </div>
+      <p className="mt-2 text-sm leading-relaxed">{local("Show us the problem on video and get a written plan. Pay the full assessment price securely through Stripe at review. We’ll confirm your time and email your private link.","Montrez-nous le problème en vidéo et recevez un plan écrit. Payez le prix complet de l’évaluation sur Stripe à l’étape de révision. Nous confirmerons l’heure et vous enverrons votre lien privé.")}</p>
+      <FormField control={form.control} name="timeZone" render={({ field }) => (
+        <FormItem className="mt-4">
+          <FormLabel className="font-semibold">{local("Your time zone for the call","Votre fuseau horaire pour l’appel")}</FormLabel>
+          <FormControl><select className="min-h-12 w-full rounded-xl border border-[#d8bea4] bg-white px-3 text-base" {...field}>
+            {timeZoneChoices.map(zone => <option key={zone} value={zone}>{zone === "America/Toronto" ? "Montréal / Toronto" : zone.replace(/^America\//, "").replaceAll("_", " ")}</option>)}
+          </select></FormControl>
+          <FormMessage />
+        </FormItem>
+      )} />
+      <p className="mt-3 text-sm">{local("Video advice only. Repairs and parts cost extra and require your approval.","Conseils vidéo uniquement. Les réparations et pièces sont facturées séparément avec votre accord.")}</p>
+      <details className="mt-2 text-sm leading-relaxed text-[#6b584b]">
+        <summary className="cursor-pointer py-2 font-semibold">{local("Preparation and booking terms","Préparation et conditions")}</summary>
+        {local("Have a clear view of the problem ready. Calls are not recorded by default. Video advice cannot replace emergency or licensed help. Visits depend on local availability. Reschedule free at least 24 hours ahead. Management reviews cancellations and refunds.","Préparez une vue claire du problème. Aucun enregistrement par défaut. Les conseils ne remplacent ni les urgences ni les travaux réglementés. Les visites dépendent de la disponibilité locale. Report gratuit au moins 24 h à l’avance. La direction examine les annulations et remboursements.")}
+      </details>
+    </div>
+  );
   const inspection=prices.find(r=>r.code==="advance");
   const [offer,setOffer]=useState<Rate>();
   const [choice,setChoice]=useState("full");
@@ -1114,13 +1147,13 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       address: data.visitMode === "REMOTE" ? "" : data.address.trim(),
       city: data.city?.trim() || undefined,
       country: data.country?.trim() || undefined,
-      timeZone: data.timeZone?.trim() || undefined,
+      timeZone: data.visitMode === "REMOTE" ? data.timeZone?.trim() || detectBrowserTimeZone() : showInternationalRequestDetails ? data.timeZone?.trim() : undefined,
       preferredContactMethod: data.preferredContactMethod?.trim() || undefined,
       urgency: data.urgency?.trim() || undefined,
       requestScope: data.visitMode==="REMOTE"&&!isQuote?"Repair or service request":data.requestScope?.trim() || undefined,
       currency: data.currency?.trim() || undefined,
       repairType: data.repairType,
-      preferredDate: (slot&&slot.startsWith(data.preferredDate+" ")&&data.visitMode==="ONSITE"?slot:data.preferredDate) || undefined,
+      preferredDate: (slot && slot.startsWith(data.preferredDate + " ") ? slot : data.preferredDate) || undefined,
       message: [offerCode.trim()?"[Code: "+offerCode.trim().toUpperCase()+"]":"",data.message?.trim()].filter(Boolean).join(" ")||undefined,
       photos: photoPreviews,
       dimensions: data.dimensions?.trim() || undefined,
@@ -2206,6 +2239,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
 
             <Form {...form}>
               <form onSubmit={event => { if (bookingOnly && step < 5) { event.preventDefault(); void advance(); } else { void form.handleSubmit(onSubmit)(event); } }} className="fd-booking-fields mt-5 grid gap-4 sm:grid-cols-2">
+                {bookingOnly && step === 0 && videoChoice && remoteAssessmentCard}
                 {bookingOnly && step === 0 && (!selectedArea || selectedTypes) && <div className="fd-book-choices">
                   {(selectedTypes ? [
                     ["door-repair","doors","Door repair","Réparation de porte"],
@@ -2230,13 +2264,14 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     </button>
                   ))}
                 </div>}
-                {bookingOnly&&step===0&&!isQuote&&currentPrice&&(selectedArea||videoChoice)&&<div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-b py-2" aria-live="polite">
+                {bookingOnly&&step===0&&!isQuote&&currentPrice&&selectedArea&&!videoChoice&&<div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-b py-2" aria-live="polite">
                   <strong>{rateName(currentPrice.code,language==="fr")}</strong><b>{moneyCAD(currentPrice)}</b>
                 </div>}
                 {bookingOnly && step === 5 && <dl className="fd-review">{[
                   ["Service", rateName(priceCode(serviceChoice)??serviceChoice.replace(/-/g," "),language==="fr")], [local("Details","Détails"), form.getValues("message")],
                   [local("Location","Lieu"), videoChoice ? local("Video assessment","Évaluation vidéo") : [form.getValues("address"),form.getValues("city"),form.getValues("serviceProvince")].filter(Boolean).join(", ")],
-                  [local("Preferred date","Date souhaitée"), (!videoChoice&&slot) || form.getValues("preferredDate") || local("To be arranged","À convenir")],
+                  [local("Preferred date","Date souhaitée"), slot || form.getValues("preferredDate") || local("To be arranged","À convenir")],
+                  ...(videoChoice && !slot ? [[local("Time zone","Fuseau horaire"), form.getValues("timeZone")]] : []),
                   ["Contact", [form.getValues("name"), form.getValues("email"), form.getValues("phone")].join(" · ")]
                 ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>}
                 <input
@@ -2311,7 +2346,9 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                   </select>
                   <small>{local("For larger jobs, choose a custom quote. An inspection deposit counts toward your final bill.","Pour de grands travaux, demandez un devis. L’acompte sera déduit de la facture finale.")}</small>
                 </label>}
-                {form.watch("visitMode") === "REMOTE" ? <p>{local("We’ll contact you to schedule your video call.","Nous vous contacterons pour planifier votre appel vidéo.")}</p> : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
+                {form.watch("visitMode") === "REMOTE" ? (
+                  remoteAssessmentCard
+                ) : (<FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Address *","Adresse *")}</FormLabel><FormControl><Input placeholder="Where is the job located?" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
                 <label>{local("Canadian province or territory","Province ou territoire canadien")}<select {...form.register("serviceProvince")}><option value="">{local("Select if applicable","Sélectionner si applicable")}</option>{provinces.map(p=><option key={p} value={p}>{local(jurisdictionNames[p][0],jurisdictionNames[p][1])} ({p})</option>)}</select></label>
                 <label>{local("First 3 characters of your postal code","3 premiers caractères du code postal")}<Suggestions id="visit-postal" items={postalAreas(currentProvince)}/><input list="visit-postal" autoCapitalize="characters" {...form.register("serviceFsa")} maxLength={3} pattern="[A-Za-z][0-9][A-Za-z]"/><small>{local("For example, H2X. We use this to check coverage.","Exemple : H2X. Ce code sert à vérifier la couverture.")}</small></label>
                 <Suggestions id="service-cities" items={towns(form.watch("serviceProvince"))}/><FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Service city","Ville du service")}</FormLabel><FormControl><Input list="service-cities" autoComplete="address-level2" placeholder={local("Where is the service needed?","Où le service est-il requis?")} {...field} /></FormControl><FormMessage /></FormItem>)} />
@@ -2346,7 +2383,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                     </div>
                   </div>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    <FormField control={form.control} name="timeZone" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Time Zone</FormLabel><FormControl><Input placeholder="Example: EST, GMT, UTC+1" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    {form.watch("visitMode") !== "REMOTE" && <FormField control={form.control} name="timeZone" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">Time Zone</FormLabel><FormControl><select className="min-h-11 w-full rounded-xl border bg-white px-3" {...field}>{timeZoneChoices.map(zone=><option key={zone} value={zone}>{zone.replace(/^America\//, "").replaceAll("_", " ")} · {zone}</option>)}</select></FormControl><FormMessage /></FormItem>)} />}
                     <FormField control={form.control} name="urgency" render={({ field }) => (
                       <FormItem>
                         <FormLabel className="font-semibold text-foreground">Urgency</FormLabel>
@@ -2419,6 +2456,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
                 {bookingOnly&&step===3&&form.watch("visitMode")==="ONSITE"&&<><Openings date={form.watch("preferredDate")||""} service={form.watch("repairType")} province={form.watch("serviceProvince")||""} fsa={form.watch("serviceFsa")||""} city={form.watch("city")||""} fr={language==="fr"} choose={chooseSlot}/>{!showInternationalRequestDetails&&<label>{local("Priority","Priorité")}<select {...form.register("urgency")}><option value="Standard">Standard</option><option value="Same-day if available">{local("Same day if available","Aujourd’hui si possible")}</option><option value="Emergency">{local("Emergency repair","Réparation urgente")}</option></select></label>}</>}
                 {(!bookingOnly || step === 3) && <>
                 <FormField control={form.control} name="preferredDate" render={({ field }) => (<FormItem><FormLabel className="font-semibold text-foreground">{local("Preferred Date","Date souhaitée")}</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                {videoChoice && <Openings date={form.watch("preferredDate") || ""} remoteZone={form.watch("timeZone") || detectBrowserTimeZone()} city="" fsa="" province="" service={serviceChoice} fr={language === "fr"} choose={chooseSlot} />}
                 </>}
                 {(!bookingOnly || step === 1) && <>
                 <details className="group sm:col-span-2 rounded-[22px] border border-primary/10 bg-background p-3 shadow-sm">

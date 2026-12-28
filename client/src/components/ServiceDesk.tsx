@@ -72,6 +72,10 @@ export function VisitTools({
     try {
       if(action==="buy"&&v?.rate)return await buyNow(token,v.rate,fr);
       const r = await axios.post("/api/visit", { token, action, ...more });
+      if (action === "move" && r.data.remote) {
+        location.reload();
+        return;
+      }
       if(action==="accept"&&v?.quote&&v.quote.cents<=50000)return await openPayment(r.data,v.quote.cents,fr);
       if (r.data.pay) {
         location.assign(r.data.pay);
@@ -521,6 +525,7 @@ export function Desk() {
 }
 
 export function Openings({
+  remoteZone,
   province,
   city,
   fsa,
@@ -536,6 +541,7 @@ export function Openings({
   date: string;
   fr: boolean;
   choose: (s: string) => void;
+  remoteZone?: string;
 }) {
   const [list, set] = useState<{ zone: string; slots: string[] }>();
   const [selected, pick] = useState("");
@@ -544,9 +550,9 @@ export function Openings({
     set(undefined);
     pick("");
     choose("");
-    if (date && province && city && fsa.length === 3 && service)
+    if (date && (remoteZone || (province && city && fsa.length === 3 && service)))
       axios
-        .post("/api/openings", { province, city, fsa, service, date })
+        .post("/api/openings", remoteZone ? { remote: true, date, zone: remoteZone } : { province, city, fsa, service, date })
         .then(r => {
           if (active) set(r.data);
         })
@@ -556,10 +562,10 @@ export function Openings({
     return () => {
       active = false;
     };
-  }, [province, city, fsa, service, date]);
+  }, [province, city, fsa, service, date, remoteZone]);
   return (
     <div className="desk sm:col-span-2">
-      <b>{fr ? "Disponibilités locales" : "Local openings"}</b>
+      <b>{remoteZone ? (fr ? "Disponibilités vidéo" : "Video call times") : (fr ? "Disponibilités locales" : "Local openings")}</b>
       <p>
         {list?.slots.length
           ? (fr
@@ -567,6 +573,8 @@ export function Openings({
               : "Choose a preferred start. We’ll confirm separately.") +
             " " +
             list.zone
+          : remoteZone
+            ? (fr ? "Choisissez une date. Si aucune heure ne convient, nous vous proposerons une autre plage." : "Choose a date. If no time works, we’ll arrange one with you.")
           : fr
             ? "Indiquez la date, la ville, la province et le secteur postal. Sans disponibilité affichée, nous vous contacterons."
             : "Enter date, city, province and postal prefix. If no times appear, we’ll arrange a time with you."}

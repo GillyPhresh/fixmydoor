@@ -4,7 +4,7 @@ import nodemailer from "nodemailer";
 import { setDefaultResultOrder } from "node:dns";
 import { existsSync } from "fs";
 import { resolve } from "path";
-import {bookingMail,card,type PaymentView} from "./mail-design";
+import {bookingMail,card,escapeMail,localStamp,type PaymentView} from "./mail-design";
 async function paymentFor(booking: Booking):Promise<PaymentView>{
  try{return await (await import("./service-desk")).mailPayment(booking.id)}
  catch{console.warn("Payment status unavailable for email");return {kind:"unknown"}}
@@ -121,7 +121,7 @@ function getOutboundFromEmail() {
   return normalizeEnvValue(process.env.RESEND_FROM_EMAIL) || normalizeEnvValue(process.env.FROM_EMAIL) || DEFAULT_FROM_EMAIL;
 }
 
-function getCustomerEmailMetadata(type: "booking" | "status" | "review" | "broadcast" | "test", referenceId?: string) {
+function getCustomerEmailMetadata(type: "booking" | "status" | "review" | "broadcast" | "test" | "consultation", referenceId?: string) {
   const businessEmail = getBusinessEmail();
   const safeReference = sanitizeSingleLine(referenceId || `${Date.now()}`, 80).replace(/[^a-zA-Z0-9_-]/g, "-");
   const category = type === "broadcast" ? "promotions" : "updates";
@@ -986,6 +986,68 @@ class EmailService {
       console.error("Failed to send status update email:", error);
       return false;
     }
+  }
+
+  async sendRemoteConsultationNotice(
+    booking: Booking,
+    consultation: { scheduledAt: Date; durationMinutes: number; meetingUrl: string; customerSummary: string },
+    noticeId: string,
+    kind: "confirmation" | "reminder24" | "reminder2" | "completed"
+  ) {
+    if (!this.canSendEmail() || !booking.email?.trim() || !booking.customerToken) return false;
+    const fr = booking.mailLanguage === "fr";
+    const t = (en: string, f: string) => fr ? f : en;
+    const base = getPublicBaseUrl();
+    const tracking = `${base}/track/${encodeURIComponent(booking.customerToken)}${fr ? "?lang=fr" : ""}`;
+    const when = localStamp(consultation.scheduledAt.toISOString(), booking.serviceProvince, booking.timeZone, fr);
+    const title = kind === "confirmation"
+      ? t("Your video assessment is confirmed", "Votre évaluation vidéo est confirmée")
+      : kind === "reminder24"
+        ? t("Your video assessment is tomorrow", "Votre évaluation vidéo est prévue demain")
+        : kind === "reminder2"
+          ? t("Your video assessment starts in two hours", "Votre évaluation vidéo commence dans deux heures")
+        : t("Your video assessment summary is ready", "Le résumé de votre évaluation vidéo est prêt");
+    const summary = kind === "completed" && consultation.customerSummary.trim()
+      ? `<div style="margin-top:20px;padding:16px;border:1px solid #ead8bf;border-radius:12px;background:#fffaf2"><strong>${t("Your consultation summary", "Résumé de la consultation")}</strong><p style="margin:8px 0 0;line-height:1.55">${escapeMail(consultation.customerSummary).replace(/\r?\n/g, "<br>")}</p></div>`
+      : "";
+    const message = card(base, {
+      fr,
+      title,
+      tag: t("REMOTE ASSESSMENT", "ÉVALUATION À DISTANCE"),
+      service: booking.repairType,
+      contact: getBusinessEmail(),
+      copy: kind === "completed"
+        ? t("Thank you for meeting with FixMyDoor. Your notes and any next steps are available on your private booking page.", "Merci d’avoir rencontré FixMyDoor. Vos notes et les prochaines étapes sont disponibles sur votre page privée.")
+        : kind === "reminder24"
+          ? t("Your paid video assessment is scheduled for tomorrow. Check the time zone below and open your private booking page to review the preparation notes.", "Votre évaluation vidéo payée est prévue demain. Vérifiez le fuseau horaire ci-dessous et ouvrez votre page privée pour lire les conseils de préparation.")
+          : kind === "reminder2"
+            ? t("Your paid video assessment starts in about two hours. Please get your camera and a clear view of the problem ready, then join from your private booking page.", "Votre évaluation vidéo payée commence dans environ deux heures. Préparez votre caméra et une vue claire du problème, puis rejoignez l’appel depuis votre page privée.")
+            : t("Your paid 20-minute video assessment is scheduled. Open your private booking page to review the time and join when it is time.", "Votre évaluation vidéo payée de 20 minutes est planifiée. Ouvrez votre page privée pour vérifier l’heure et rejoindre l’appel au moment prévu."),
+      rows: kind === "completed" ? [] : [
+        [t("Appointment", "Rendez-vous"), when],
+        [t("Length", "Durée"), `${consultation.durationMinutes} ${t("minutes", "minutes")}`],
+      ],
+      url: tracking,
+      button: kind === "completed"
+        ? t("View consultation summary", "Voir le résumé de la consultation")
+        : t("Open consultation and join", "Ouvrir la consultation et rejoindre"),
+      note: kind === "completed"
+        ? t("Keep your summary private. Reply to this email if you would like a separate repair quote.", "Gardez ce résumé confidentiel. Répondez à ce courriel pour demander un devis de réparation distinct.")
+        : t("Check your camera and microphone, have photos ready and show the problem from a safe position. Use your private booking page to join. We don’t record by default. Reschedule free at least 24 hours ahead. Management reviews cancellations and refunds.", "Vérifiez la caméra et le micro, préparez vos photos et montrez le problème en toute sécurité. Rejoignez l’appel sur votre page privée. Aucun enregistrement par défaut. Report gratuit au moins 24 h à l’avance. La direction examine les annulations et remboursements."),
+      extra: `${summary}<p style="margin-top:14px;font-size:13px;color:#705543;line-height:1.45">${t("The assessment covers video guidance only. Any repair, materials or on-site visit is quoted separately and depends on technician availability.", "L’évaluation couvre uniquement les conseils vidéo. Les réparations, matériaux et visites sur place font l’objet d’un devis distinct et dépendent de la disponibilité d’un technicien.")}</p>`,
+    });
+    const reference = formatBookingDisplayId(booking);
+    return this.sendEmail({
+      from: this.config?.from,
+      to: booking.email.trim(),
+      replyTo: getBusinessEmail(),
+      noticeId,
+      subject: `${title} | FixMyDoor Services | ${reference}`,
+      ...message,
+      ...getCustomerEmailMetadata("consultation", `${reference}-${kind}`),
+    }, "Remote consultation email", error => {
+      this.lastSendError = summarizeEmailError(error);
+    });
   }
 
   async sendReviewRequest(booking: Booking) {

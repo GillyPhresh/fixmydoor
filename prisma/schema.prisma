@@ -533,7 +533,9 @@ model RemoteConsultation {
   durationMinutes Int
   requiresPayment Boolean
   scheduledAt DateTime
+  meetingUrl String @default("")
   outcome String @default("")
+  customerSummary String @default("")
   completedAt DateTime?
 }
 

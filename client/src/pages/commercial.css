@@ -1,4 +1,14 @@
 @layer legacy {
+.cm-video { max-width: 46rem; margin: 0 auto 1.5rem; }
+.cm-video .cm-video-top { background: #fff5e9; border: 1px solid #e9ceb1; border-radius: 1rem; padding: 1rem; }
+.cm-video-top span { display: flex; align-items: center; gap: .55rem; font-weight: 700; color: #913107; }
+.cm-video .cm-video-top h2 { margin: .45rem 0; line-height: 1.2; }
+.cm-video .cm-callout, .cm-video details { padding: .9rem; border: 1px solid #d9c9b5; border-radius: .85rem; margin-block: 1rem; }
+.cm-video summary { cursor: pointer; font-weight: 650; padding: .4rem 0; }
+.cm-video .cm-field :is(input,select,textarea) { min-width: 0; width: 100%; max-width: 100%; padding: .65rem; background: white; min-height: 46px; font-size: 1rem; border: 1px solid #c2ac98; border-radius: .65rem; }
+.cm-video .cm-field { min-width: 0; grid-template-columns: minmax(0,1fr); font-weight: 600; }
+.cm-video .cm-field textarea { min-height: 7rem; }
+.cm-video .cm-join:focus-visible, .cm-video button:focus-visible { outline: 3px solid #73401c; outline-offset: 3px; }
 .cm-shell {
   max-width: 62rem;
   margin: auto;
@@ -130,3 +140,12 @@
 .cm-intake-pay form {display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem}
 .cm-intake-pay input:not([type=checkbox]),.cm-intake-pay button {min-height:46px;font-size:1rem;width:100%;min-width:0}
 .cm-intake-pay .cm-guest {align-items:flex-start;gap:.7rem}
+.cm-shell .cm-panel .cm-video :is(a.cm-join,button:not([class])) {
+  display: block; width: 100%; min-height: 48px; padding: .85rem; font-weight: 700;
+  background: #a43408; color: #fff; text-align: center; text-decoration: none; border-radius: .8rem;
+}
+.cm-shell .cm-panel .cm-video :is(a.cm-join,button:not([class])):hover { background: #782601; }
+.cm-video .cm-field :is(input,select,textarea) { font-weight: 400; }
+.cm-video .cm-receipt { display:flex; gap: .35rem 1rem; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+.cm-video .cm-callout { background:#fffaf4; }
+.cm-video .cm-callout p { white-space:pre-wrap; }

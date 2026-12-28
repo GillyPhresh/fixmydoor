@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 export async function verifyCommercialBrowser(base, cookie, jobId) {
   const browser = await chromium.launch({ headless: true });
+  const previewDir = process.env.FMD_PREVIEWS;
+  if (previewDir) mkdirSync(previewDir, { recursive: true });
   try {
     for (const width of [1280, 390]) {
       const context = await browser.newContext({
@@ -23,6 +27,11 @@ export async function verifyCommercialBrowser(base, cookie, jobId) {
           },
         ]);
         const page = await context.newPage();
+        const navigate = async name => {
+          const menu = page.getByRole("button", { name: "Open menu", exact: true });
+          if (await menu.isVisible()) await menu.click();
+          await page.getByRole("link", { name, exact: true }).click();
+        };
         page.setDefaultTimeout(12000);
         const response = await page.goto(base + "/admin/commercial");
         assert.equal(response.status(), 200);
@@ -38,14 +47,10 @@ export async function verifyCommercialBrowser(base, cookie, jobId) {
           page.getByRole("heading", { name: customerName })
         ).toBeVisible();
         await page.getByRole("link", { name: "Add property" }).click();
-        for (const [field, value] of [
-          ["Property name", "Demo office"],
-          ["Street address", "1 Example Street"],
-          ["City", "Montréal"],
-          ["Province or region", "QC"],
-        ]) {
-          await page.getByLabel(field, { exact: true }).fill(value);
-        }
+        await page.getByLabel("Property name", { exact: true }).fill("Demo office");
+        await page.getByLabel("Street address", { exact: true }).fill("1 Example Street");
+        await page.locator('select[name="city"]').selectOption("Montréal");
+        await page.locator('select[name="province"]').selectOption("QC");
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(
           page.getByRole("heading", { name: "Demo office" })
@@ -56,11 +61,25 @@ export async function verifyCommercialBrowser(base, cookie, jobId) {
           .fill("Internal property test");
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page.getByText("Internal property test")).toBeVisible();
-        await page
-          .getByRole("link", { name: "Remote consultations", exact: true })
-          .click();
+        await navigate("Consultations");
         await page.getByRole("link", { name: "Remote fixture · Door" }).click();
         assert.ok(page.url().endsWith(jobId));
+        await expect(
+          page.getByRole("heading", { name: "Consultation appointment" })
+        ).toBeVisible();
+        await expect(page.getByRole("link", { name: "Open Google Meet" })).toHaveCount(0);
+        await expect(page.getByText(/Synthetic customer summary/)).toBeVisible();
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth + 1
+          )
+        );
+        if (previewDir) {
+          await page.screenshot({
+            path: join(previewDir, `remote-management-${width}.png`),
+            fullPage: true,
+          });
+        }
         await page.getByRole("link", { name: "Customer profile" }).click();
         await expect(
           page.getByRole("heading", { name: "Facility Manager" })
@@ -80,25 +99,27 @@ export async function verifyCommercialBrowser(base, cookie, jobId) {
         await expect(page.getByText("Private quote margin")).toBeHidden();
         await expect(page.locator(".cm-print")).toBeVisible();
         await page.emulateMedia({ media: "screen" });
-        await page.getByRole("link", { name: "Service delivery" }).click();
+        await navigate("Dispatch");
         await page.getByLabel("Full name").fill("Browser Tech " + width);
         await page
           .getByLabel("Email", { exact: true })
           .fill("browser@example.invalid");
         await page.getByLabel("Phone", { exact: true }).fill("5145550199");
-        await page.getByLabel("City", { exact: true }).fill("Montréal");
-        await page.getByLabel("Province", { exact: true }).fill("QC");
+        const editor = page.locator("form").filter({has: page.getByRole("button", {name:"Save technician"})});
+        await editor.locator('select[name="province"]').selectOption("QC");
+        await editor.locator('select[name="city"]').selectOption("Montréal");
+        await editor.locator('select[name="baseFsa"]').selectOption("H2X");
         await page.getByRole("button", { name: "Save technician" }).click();
         await expect(
           page.getByRole("heading", {
             name: "Browser Tech " + width + " · APPLICANT",
           })
         ).toBeVisible();
-        await page.getByRole("link", { name: "Overview", exact: true }).click();
+        await navigate("Service overview");
         await expect(
-          page.getByRole("heading", { name: "Commercial overview" })
+          page.getByRole("heading", { name: "Operations overview" })
         ).toBeVisible();
-        await page.getByRole("link", { name: "Invoices", exact: true }).click();
+        await navigate("Invoices");
         await page
           .getByRole("combobox", { name: "Invoice status" })
           .selectOption("PAID");
@@ -107,7 +128,7 @@ export async function verifyCommercialBrowser(base, cookie, jobId) {
           page.getByRole("heading", { name: "Payment history" })
         ).toBeVisible();
         await page
-          .getByRole("button", { name: "Get seven-day customer link" })
+          .getByRole("button", { name: "Get view-only invoice link" })
           .click();
         const invoiceLink = page.getByRole("textbox", {
           name: "Customer invoice link",
@@ -115,11 +136,10 @@ export async function verifyCommercialBrowser(base, cookie, jobId) {
         await expect(invoiceLink).toBeVisible();
         const guest = await context.newPage();
         await guest.goto(await invoiceLink.inputValue());
-        await expect(
-          guest.getByText("Balance / Solde $0.00", { exact: true })
-        ).toBeVisible();
+        await expect(guest.getByRole("article")).toContainText(/Remaining balance\s*\$0\.00/);
+        await expect(guest.getByRole("article")).toContainText("Paid");
         await guest.close();
-        await page.getByRole("link", { name: "Overview", exact: true }).click();
+        await navigate("Service overview");
         await page.getByRole("button", { name: "Français" }).click();
         await expect(
           page.getByRole("heading", { name: "Gestion des services" })
@@ -129,14 +149,12 @@ export async function verifyCommercialBrowser(base, cookie, jobId) {
             () => document.documentElement.scrollWidth <= innerWidth
           )
         );
-        await page.goto(base + "/");
-        await page
-          .getByRole("combobox", { name: "Appointment preference" })
-          .click();
-        await page.getByRole("option", { name: "Remote consultation" }).click();
+        await page.goto(base + "/request-a-repair?visit=remote");
+        await expect(page.getByText(/Remote assessment · 20 minutes|Évaluation à distance · 20 minutes/)).toBeVisible();
         await expect(
-          page.getByText("We will contact you to arrange your consultation.")
+          page.getByText(/Pay the full assessment price securely through Stripe at review|Payez le prix complet de l’évaluation sur Stripe à l’étape de révision/)
         ).toBeVisible();
+        await expect(page.getByLabel(/Your time zone for the call|Votre fuseau horaire pour l’appel/)).toBeVisible();
       } finally {
         await context.close();
       }

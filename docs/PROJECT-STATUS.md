@@ -1,5 +1,15 @@
 # Engineering status
 
+## Remote consultation experience · December 27, 2026
+
+Guests can book a 20-minute assessment at /request-a-repair?visit=remote. The service catalogue controls the CAD price. Suggested weekday call times are 9 a.m., 11 a.m., 1 p.m. and 3 p.m. Montréal time for the next 60 days. Guests see the times in their chosen zone. A preference does not reserve the time. One shared consultation calendar prevents overlapping calls. Management can choose another agreed time in the customer’s zone.
+
+Open Service management → Consultations, select the request and check the Stripe receipt. Create a unique Google Meet link in the company account, paste it and confirm the appointment. Unsettled, manual, test and refunded payments do not unlock a meeting. The private tracking page shows Join consultation. Rescheduling is free when both the current and new times are at least 24 hours away. Management reviews cancellations and refunds. The notice queue replaces reminders after a move and skips missed reminders. Confirmation and eligible reminders at 24 hours and two hours link to the private booking page.
+
+After the call, enter internal notes and a separate customer summary. Completing the session closes the appointment and removes the join link. Do not record calls by default. Use New quotation for additional work and issue a separate invoice after acceptance. Verify technician coverage before promising an on-site visit.
+
+Local checks use synthetic bookings, simulated Stripe settlement, isolated mail capture and mobile, tablet and desktop browser sessions. They do not verify delivery to a real inbox, payment processing by a live card or attendance at an actual meeting. Promotional consent and review are separate from consultation notices. See [outreach operations](outreach.md) for the delivery settings.
+
 ## Opportunity Finder partner enquiries
 
 In Admin → Opportunity Finder → Local leads, use To reply for individual enquiries. Check the published purpose, review the message and choose Take this enquiry. Open in Gmail or the device mail app, verify the sending account and send manually. Record Mark as sent only after sending. Release an unsent draft for another manager. The Sent view keeps the currently verified address visible without inviting a repeat enquiry.

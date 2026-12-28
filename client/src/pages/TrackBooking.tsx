@@ -5,7 +5,7 @@ import { VisitTools } from "../components/ServiceDesk";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useRoute } from "wouter";
-import { Calendar, Clock, Mail, Phone } from "lucide-react";
+import { Calendar, Clock, Mail, Phone, Video } from "lucide-react";
 import type { Booking } from "@shared/types";
 
 type TrackedBooking = Pick<
@@ -17,8 +17,17 @@ type TrackedBooking = Pick<
   | "quoteAmount"
   | "invoiceStatus"
   | "paymentStatus"
+  | "visitMode"
+  | "timeZone"
 > & {
   statusHistory: { status: string; changedAt: string }[];
+  consultation?: {
+    scheduledAt: string;
+    durationMinutes: number;
+    meetingUrl: string;
+    completedAt: string | null;
+    customerSummary: string;
+  } | null;
   completionSummaries?: string[];
 };
 import "./service-tracker.scss";
@@ -102,18 +111,22 @@ export default function TrackBooking() {
       COMPLETED: t("Work complete", "Travaux terminés"),
       CANCELLED: t("Request cancelled", "Demande annulée"),
     })[s] || s;
-  const fmt = (value: string) => {
+  const fmt = (value: string, zone?: string | null) => {
     const d = new Date(value);
-    return Number.isFinite(+d)
-      ? d.toLocaleString(fr ? "fr-CA" : "en-CA", {
+    if (!Number.isFinite(+d)) return value;
+    try {
+      return d.toLocaleString(fr ? "fr-CA" : "en-CA", {
           day: "numeric",
           month: "short",
           year: "numeric",
           hour: "numeric",
           minute: "2-digit",
           timeZoneName: "short",
-        })
-      : value;
+          ...(zone ? { timeZone: zone } : {}),
+        });
+    } catch {
+      return d.toLocaleString(fr ? "fr-CA" : "en-CA");
+    }
   };
   return (
     <main className="service-tracker" lang={fr ? "fr" : "en"}>
@@ -168,7 +181,7 @@ export default function TrackBooking() {
             </section>
           )}
           <div className="visit-content">
-            <VisitTools key={token} token={token} fr={fr} />
+            <div id="booking-actions" className={booking.consultation ? "max-md:order-last scroll-mt-24" : ""}><VisitTools key={token} token={token} fr={fr} /></div>
             <aside>
               <section>
                 <h2>
@@ -177,8 +190,8 @@ export default function TrackBooking() {
                 </h2>
                 {booking.status === "CANCELLED" ? (
                   label(booking.status)
-                ) : booking.appointmentTime ? (
-                  <strong>{fmt(booking.appointmentTime)}</strong>
+                ) : booking.consultation ? null : booking.appointmentTime ? (
+                  <strong>{fmt(booking.appointmentTime, booking.timeZone)}</strong>
                 ) : (
                   <>
                     <strong>
@@ -192,6 +205,39 @@ export default function TrackBooking() {
                       )}
                     </p>
                   </>
+                )}
+                {booking.visitMode === "REMOTE" && booking.status !== "CANCELLED" && !booking.consultation && (
+                  <p className="mt-3 rounded-xl border border-[#ead8bf] bg-[#fff8ed] p-3 text-sm leading-relaxed">
+                    {String(booking.paymentStatus || "").toLowerCase() === "paid"
+                      ? t("Your payment is recorded. Management will add the confirmed time and private meeting link here.", "Votre paiement est enregistré. La direction ajoutera ici l’heure confirmée et le lien privé.")
+                      : t("We’ll confirm your video call after Stripe verifies full payment. If you already paid, check your receipt or contact us before trying again.", "Nous confirmerons votre appel vidéo après la vérification du paiement intégral par Stripe. Si vous avez déjà payé, vérifiez votre reçu ou contactez-nous avant de réessayer.")}
+                  </p>
+                )}
+                {booking.consultation && (
+                  <div className="mt-4 rounded-2xl border border-[#ead8bf] bg-[#fff8ed] p-4">
+                    <h3 className="flex items-center gap-2 font-bold"><Video size={18} />{t("20-minute video assessment", "Évaluation vidéo de 20 minutes")}</h3>
+                    <p className="mt-2 font-semibold">{fmt(booking.consultation.scheduledAt, booking.timeZone)}</p>
+                    {booking.consultation.meetingUrl && !booking.consultation.completedAt && (
+                      <a className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b6380a] px-4 py-3 font-bold text-white sm:w-auto" href={booking.consultation.meetingUrl} target="_blank" rel="noopener noreferrer">
+                        <Video size={18} />{t("Join consultation", "Rejoindre la consultation")}
+                      </a>
+                    )}
+                    {booking.consultation.completedAt && booking.consultation.customerSummary && (
+                      <div className="mt-4 border-t border-[#ead8bf] pt-3">
+                        <strong>{t("Your consultation summary", "Résumé de votre consultation")}</strong>
+                        <p className="mt-1 whitespace-pre-wrap">{booking.consultation.customerSummary}</p>
+                      </div>
+                    )}
+                    {!booking.consultation.completedAt && <p className="mt-3 text-sm leading-relaxed">{t("Check your camera and microphone. Have photos ready and show the problem from a safe position.", "Vérifiez la caméra et le micro. Préparez vos photos et montrez le problème en toute sécurité.")}</p>}
+                    <p className="mt-3 text-xs leading-relaxed text-[#6b584b]">{t("Calls are not recorded by FixMyDoor by default. Video guidance cannot replace emergency help or licensed work.", "FixMyDoor n’enregistre pas les appels par défaut. Les conseils vidéo ne remplacent pas les services d’urgence ni les travaux réglementés.")}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-[#6b584b]">{t("The assessment covers video guidance only. Any repair, materials or on-site visit is quoted separately and depends on technician availability.", "L’évaluation couvre uniquement les conseils vidéo. Les réparations, matériaux et visites sur place font l’objet d’un devis distinct et dépendent de la disponibilité d’un technicien.")}</p>
+                  </div>
+                )}
+                {booking.visitMode === "REMOTE" && booking.status === "CONFIRMED" && (
+                  <p className="mt-3 text-sm leading-relaxed text-[#6b584b]">{t("Reschedule free at least 24 hours ahead. Management reviews cancellations and refunds.", "Report gratuit au moins 24 heures à l’avance. La direction examine les annulations et remboursements.")} <a className="font-semibold underline" href="#booking-actions" onClick={() => {
+                    const details = document.querySelector<HTMLDetailsElement>("#booking-actions details");
+                    if (details) details.open = true;
+                  }}>{t("Change my booking", "Modifier ma réservation")}</a></p>
                 )}
               </section>
               {(booking.quoteAmount ||

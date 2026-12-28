@@ -636,6 +636,7 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
     Object.keys(trackingData.booking).sort(),
     [
       "appointmentTime",
+      "consultation",
       "invoiceStatus",
       "paymentStatus",
       "preferredDate",
@@ -643,6 +644,8 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
       "repairType",
       "status",
       "statusHistory",
+      "timeZone",
+      "visitMode",
     ].sort()
   );
   assert.doesNotMatch(
@@ -1207,10 +1210,10 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
   const consultConfig = {
     quoteId: draft.id,
     serviceType: "Remote assessment",
-    durationMinutes: 30,
-    requiresPayment: true,
+    durationMinutes: 20,
     availability: "Weekdays",
-    scheduledAt: "2090-01-01T12:00:00Z",
+    scheduledLocal: "2090-01-01T12:00",
+    meetingUrl: "https://meet.google.com/abc-defg-hij",
   };
   assert.equal(
     (await call(consultationUrl, "POST", consultConfig)).status,
@@ -1245,34 +1248,129 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
   const paid = await ok(await call(invoiceUrl), 200);
   assert.equal(paid.status, "PAID");
   assert.equal(paid.payments.length, 2);
+  assert.equal((await call(consultationUrl, "POST", consultConfig)).status, 409);
+  assert.equal((await call(consultationUrl, "POST", {
+    ...consultConfig, meetingUrl: "https://meet.google.com/landing",
+  })).status, 400);
+  // Replace the offline fixture in the disposable database with a synthetic
+  // settlement through the same local handler used by verified Stripe events.
+  await prisma.invoicePayment.deleteMany({ where: { invoiceId: paid.id } });
+  await prisma.invoice.update({ where: { id: paid.id }, data: { paidCents: 0, status: "ISSUED" } });
+  const callPayment = await prisma.paymentAttempt.create({ data: {
+    invoiceId: paid.id, requestKey: "consultation-fixture", provider: "STRIPE",
+    cents: 3703, checkoutSessionId: "cs_live_consultationfixture",
+  } });
+  const { settleVerifiedStripeCheckout } = await import("../server/stripe-test-settlement.ts");
+  await settleVerifiedStripeCheckout({
+    eventId: "evt_consultationfixture", kind: "SUCCEEDED", sessionId: callPayment.checkoutSessionId,
+    attemptId: callPayment.id, paymentIntentId: "pi_consultationfixture", cents: callPayment.cents,
+  });
+  assert.equal((await ok(await fetch(track.url), 200)).booking.paymentStatus, "PAID");
   const scheduledConsultation = {
     ...consultConfig,
-    scheduledAt: new Date(Date.now() + 1500).toISOString(),
+    meetingUrl: consultConfig.meetingUrl + "?authuser=1",
   };
-  await ok(await call(consultationUrl, "POST", scheduledConsultation), 201);
-  assert.equal(
-    (await call(consultationUrl, "POST", scheduledConsultation)).status,
-    409
+  const scheduled = await ok(
+    await call(consultationUrl, "POST", scheduledConsultation),
+    201
   );
+  assert.equal(scheduled.durationMinutes, 20);
+  assert.equal(scheduled.meetingUrl, "https://meet.google.com/abc-defg-hij");
+  const rescheduled = await ok(
+    await call(consultationUrl, "POST", {
+      ...scheduledConsultation,
+      scheduledLocal: "2090-01-02T12:00",
+    }),
+    201
+  );
+  assert.notEqual(rescheduled.scheduledAt, scheduled.scheduledAt);
+  const confirmedTrackingResponse = await fetch(track.url);
+  const confirmedTracking = await ok(confirmedTrackingResponse, 200);
+  assert.equal(confirmedTracking.booking.status, "CONFIRMED");
+  assert.equal(confirmedTracking.booking.consultation.meetingUrl, consultConfig.meetingUrl);
+  assert.equal(confirmedTracking.booking.timeZone, "America/Toronto");
+  assert.match(confirmedTrackingResponse.headers.get("cache-control"), /no-store/);
+  assert.match(confirmedTrackingResponse.headers.get("referrer-policy"), /no-referrer/);
+  const visitDate = new Date(Date.now() + 7 * 86400000);
+  while ([0, 6].includes(visitDate.getUTCDay())) visitDate.setUTCDate(visitDate.getUTCDate() + 1);
+  const dateForCall = visitDate.toISOString().slice(0, 10);
+  const visitRequest = (path, body) => fetch(appUrl + path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const visitToken = new URL(track.url).pathname.split("/").pop();
+  const viewCall = { token: visitToken, action: "view", date: dateForCall };
+  const openings = await ok(await visitRequest("/api/openings", {
+    date: dateForCall, remote: true, zone: "America/Vancouver",
+  }), 200);
+  assert.ok(openings.slots.length > 0);
+  const callView = await ok(await visitRequest("/api/visit", viewCall), 200);
+  assert.equal(callView.movable, true);
+  assert.equal(callView.start, rescheduled.scheduledAt);
+  const change = { ...viewCall, action: "move", start: callView.slots[0], previous: callView.start };
+  assert.equal((await ok(await visitRequest("/api/visit", change), 200)).remote, true);
+  assert.equal((await visitRequest("/api/visit", change)).status, 409);
+  assert.equal((await ok(await fetch(track.url), 200)).booking.consultation.scheduledAt, change.start);
+  const remaining = await ok(await visitRequest("/api/openings", {
+    date: dateForCall, remote: true, zone: "America/Vancouver",
+  }), 200);
+  assert.equal(remaining.slots.length, openings.slots.length - 1);
+  const reminders = await prisma.bookingNotice.findMany({
+    where: { bookingId: job.id, status: { startsWith: "REMOTE_REMINDER_" }, state: "queued" },
+  });
+  assert.deepEqual(reminders.map(n => n.appointment), [change.start, change.start]);
+  await prisma.paymentAttempt.update({ where: { id: callPayment.id }, data: { refundedCents: 1 } });
+  assert.equal((await ok(await fetch(track.url), 200)).booking.consultation, null);
+  await prisma.paymentAttempt.update({ where: { id: callPayment.id }, data: { refundedCents: 0 } });
+  if (process.env.FMD_INTAKE_BROWSER === "1") {
+    const { verifyRemoteConsultationBrowser } = await import(
+      "./helpers/remote-consultation-browser.mjs"
+    );
+    await verifyRemoteConsultationBrowser(appUrl, intake.trackingUrl, "scheduled");
+  }
+  if (process.env.FMD_COMMERCIAL_BROWSER === "1") {
+    const { verifyRemoteManagementBrowser } = await import(
+      "./helpers/remote-consultation-browser.mjs"
+    );
+    await verifyRemoteManagementBrowser(appUrl, cookie, job.id);
+  }
+  const imminentStart = new Date(Date.now() + 1500);
+  await prisma.remoteConsultation.update({
+    where: { bookingId: job.id },
+    data: { scheduledAt: imminentStart },
+  });
+  await prisma.booking.update({
+    where: { id: job.id },
+    data: { appointmentTime: imminentStart.toISOString() },
+  });
   assert.equal(
     (
       await call(consultationUrl + "/complete", "POST", {
         outcome: "Too early",
+        customerSummary: "Synthetic summary",
       })
     ).status,
     409
   );
   await new Promise(resolve => setTimeout(resolve, 1600));
+  assert.equal((await ok(await visitRequest("/api/visit", viewCall), 200)).movable, false);
   await ok(
     await call(consultationUrl + "/complete", "POST", {
       outcome: "Private synthetic consultation outcome",
+      customerSummary: "Synthetic customer summary",
     }),
     204
   );
+  if (process.env.FMD_INTAKE_BROWSER === "1") {
+    const { verifyRemoteConsultationBrowser } = await import(
+      "./helpers/remote-consultation-browser.mjs"
+    );
+    await verifyRemoteConsultationBrowser(appUrl, intake.trackingUrl, "completed");
+  }
   assert.equal(
     (
       await call(consultationUrl + "/complete", "POST", {
         outcome: "Duplicate",
+        customerSummary: "Duplicate",
       })
     ).status,
     409
@@ -1281,6 +1379,7 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
     await (await fetch(track.url)).text(),
     /Private synthetic consultation outcome/
   );
+  assert.match(await (await fetch(track.url)).text(), /Synthetic customer summary/);
   const maintenanceTech = await prisma.technician.create({data:{name:"Agreement fixture",phone:"5145550102",email:"agreement-tech@example.invalid",province:"QC",city:"MONTREAL",baseFsa:"H2X",serviceRadiusKm:50,experience:"Maintenance",notes:"",available:true,status:"APPROVED"}});
   await prisma.serviceGrant.create({data:{technicianId:maintenanceTech.id,province:"QC",city:"MONTREAL",category:"MAINTENANCE",evidence:"Synthetic",expiresOn:"2099-01-01",reviewer:"fixture"}});
   await prisma.portalAccount.create({data:{email:maintenanceTech.email,name:maintenanceTech.name,passwordHash:"synthetic-fixture-only",kind:"TECHNICIAN",technicianId:maintenanceTech.id}});

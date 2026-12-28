@@ -1,5 +1,6 @@
 import { businessLine } from "../../../shared/registration";
 import { InvoiceSheet } from "../../../shared/InvoiceSheet";
+import { local as localAppointmentTime, zoneFor } from "@shared/appointment";
 import {Choice,Province} from "@/components/Choices";
 import {DepositPreset,MemberQuote} from "@/components/Plans";
 import {discountedUnit} from "@shared/growth";
@@ -43,6 +44,7 @@ type BookingSummary = Pick<
   | "propertyId"
   | "preferredDate"
   | "appointmentTime"
+  | "timeZone"
 >;
 type QuoteSummary = Pick<
   Quotation,
@@ -74,17 +76,21 @@ type RequestDetail = BookingSummary &
   > & {
     photos: string[];
     consultation: {
+      quoteId: string;
       serviceType: string;
+      availability: string;
       scheduledAt: string;
       durationMinutes: number;
+      meetingUrl: string;
       completedAt: string | null;
       outcome: string;
+      customerSummary: string;
     } | null;
     quotations: {
       id: string;
       description: string;
       totalCents: number;
-      invoice: { id: string; status: string } | null;
+      invoice: { id: string; status: string; verified: boolean } | null;
     }[];
   };
 type Text = (en: string, fr: string) => string;
@@ -643,6 +649,7 @@ export default function Commercial() {
   };
   const p = profile.data,
     b = request.data,
+    paidAssessments = b?.quotations.filter(q => q.invoice?.verified && (!b.consultation || b.consultation.quoteId === q.id)) || [],
     est = quote.data,
     prop = p?.properties.find(x => x.id === context);
   const link = (label: string, ...parts: string[]) => (
@@ -1409,125 +1416,81 @@ export default function Commercial() {
           </>
         )}
         {view === "booking" && b?.visitMode === "REMOTE" && (
-          <section>
+          <section className="cm-video" key={b.id + (b.consultation?.scheduledAt ?? "")}>
+            <div className="cm-video-top">
+            <span><Video aria-hidden size={18}/> Google Meet · 20 min</span>
             <h2>
               {t("Consultation appointment", "Rendez-vous de consultation")}
             </h2>
+            <strong>{b.name} · {b.repairType.replaceAll("-", " ")}</strong>
+            {!b.consultation && <p>{t("Requested time", "Heure souhaitée")} · {b.preferredDate || t("Flexible", "Flexible")} · {b.timeZone || zoneFor("QC")}</p>}
+            </div>
+            {b.status === "CANCELLED" ? <p>{t("Cancelled", "Annulé")}</p> :
+              !paidAssessments.length && <p role="status">{t("Waiting for full Stripe payment. Check the assessment invoice before scheduling.", "Paiement Stripe intégral en attente. Vérifiez la facture de l’évaluation avant de fixer le rendez-vous.")}</p>}
             {b.quotations.map(q => (
-              <p key={q.id}>
+              <p key={q.id} className="cm-receipt">
                 <a href={"#quote/" + q.id}>
                   {q.description} · {money(q.totalCents)}
                 </a>{" "}
                 {q.invoice && (
-                  <a href={"#invoice/" + q.invoice.id}>{q.invoice.status}</a>
+                  <a href={"#invoice/" + q.invoice.id}>{q.invoice.verified ? t("Stripe verified · View receipt", "Paiement Stripe vérifié · Voir le reçu") : t("Check invoice", "Vérifier la facture")}</a>
                 )}
               </p>
             ))}
-            {b.consultation ? (
-              <>
-                <p>
-                  {b.consultation.serviceType} ·{" "}
-                  {new Date(b.consultation.scheduledAt).toLocaleString()} ·{" "}
-                  {b.consultation.durationMinutes} min
-                </p>
-                {b.consultation.completedAt ? (
-                  <p>{b.consultation.outcome}</p>
-                ) : (
-                  <form
-                    onSubmit={event => {
-                      event.preventDefault();
-                      const outcome = new FormData(event.currentTarget).get(
-                        "outcome"
-                      );
-                      void save(() =>
-                        api.post("/bookings/" + id + "/consultation/complete", {
-                          outcome,
-                        })
-                      );
-                    }}
-                  >
-                    <Field
-                      label={t(
-                        "Consultation outcome",
-                        "Résultat de la consultation"
-                      )}
-                    >
-                      <textarea name="outcome" required />
-                    </Field>
-                    <button>
-                      {t("Complete consultation", "Terminer la consultation")}
-                    </button>
-                  </form>
-                )}
-              </>
-            ) : (
-              b.quotations.length > 0 && (
-                <form
-                  onSubmit={event => {
-                    event.preventDefault();
-                    const f = Object.fromEntries(
-                      new FormData(event.currentTarget)
-                    );
-                    void save(() =>
-                      api.post("/bookings/" + id + "/consultation", {
-                        ...f,
-                        durationMinutes: Number(f.durationMinutes),
-                        scheduledAt: new Date(
-                          String(f.scheduledAt)
-                        ).toISOString(),
-                        requiresPayment: f.requiresPayment === "on",
-                      })
-                    );
-                  }}
-                >
-                  <Field label={t("Accepted quotation", "Devis accepté")}>
-                    <select name="quoteId">
-                      {b.quotations.map(q => (
-                        <option key={q.id} value={q.id}>
-                          {q.description}
-                        </option>
-                      ))}
+              {b.consultation && (
+                <div className="cm-callout">
+                  <strong>{b.consultation.serviceType}</strong>
+                  <p>{new Date(b.consultation.scheduledAt).toLocaleString(t("en-CA","fr-CA"), { timeZone: zoneFor("QC", b.timeZone || undefined), month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit", timeZoneName:"short" })}</p>
+                  {!b.consultation.completedAt && b.status === "CONFIRMED" && paidAssessments.length > 0 && <p><a className="cm-join" href={b.consultation.meetingUrl} target="_blank" rel="noreferrer">{t("Open Google Meet", "Ouvrir Google Meet")}</a></p>}
+                  {b.consultation.completedAt && <><p><strong>{t("Private management notes", "Notes internes")}</strong><br />{b.consultation.outcome}</p><p><strong>{t("Customer summary", "Résumé pour le client")}</strong><br />{b.consultation.customerSummary}</p></>}
+                </div>
+              )}
+              {b.consultation && !b.consultation.completedAt && paidAssessments.length > 0 && ["CONFIRMED","IN_PROGRESS"].includes(b.status) && (
+                <details open={Date.parse(b.consultation.scheduledAt) <= Date.now()}>
+                <summary>{t("After the call · Write a summary", "Après l’appel · Rédiger le résumé")}</summary>
+                <form onSubmit={event => {
+                  event.preventDefault();
+                  const f = new FormData(event.currentTarget);
+                  void save(() => api.post("/bookings/" + id + "/consultation/complete", {
+                    outcome: f.get("outcome"), customerSummary: f.get("customerSummary"),
+                  }));
+                }}>
+                  <Field label={t("Private management notes", "Notes internes")}><textarea name="outcome" required maxLength={2000} /></Field>
+                  <Field label={t("Customer-friendly summary (emailed after completion)", "Résumé pour le client (envoyé par courriel après la fin)")}><textarea name="customerSummary" required maxLength={1600} /></Field>
+                  <button>{t("Complete and email summary", "Terminer et envoyer le résumé")}</button>
+                </form>
+                </details>
+              )}
+              {!b.consultation?.completedAt && ["PENDING", "CONFIRMED"].includes(b.status) && paidAssessments.length > 0 && (
+                <form onSubmit={event => {
+                  event.preventDefault();
+                  const f = new FormData(event.currentTarget);
+                  const scheduledLocal = String(f.get("scheduledLocal") || "");
+                  void save(() => api.post("/bookings/" + id + "/consultation", {
+                    quoteId: String(f.get("quoteId")),
+                    serviceType: String(f.get("serviceType")),
+                    availability: String(f.get("availability") || ""),
+                    durationMinutes: 20,
+                    scheduledLocal,
+                    meetingUrl: String(f.get("meetingUrl")),
+                  }));
+                }}>
+                  <Field label={t("Accepted and fully paid assessment", "Évaluation acceptée et payée au complet")}>
+                    <select name="quoteId" defaultValue={b.consultation?.quoteId || paidAssessments[0].id} required>
+                      {paidAssessments.map(q => <option key={q.id} value={q.id}>{q.description} · {money(q.totalCents)}</option>)}
                     </select>
                   </Field>
-                  {[
-                    [
-                      "serviceType",
-                      t("Consultation type", "Type de consultation"),
-                      "text",
-                    ],
-                    [
-                      "availability",
-                      t("Customer availability", "Disponibilité du client"),
-                      "text",
-                    ],
-                    [
-                      "durationMinutes",
-                      t("Duration in minutes", "Durée en minutes"),
-                      "number",
-                    ],
-                    [
-                      "scheduledAt",
-                      t(
-                        "Appointment (local time)",
-                        "Rendez-vous (heure locale)"
-                      ),
-                      "datetime-local",
-                    ],
-                  ].map(([name, label, type]) => (
-                    <Field key={name} label={label}>
-                      <input name={name} type={type} required />
-                    </Field>
-                  ))}
-                  <label>
-                    <input type="checkbox" name="requiresPayment" />
-                    {t("Require settled invoice", "Exiger le paiement complet")}
-                  </label>
-                  <button>
-                    {t("Confirm consultation", "Confirmer la consultation")}
-                  </button>
+                  <Field label={t("Assessment type", "Type d’évaluation")}><input name="serviceType" required maxLength={120} defaultValue={b.consultation?.serviceType || b.repairType} /></Field>
+                  <Field label={t("Customer availability (optional)", "Disponibilités du client (facultatif)")}><input name="availability" maxLength={400} defaultValue={b.consultation?.availability || ""} /></Field>
+                  <Field label={t(`Appointment time in the customer’s time zone (${b.timeZone || zoneFor("QC")})`, `Heure du rendez-vous dans le fuseau du client (${b.timeZone || zoneFor("QC")})`)}>
+                    <input name="scheduledLocal" type="datetime-local" required defaultValue={b.consultation ? localAppointmentTime(new Date(b.consultation.scheduledAt), b.timeZone || zoneFor("QC")) : undefined} />
+                  </Field>
+                  <a href="https://meet.google.com/" target="_blank" rel="noreferrer">{t("Create a new meeting with the company account", "Créer une réunion avec le compte de l’entreprise")} ↗</a>
+                  <Field label={t("Google Meet link", "Lien Google Meet")}><input name="meetingUrl" type="url" required maxLength={500} autoComplete="off" placeholder="https://meet.google.com/abc-defg-hij" defaultValue={b.consultation?.meetingUrl || ""} /></Field>
+                  <p>{t("The customer gets a private booking-page link by email. The Join button appears there only after full payment and confirmation. Do not record the call by default.", "Le client reçoit par courriel un lien privé vers sa réservation. Le bouton Rejoindre apparaît seulement après paiement complet et confirmation. N’enregistrez pas l’appel par défaut.")}</p>
+                  <button>{b.consultation ? t("Save new time and Meet link", "Enregistrer la nouvelle heure et le lien") : t("Confirm paid consultation", "Confirmer la consultation payée")}</button>
                 </form>
-              )
-            )}
+              )}
           </section>
         )}
         {view === "booking" && b && (
@@ -1627,6 +1590,7 @@ export default function Commercial() {
                 void save(() => axios.patch("/api/bookings/" + b.id, fields));
               }}
             >
+              {b.visitMode !== "REMOTE" && <>
               <Field label={t("Booking status", "État de la demande")}>
                 <select name="status" defaultValue={b.status}>
                   {[
@@ -1648,6 +1612,12 @@ export default function Commercial() {
                   defaultValue={b.appointmentTime ?? ""}
                 />
               </Field>
+              </>}
+              {b.visitMode === "REMOTE" && !["COMPLETED", "CANCELLED"].includes(b.status) &&
+                <button type="button" disabled={busy} onClick={() => {
+                  if (window.confirm(t("Cancel this consultation? Review refunds separately.", "Annuler cette consultation ? Vérifiez les remboursements séparément.")))
+                    void save(() => axios.patch("/api/bookings/" + b.id, { status: "CANCELLED", expectedStatus: b.status }));
+                }}>{t("Cancel consultation", "Annuler la consultation")}</button>}
               <Field
                 label={t(
                   "Private service outcome",
