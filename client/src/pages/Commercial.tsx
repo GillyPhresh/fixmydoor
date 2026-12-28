@@ -116,7 +116,7 @@ function useRecord<T>(url: string | null, refresh: number) {
     if (!url) return;
     const ctrl = new AbortController();
     api
-      .get<T>(url, { signal: ctrl.signal })
+      .get<T>(url, { signal: ctrl.signal, timeout:15000 })
       .then(r => set({ key, data: r.data }))
       .catch(() => {
         if (!ctrl.signal.aborted) set({ key, failed: true });
@@ -720,7 +720,7 @@ export default function Commercial() {
         <a href="/admin/recruitment">{t("Technician applications", "Candidatures de techniciens")}</a>
       </nav>
       {error && <p role="alert">{error}</p>}
-      {[rows, request, profile, quote].some(s => s.failed) ? (
+      {[rows, request, profile, quote, overview, agreements, options].some(s => s.failed) ? (
         <p role="alert">
           {t(
             "Unable to load this record.",

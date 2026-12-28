@@ -81,6 +81,8 @@ const links = [
   ["Quote pipeline","/admin?tab=pipeline",FileText],
   ["Work queue","/admin?tab=queue",ClipboardList],
   ["Booking alerts", "/admin/notify", Bell],
+  ["Payment settings","/admin?tab=recovery&settings=1",Receipt],
+  ["Change password","/admin?tab=overview&action=password",KeyRound],
   ["Settings", "/admin?tab=overview", Settings],
 ] as const;
 type Manager = { name: string; title: string };
@@ -208,6 +210,8 @@ function Dashboard({ manager }: { manager: Manager }) {
               ["Invoices", "/admin/commercial#invoices", Receipt],
               ["Visit planner","/admin?tab=visits",Clock],
               ["Work queue", "/admin?tab=queue", ClipboardList],
+              ["Consultations", "/admin/commercial#remote", Video],
+              ["Payment recovery", "/admin?tab=recovery", Receipt],
             ] as const
           ).map(([title, path, Icon]) => (
             <a key={title} href={path}>
@@ -269,6 +273,13 @@ export default function Management({ children }: { children?: ReactNode }) {
     [error, setError] = useState(""),
     [hash, setHash] = useState(location.hash);
   const drawer = useRef<HTMLDialogElement>(null);
+  const [filter,setFilter]=useState("");
+  const [leaving,setLeaving]=useState(false);
+  const rail = useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const current=rail.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if(current && rail.current) rail.current.scrollTop=Math.max(0,current.offsetTop-rail.current.clientHeight/2);
+  },[user,hash]);
   useEffect(() => {
     const update = () => {
       setHash(location.hash);
@@ -340,39 +351,53 @@ export default function Management({ children }: { children?: ReactNode }) {
     );
   const path = location.pathname,
     tab = new URLSearchParams(location.search).get("tab");
+  const params = new URLSearchParams(location.search);
   const url =
     path === "/admin/commercial"
       ? path + (hash.split("/")[0] || "#overview")
+      : tab==="business" && hash==="#Insights" ? "/admin?tab=business#Insights"
+      : tab==="jobs" && params.get("flow")==="REMINDERS" ? "/admin?tab=jobs&flow=REMINDERS"
+      : tab==="recovery" && params.get("settings")==="1" ? "/admin?tab=recovery&settings=1"
+      : tab==="overview" && params.get("action")==="password" ? "/admin?tab=overview&action=password"
       : path + (tab ? "?tab=" + tab : "");
   const items = links.map(([label, href, Icon]) => (
-    <a key={href} href={href} aria-current={url === href ? "page" : undefined}>
+    <a key={href} href={href} aria-current={url === href ? "page" : undefined} onClick={()=>{drawer.current?.close();setFilter("")}}>
       <Icon size={19} />
       {label}
     </a>
   ));
+  const groups: Record<string,string[]> = {
+    Operations:["Home","Requests","Visit planner","Bookings","Dispatch","Consultations","Reminders","Work queue"],
+    "Clients & billing":["Customers","Properties","Quotations","Quote pipeline","Invoices","Payment review","Payment recovery","Benefit requests","Earnings & payouts"],
+    "Team & coverage":["Applications","Service areas","Account review","Portal access"],
+    Communication:["Booking alerts","Service desk","SMS","Opportunities","Reviews"],
+    Business:["Business centre","Executive insights","Service overview","Website"],
+    Settings:["Payment settings","Change password","Settings"],
+  };
+  const sections=Object.entries(groups).flatMap(([heading,names])=>{
+    const entries=names.filter(name=>(heading+" "+name).toLowerCase().includes(filter.trim().toLowerCase()));
+    return entries.length ? [<small key={heading}>{heading}</small>,...entries.map(name=>items[links.findIndex(([label])=>label===name)])] : [];
+  });
   const nav = (
     <>
       <a className="mg-brand" href="/admin">
         <Wordmark />
       </a>
-      <small>Operations</small>
-      {items.slice(0,4)}
-      <small>Clients & billing</small>
-      {items.slice(4,10)}
-      <small>Network</small>
-      {items.slice(10,14)}
-      <small>Communication</small>
-      {items.slice(14,-1)}
-      <small>Settings</small>
-      <a href="/admin?tab=recovery&settings=1"><Receipt size={18} /> Payment settings</a>
-      <a href="/admin?tab=overview&action=password"><KeyRound size={18} /> Change password</a>
-      {items.slice(-1)}
+      <label className="mg-find"><Search size={17}/><input type="search" aria-label="Find a section" placeholder="Find a section" value={filter}
+        onChange={e=>setFilter(e.target.value)} onKeyDown={e=>{
+          if(e.key==="Enter" && filter.trim()) e.currentTarget.closest("nav")?.querySelector<HTMLAnchorElement>("a:not(.mg-brand)")?.click();
+        }}/></label>
+      {sections}
+      {!sections.length&&<p role="status">No matching sections.</p>}
       <button
+        disabled={leaving}
         onClick={async () => {
+          setLeaving(true);
           try {
-            await axios.post("/api/auth/logout");
-            location.assign("/admin");
+            await axios.post("/api/auth/logout",{}, {timeout:12000});
+            location.replace("/admin");
           } catch {
+            setLeaving(false);
             window.alert("Unable to sign out. Please retry.");
           }
         }}
@@ -384,8 +409,8 @@ export default function Management({ children }: { children?: ReactNode }) {
   );
   return (
     <div className="mg">
-      <nav className="mg-rail">{nav}</nav>
-      <dialog ref={drawer}>
+      <nav className="mg-rail" aria-label="Management" ref={rail}>{nav}</nav>
+      <dialog ref={drawer} aria-label="Management menu" onClose={()=>setFilter("")}>
         <button onClick={() => drawer.current?.close()} aria-label="Close menu">
           <X />
         </button>
@@ -406,6 +431,7 @@ export default function Management({ children }: { children?: ReactNode }) {
           <input type="hidden" name="tab" value="jobs" />
           <input
             name="q"
+            defaultValue={params.get("q") || ""}
             placeholder="Search service requests"
             aria-label="Search service requests"
           />
@@ -438,7 +464,7 @@ export default function Management({ children }: { children?: ReactNode }) {
             <Dashboard manager={user} />
           ))}
       </div>
-      <nav className="mg-bottom">
+      <nav className="mg-bottom" aria-label="Quick navigation">
         {items.slice(0, 4)}
         <button onClick={() => drawer.current?.showModal()}>
           <Menu size={19} />

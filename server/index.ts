@@ -1655,8 +1655,21 @@ async function startServer() {
   }
 
   function csvValue(value: unknown) {
-    const safeValue = String(value ?? "").replace(/"/g, '""');
+    const text = String(value ?? "").replace(/"/g, '""');
+    const safeValue = /^\s*[=+@\-＝＋＠－]/u.test(text) || /^[\t\r\n]/.test(text) ? "'" + text : text;
     return `"${safeValue}"`;
+  }
+
+  function requestFilters(search:unknown,status:unknown,workflow:unknown) {
+    if (search !== undefined && (typeof search !== "string" || search.length>100)) return null;
+    if (status && status!=="ALL" && (typeof status!=="string" || !validateBookingStatus(status))) return null;
+    if (typeof workflow!=="string" || !["ALL","TODAY","THIS_WEEK","INTERNATIONAL","URGENT","NEEDS_QUOTE","QUOTED","SCHEDULED","REMINDERS","PAYMENT_PENDING"].includes(workflow)) return null;
+    return {
+      ...(typeof search==="string" && search ? {OR:[
+        {name:{contains:search}}, {email:{contains:search}}, {phone:{contains:search}}, {address:{contains:search}},
+      ]} : {}),
+      ...(typeof status==="string" && status && status!=="ALL"?{status}:{}),
+    };
   }
 
   function normalizeSmsDraft(record: any) {
@@ -2353,20 +2366,8 @@ async function startServer() {
       const pageNum = Math.max(1, parseInt(page as string) || 1);
       const limitNum = Math.min(100, Math.max(1, parseInt(limit as string) || 50));
 
-      let where: any = {};
-
-      if (search && typeof search === "string" && search.length > 0 && search.length <= 100) {
-        where.OR = [
-          { name: { contains: search } },
-          { email: { contains: search } },
-          { phone: { contains: search } },
-          { address: { contains: search } },
-        ];
-      }
-
-      if (status && status !== "ALL" && validateBookingStatus(status)) {
-        where.status = status;
-      }
+      const where = requestFilters(search,status,workflow);
+      if(!where)return res.status(400).json({error:"Invalid booking filter"});
 
       const workflowFilter = typeof workflow === "string" ? workflow : "ALL";
       let bookings: any[] = [];
@@ -2411,11 +2412,17 @@ async function startServer() {
     }
   });
 
-  app.get("/api/bookings/export", requireAuth, async (_req, res) => {
+  app.get("/api/bookings/export", requireAuth, async (req, res) => {
     try {
+      res.setHeader("Cache-Control","private, no-store");
+      const {search,status,workflow="ALL"}=req.query;
+      const where=requestFilters(search,status,workflow);
+      if(!where||typeof workflow!=="string")return res.status(400).json({error:"Invalid booking filter"});
       const bookings = (await prisma.booking.findMany({
+        where,
         orderBy: { createdAt: "desc" },
-      })).map(toBooking);
+      })).map(toBooking).filter(b=>matchesWorkflowFilter(b,workflow));
+      if(workflow==="REMINDERS")bookings.sort((a,b)=>getBookingReminderTime(a)-getBookingReminderTime(b));
 
       const headers = [
         "Booking Code",

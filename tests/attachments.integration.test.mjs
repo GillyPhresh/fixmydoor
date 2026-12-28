@@ -1468,6 +1468,21 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
     completed,
     /PRIVATE JOB|PRIVATE TECH|Assembled|Screws|technicianId|labourMinutes/
   );
+  const exportURL = appUrl+"/api/bookings/export";
+  const download = query => fetch(exportURL+query,{headers:{cookie}});
+  assert.equal((await fetch(exportURL)).status,401);
+  assert.equal((await download("?workflow=INVALID")).status,400);
+  const csvResult=await download("?search=Remote%20fixture");
+  assert.equal(csvResult.status,200);
+  assert.match(csvResult.headers.get("cache-control"), /no-store/);
+  const csvText=await csvResult.text();
+  assert.match(csvText,/Remote fixture/);
+  assert.doesNotMatch(csvText,/Caller Test|Sample enquiry/);
+  assert.doesNotMatch(await (await download("?status=CANCELLED")).text(),/Remote fixture/);
+  if (process.env.FMD_ADMIN_SWEEP === "1") {
+    const { managementSweep } = await import("./helpers/management-sweep.mjs");
+    await managementSweep(appUrl, cookie);
+  }
   if (process.env.FMD_COMMERCIAL_BROWSER === "1") {
     const { verifyCommercialBrowser } = await import(
       "./helpers/commercial-browser.mjs"

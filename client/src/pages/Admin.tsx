@@ -5,7 +5,7 @@ import {preferred as formatPreferredDate, submitted} from "../components/booking
 import { provinces } from "../../../shared/regions";
 import {MobileDock, Wordmark} from "@/components/PublicChrome";
 import Commercial from "./Commercial";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -631,6 +631,24 @@ function getSecurityAuthorizationService(repairType?: string) {
   return "Door unlocking";
 }
 
+function BookingPhoto({photo,index}:{photo:string;index:number}) {
+  const [failed,setFailed]=useState(false);
+  if(failed)return <div role="status" className="grid gap-2 rounded-xl border bg-orange-50 p-4 text-sm">
+    Photo {index+1} unavailable. The file may be missing or your connection may have changed.
+    <Button type="button" variant="outline" onClick={()=>setFailed(false)}>Retry photo {index+1}</Button>
+  </div>;
+  return <a href={photo} target="_blank" rel="noreferrer"
+    className="group overflow-hidden rounded-xl border bg-white shadow-sm"
+    title={`Open customer photo ${index+1}`}>
+    <img src={photo} alt={`Customer uploaded photo ${index+1}`}
+      onError={()=>setFailed(true)} loading={index===0?"eager":"lazy"} decoding="async"
+      className="aspect-[4/3] h-auto w-full object-cover transition duration-200 group-hover:scale-105"/>
+    <span className="flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-bold text-secondary">
+      <ImageIcon className="h-3.5 w-3.5" /> Open full photo
+    </span>
+  </a>;
+}
+
 export default function Admin() {
   const query = new URLSearchParams(location.search);
   const authenticated = true;
@@ -764,7 +782,7 @@ export default function Admin() {
         }, 250);
       }
     }
-  }, [authenticated, adminNotificationSupported, activeMobileSection]);
+  }, [authenticated, activeMobileSection]);
 
   useEffect(() => {
     window.localStorage.setItem(SECURITY_AUTH_DRAFT_KEY, JSON.stringify(securityAuthorizationDraft));
@@ -781,9 +799,10 @@ export default function Admin() {
   }, [search]);
 
   useEffect(() => {
-    if (authenticated && activeMobileSection === "jobs" && debouncedSearch !== undefined) {
+    if (authenticated && (activeMobileSection === "jobs" || activeMobileSection === "sms") && debouncedSearch !== undefined) {
       fetchBookings();
     }
+    return () => bookingRequest.current?.abort();
   }, [authenticated, activeMobileSection, debouncedSearch, statusFilter, workflowFilter, currentPage]);
 
   useEffect(() => {
@@ -795,14 +814,19 @@ export default function Admin() {
 
   const fetchStats = async () => {
     try {
-      const response = await axios.get("/api/stats");
+      const response = await axios.get("/api/stats", {timeout:12000});
       setStats(response.data);
     } catch (err) {
       console.error("Failed to fetch stats:", err);
+      return false;
     }
   };
 
+  const bookingRequest = useRef<AbortController | null>(null);
   const fetchBookings = async () => {
+    bookingRequest.current?.abort();
+    const request = new AbortController();
+    bookingRequest.current = request;
     setLoading(true);
     setError(null);
     try {
@@ -813,11 +837,13 @@ export default function Admin() {
       params.append("page", currentPage.toString());
       params.append("limit", "20");
 
-      const response = await axios.get(`/api/bookings?${params.toString()}`);
+      const response = await axios.get(`/api/bookings?${params.toString()}`, {signal:request.signal, timeout:15000});
+      if (request.signal.aborted) return false;
       setBookings(response.data.bookings);
       setTotalPages(response.data.pagination.pages || 1);
       setError(null);
     } catch (err: any) {
+      if (request.signal.aborted) return false;
       if (err?.response?.status === 401) {
         location.reload();
         setBookings([]);
@@ -828,24 +854,25 @@ export default function Admin() {
         setError("Failed to load bookings");
         console.error("Error fetching bookings:", err);
       }
+      return false;
     } finally {
-      setLoading(false);
+      if (bookingRequest.current === request) setLoading(false);
     }
   };
 
   const refreshDashboard = async () => {
     setDashboardRefreshing(true);
     try {
-      await Promise.all([
-        fetchStats(),
-        fetchBookings(),
-        fetchReviews(),
-        fetchContentItems(),
-        fetchEmailStatus(),
-        fetchPushNotifications(),
-        fetchSmsDrafts(),
-      ]);
-      toast.success("Admin dashboard refreshed");
+      const results = await Promise.all(
+        activeMobileSection === "jobs" ? [fetchStats(),fetchBookings()] :
+        activeMobileSection === "sms" ? [fetchBookings(),fetchSmsDrafts()] :
+        activeMobileSection === "reviews" ? [fetchReviews()] :
+        activeMobileSection === "content" ? [fetchContentItems()] :
+        activeMobileSection === "alerts" ? [fetchPushNotifications()] :
+        [fetchContentItems(),fetchEmailStatus()]
+      );
+      if (results.some(result => result === false)) toast.error("Couldn’t refresh this section. Please try again.");
+      else toast.success("Section refreshed");
     } catch {
       toast.error("Some dashboard data could not refresh");
     } finally {
@@ -868,19 +895,21 @@ export default function Admin() {
 
   const fetchReviews = async () => {
     try {
-      const response = await axios.get("/api/admin/reviews?limit=100");
+      const response = await axios.get("/api/admin/reviews?limit=100", {timeout:15000});
       setReviews(response.data.reviews || []);
     } catch (err) {
       console.error("Failed to fetch reviews:", err);
+      return false;
     }
   };
 
   const fetchContentItems = async () => {
     try {
-      const response = await axios.get("/api/admin/content");
+      const response = await axios.get("/api/admin/content", {timeout:15000});
       setContentItems(response.data.items || []);
     } catch (err) {
       console.error("Failed to fetch content items:", err);
+      return false;
     }
   };
 
@@ -898,6 +927,7 @@ export default function Admin() {
         const code=(err as any)?.response?.status;
         toast.error(code===401?"Sign in again to check email.":code===429?"Too many checks. Wait a minute and retry.":"Email check unavailable. Check your connection and retry.");
       }
+      return false;
     } finally {
       setEmailStatusLoading(false);
     }
@@ -912,7 +942,7 @@ export default function Admin() {
         visitorSubscriberCount: number;
         adminSubscriberCount: number;
         notifications: PushNotificationLogEntry[];
-      }>("/api/admin/notifications");
+      }>("/api/admin/notifications", {timeout:15000});
       setPushAvailable(response.data.enabled === true);
       setPushSubscriberCount(response.data.subscriberCount || 0);
       setVisitorSubscriberCount(response.data.visitorSubscriberCount || 0);
@@ -926,6 +956,7 @@ export default function Admin() {
       if (showToast) {
         toast.error("Unable to refresh notifications");
       }
+      return false;
     } finally {
       setPushRefreshLoading(false);
     }
@@ -1041,7 +1072,7 @@ export default function Admin() {
   const fetchSmsDrafts = async (showToast = false) => {
     setSmsDraftLoading(true);
     try {
-      const response = await axios.get<{ drafts: SmsDraft[] }>("/api/admin/sms-drafts");
+      const response = await axios.get<{ drafts: SmsDraft[] }>("/api/admin/sms-drafts",{timeout:15000});
       setSmsDrafts(response.data.drafts || []);
       if (showToast) {
         toast.success("Saved SMS messages refreshed");
@@ -1051,6 +1082,7 @@ export default function Admin() {
       if (showToast) {
         toast.error("Unable to refresh saved SMS messages");
       }
+      return false;
     } finally {
       setSmsDraftLoading(false);
     }
@@ -1713,8 +1745,27 @@ export default function Admin() {
     }
   };
 
-  const exportBookings = () => {
-    window.open("/api/bookings/export", "_blank");
+  const [exporting,setExporting]=useState(false);
+  const exportBookings = async () => {
+    if(exporting)return;
+    setExporting(true);
+    try {
+      const response=await axios.get("/api/bookings/export",{
+        params:{search:debouncedSearch,status:statusFilter,workflow:workflowFilter},
+        responseType:"blob",timeout:30000,
+      });
+      if(!response.data.type.startsWith("text/csv"))throw Error("Invalid response");
+      const link=document.createElement("a");
+      link.href=URL.createObjectURL(response.data);
+      link.download="fixmydoor-bookings.csv";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      toast.success("CSV download started");
+    }catch{
+      toast.error("Unable to download requests. Check your connection and try again.");
+    }finally{setExporting(false)}
   };
 
   const sendTestEmail = async () => {
@@ -2646,7 +2697,10 @@ export default function Admin() {
                 <img src="/icons/fixmydoor-app-96.png" alt="FixMyDoor search logo" className="h-7 w-7 object-contain" />
               </span>
               <Input
-                placeholder="Search by name, email, phone, or address..."
+                type="search"
+                aria-label="Find requests by name, email, phone or address"
+                maxLength={100}
+                placeholder="Name, email, phone or address"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-12 rounded-full border-primary/20 bg-white pl-14 shadow-sm focus-visible:ring-primary/35"
@@ -2672,9 +2726,9 @@ export default function Admin() {
               ))}
             </SelectContent>
           </Select>
-          <Button type="button" variant="outline" onClick={exportBookings} className="h-11 bg-white lg:w-auto">
+          <Button type="button" variant="outline" disabled={loading||exporting||search!==debouncedSearch||!bookings.length} onClick={exportBookings} className="h-11 bg-white lg:w-auto">
             <Download className="mr-2 h-4 w-4" />
-            Export CSV
+            {exporting?"Preparing CSV…":search||statusFilter!=="ALL"||workflowFilter!=="ALL"?"Export filtered CSV":"Export CSV"}
           </Button>
         </div>
 
@@ -2891,26 +2945,7 @@ export default function Admin() {
                                 </div>
                                 <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                   {booking.photos.map((photo, index) => (
-                                    <a
-                                      key={`${booking.id}-mobile-photo-${index}`}
-                                      href={photo}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="group overflow-hidden rounded-xl border bg-white shadow-sm"
-                                      title={`Open customer photo ${index + 1}`}
-                                    >
-                                      <img
-                                        src={photo}
-                                        alt={`Customer uploaded photo ${index + 1}`}
-                                        loading={index === 0 ? "eager" : "lazy"}
-                                        decoding="async"
-                                        className="aspect-[4/3] h-auto w-full object-cover transition duration-200 group-hover:scale-105"
-                                      />
-                                      <span className="flex items-center justify-center gap-1 px-2 py-1 text-[0.65rem] font-bold text-secondary">
-                                        <ImageIcon className="h-3 w-3" />
-                                        Open photo
-                                      </span>
-                                    </a>
+                                    <BookingPhoto key={photo} photo={photo} index={index} />
                                   ))}
                                 </div>
                               </div>
@@ -3376,26 +3411,7 @@ export default function Admin() {
                                       </div>
                                       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                         {selectedBooking.photos.map((photo, index) => (
-                                          <a
-                                            key={`${selectedBooking.id}-photo-${index}`}
-                                            href={photo}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="group overflow-hidden rounded-xl border bg-white shadow-sm"
-                                            title={`Open customer photo ${index + 1}`}
-                                          >
-                                            <img
-                                              src={photo}
-                                              alt={`Customer uploaded photo ${index + 1}`}
-                                              loading={index === 0 ? "eager" : "lazy"}
-                                              decoding="async"
-                                              className="aspect-[4/3] h-auto w-full object-cover transition duration-200 group-hover:scale-105"
-                                            />
-                                            <span className="flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-bold text-secondary">
-                                              <ImageIcon className="h-3.5 w-3.5" />
-                                              Open full photo
-                                            </span>
-                                          </a>
+                                          <BookingPhoto key={photo} photo={photo} index={index} />
                                         ))}
                                       </div>
                                     </div>

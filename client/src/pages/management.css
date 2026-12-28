@@ -93,6 +93,17 @@
   width: min(320px, 91vw);
   overflow-y: auto;
 }
+.mg dialog[open] { overscroll-behavior: contain; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.mg .mg-find {
+  display:flex; align-items:center; gap:8px; position:sticky; top:0; z-index:2;
+  padding:8px 10px; margin:10px 0; background:#fff9f1; color:#542707;
+  border-radius:10px; box-shadow:0 0 0 4px #532b14;
+}
+.mg .mg-find input { width:100%; min-width:0; font-size:16px; height:28px; background:transparent; color:#321808; border:0; }
+.mg .mg-find input::placeholder {color:#73503e}
+.mg .mg-find:focus-within {outline:3px solid #ffbd6a}
+.mg :is(.mg-rail,dialog) a {scroll-margin-top:55px}
+.mg :is(.mg-rail,dialog) a:focus-visible {outline:2px solid #ffdca9;outline-offset:-2px}
 .mg dialog::backdrop {
   background: #23130488;
 }
@@ -498,7 +509,7 @@
     grid-template-columns: repeat(3, 1fr);
   }
   .mg-actions > div {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
   .mg-lists {
     grid-template-columns: 1.35fr 1fr;
