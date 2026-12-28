@@ -15,6 +15,7 @@ import { areas } from "@shared/service-divisions";
 import { Instagram } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
 import { jurisdictionNames, provinces } from "../../../shared/regions";
+import GoogleReviews from "@/components/GoogleReviews";
 import {useDesignLanguage} from "@/components/language";
 import { PublicHeader, PublicFooter, scene } from "@/components/PublicChrome";
 import ServiceHero from "@/components/ServiceHero";
@@ -72,7 +73,6 @@ import { formatPhoneForCountry, getPhoneCountryMeta, getPhonePlaceholder } from 
 import { normalizeSeoPath, seoRouteAliases, serviceSeoPages } from "@shared/seo";
 import {
   customerPaths,
-  customerReviews,
   doorProducts,
   featuredService,
   featuredServiceCollage,
@@ -144,7 +144,6 @@ const YELLOWPAGES_REVIEW_SCRIPT_SRC = "https://netsync.yellowpages.ca/widgets-as
 const YELLOWPAGES_REVIEW_KEY = "SCJnqHOI4KiGuuW2pla2nj9B9bDxhs";
 const YELLOWPAGES_LOCATION_ID = "6286613";
 const YELLOWPAGES_PROFILE_URL = "https://www.yellowpages.ca/bus/Quebec/Montreal/FixMyDoor-Services/105313756.html";
-const GOOGLE_REVIEW_URL = "https://g.page/r/CeZinY_kV0VcEAE/review";
 const NOTIFICATION_CHOICE_KEY = "fixmydoor-push-choice-v1";
 const NOTIFICATION_REMINDER_KEY = "fixmydoor-push-reminder-v1";
 const NOTIFICATION_REMINDER_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -1225,15 +1224,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
 
   const footerServices = services.filter((service) => service.showInFooter);
   const bookingServices = services.filter((service) => service.showInBooking);
-  const displayReviews = reviews.length > 0 ? reviews : customerReviews.map((review, index) => ({
-    id: `default-${index}`,
-    name: review.name,
-    location: review.location,
-    rating: 5,
-    quote: review.quote,
-    createdAt: "",
-  }));
-  const featuredReviews = displayReviews.slice(0, 3);
+  const featuredReviews = reviews.slice(0, 3);
   const dynamicItems = (category: ContentItem["category"]) =>
     contentItems
       .filter((item) => item.category === category && item.active)
@@ -3502,25 +3493,14 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
 
       <section id="testimonials" className="bg-gradient-to-b from-background to-white py-8 md:py-12">
         <div className="container max-w-[1180px]">
-          <div className="mb-6 flex flex-col gap-3 text-center md:flex-row md:items-end md:justify-between md:text-left">
+          <GoogleReviews />
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.34em] text-primary">Client Reviews</p>
-              <h2 className="mt-3 font-display text-3xl font-bold text-secondary md:text-4xl">What customers have said</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground/70">
-                After a job, customers can leave an honest Google review or share feedback here so others know what to expect.
-              </p>
+              <h2 className="font-display text-2xl font-bold">{local("Customer feedback","Témoignages de la clientèle")}</h2>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:justify-center md:justify-end">
-              <a
-                href={GOOGLE_REVIEW_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center rounded-2xl bg-secondary px-5 py-2.5 text-sm font-bold text-white shadow-[0_12px_28px_rgba(47,36,28,0.14)] transition hover:-translate-y-0.5 hover:bg-secondary/90"
-              >
-                Review on Google
-              </a>
+            <div>
               <button type="button" onClick={openReviewForm} className="inline-flex items-center justify-center rounded-2xl border border-primary/20 bg-white px-5 py-2.5 text-sm font-bold text-secondary shadow-[0_12px_28px_rgba(47,36,28,0.08)] transition hover:-translate-y-0.5 hover:border-primary hover:text-primary">
-                Website Review
+                {local("Leave feedback here","Donner votre avis ici")}
               </button>
             </div>
           </div>

@@ -274,6 +274,7 @@ export function PublicFooter() {
             {local("Account sign in", "Espace client")}
           </a>
           <a href="/portal/register">{local("Create a customer account", "Créer un compte client")}</a>
+          <a href="/#google-reviews">{local("Google reviews", "Avis Google")}</a>
           <a href="/faq">FAQ</a>
         </section>
         <section>

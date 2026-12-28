@@ -1,0 +1,18 @@
+.fmd-reviews{margin:32px auto;scroll-margin-top:110px;color:#361f12}
+.fmd-reviews .gr-intro{display:grid;align-items:center;gap:20px;padding:clamp(20px,3vw,42px);border:1px solid #ebd2bb;border-radius:22px;background:linear-gradient(120deg,#fffaf4,#ffedd9)}
+.fmd-reviews .gr-label,.gr-rating{display:flex;align-items:center;gap:8px;color:#a33b0c}
+.gr-label{font-weight:750;letter-spacing:.07em;text-transform:uppercase;font-size:13px}
+.fmd-reviews h2{font-size:clamp(24px,3vw,36px);font-weight:800;line-height:1.15;letter-spacing:-.035em;margin:12px 0}
+.fmd-reviews p{font-size:16px;line-height:1.55;color:#634535;margin:0}
+.gr-actions{display:grid;gap:10px}
+.fmd-reviews .gr-actions a,.fmd-reviews button{display:flex;align-items:center;justify-content:center;gap:7px;text-align:center;line-height:1.35;min-height:48px;padding:10px 12px;border-radius:12px;font-size:15px;font-weight:700;color:#622808;background:white;border:1px solid #dba987;text-decoration:none}
+.gr-actions svg{flex-shrink:0}
+.fmd-reviews .gr-actions a:first-child{background:#b73505;color:white;border-color:transparent}
+.fmd-reviews .gr-actions a:hover,.fmd-reviews button:hover{background:#552609;color:white}
+.gr-grid{display:grid;gap:14px;margin-top:16px}
+.gr-grid article{padding:22px;border:1px solid #ebd2bb;border-radius:18px;background:white;overflow-wrap:anywhere;min-width:0}
+.gr-grid .gr-rating{gap:3px;color:#ac5000;margin-bottom:12px}
+.gr-grid small{display:block;margin:3px 0 10px;color:#6f5341}
+.gr-grid p{white-space:pre-line}
+.fmd-reviews button{margin:16px auto;cursor:pointer}
+@media(min-width:760px){.fmd-reviews .gr-intro{grid-template-columns:1fr 285px}.gr-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

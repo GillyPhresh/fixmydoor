@@ -1496,6 +1496,10 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
   assert.match(csvText,/Remote fixture/);
   assert.doesNotMatch(csvText,/Caller Test|Sample enquiry/);
   assert.doesNotMatch(await (await download("?status=CANCELLED")).text(),/Remote fixture/);
+  if(process.env.FMD_REVIEW_BROWSER==="1"){
+    const {checkReviews}=await import("./helpers/review-browser.mjs");
+    await checkReviews(appUrl);
+  }
   if(process.env.FMD_PUSH_BROWSER==="1"){
     const {checkTaps}=await import("./helpers/push-browser.mjs");
     await checkTaps(appUrl,cookie,savedCall.id,paid.id);

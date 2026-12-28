@@ -24,6 +24,7 @@ import {
   sceneAlt,
   scene,
 } from "@/components/PublicChrome";
+import GoogleReviews from "@/components/GoogleReviews";
 import { useDesignLanguage } from "@/components/language";
 
 export const publicServices = [
@@ -290,6 +291,7 @@ export default function CanadianHome() {
           </div>
           <a href="/coverage" className="country-link" aria-label={local("Check Canadian coverage","Vérifier la couverture au Canada")}><img alt="" width="310" height="186" src="/brand-scenes/canada.svg" loading="lazy"/></a>
         </section>
+        <div className="fd-bound"><GoogleReviews includeLocal /></div>
         <section className="fd-trust-strip fd-bound" aria-label={local("Why choose FixMyDoor", "Pourquoi choisir FixMyDoor")}>
           <div>
             <ShieldCheck aria-hidden="true" />

@@ -50,7 +50,7 @@ const CompanyPage = lazy(() => import("./pages/CompanyPage"));
 function HomeRoute() {
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
   const params = new URLSearchParams(window.location.search);
-  return hash || ["book", "service", "repairType"].some(key => params.has(key)) ? <Home /> : <CanadianHome />;
+  return (hash && hash !== "#google-reviews") || ["book", "service", "repairType"].some(key => params.has(key)) ? <Home /> : <CanadianHome />;
 }
 
 function AdminRoute() {

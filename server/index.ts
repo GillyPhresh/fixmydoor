@@ -46,6 +46,8 @@ import { findAdminByUsername, managers, verifyPassword, hashPassword } from "./a
 import { emailService, getPublicBaseUrl } from "./email";
 import { parseCadAmount, registerStripeAdminRoutes, registerStripeWebhook } from "./stripe-payments";
 import type { Booking, BookingStatusHistoryEntry, BookingUpdateRequest } from "@shared/types";
+import { GOOGLE_REVIEW_URL } from "@shared/google-reviews";
+import { reviewFeed } from "./google-reviews";
 import { formatBookingDisplayId } from "@shared/booking-code";
 import { serviceCatalog } from "@shared/services";
 import { ghanaBranchSeoPage, normalizeSeoPath, resolveSeoPage, seoRouteAliases, serviceSeoPages, sitemapRoutes } from "@shared/seo";
@@ -1700,10 +1702,10 @@ async function startServer() {
 
     return [
       `Hi, thank you for choosing FixMyDoor Services for your ${jobLabel}.`,
-      "If you were happy with the work, please leave us an honest Google review. Your feedback helps other customers across Canada find reliable door, lock, furniture, and hardware help.",
+      "Please share your experience in an honest Google review. Your feedback helps other customers across Canada find reliable door, lock, furniture, and hardware help.",
       "",
       "Review link:",
-      "https://g.page/r/CeZinY_kV0VcEAE/review",
+      GOOGLE_REVIEW_URL,
       "",
       "Thank you,",
       "FixMyDoor Services",
@@ -2133,7 +2135,7 @@ async function startServer() {
     try {
       res.set("Cache-Control", "no-store");
       const limit = Math.min(30, Math.max(1, parseInt(req.query.limit as string, 10) || 12));
-      const reviews = await listReviews(limit);
+      const reviews = (await listReviews(limit)).map(({ adminNotes, ...publicReview }) => publicReview);
       return res.json({ reviews });
     } catch (error) {
       console.error("Review load error:", error);
@@ -2974,9 +2976,19 @@ async function startServer() {
     res.type("text/plain").send(renderSecurityTxt());
   });
 
+  const googleReviews = reviewFeed();
+  app.get("/api/google-reviews", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const cursor = req.query.cursor;
+    if (cursor !== undefined && typeof cursor !== "string") return res.sendStatus(400);
+    const result = await googleReviews(cursor);
+    if (!result) return res.status(204).end();
+    return res.json(result);
+  });
+
   app.get(["/review", "/google-review"], (_req, res) => {
     res.setHeader("Cache-Control", isProduction ? "public, max-age=3600" : "no-cache");
-    return res.redirect(301, "https://g.page/r/CeZinY_kV0VcEAE/review");
+    return res.redirect(301, GOOGLE_REVIEW_URL);
   });
 
   app.get(Object.keys(seoRouteAliases), (req, res) => {
