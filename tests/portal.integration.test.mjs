@@ -1344,6 +1344,10 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal((await bank()).status,409);
     assert.equal((await bank(6400,"DEMO-000001",false)).status,401);
     const release=(token=row.token)=>call(path+"/approval",{method:"POST",staff:true,body:{id:j.id,token,confirmed:true}});
+    const transfer=staff=>call(path+"/transfer",{method:"POST",staff,body:{id:j.id,token:row.token,cents:6400,confirmed:true,code:"123456"}});
+    assert.equal((await transfer(false)).status,401);
+    assert.equal((await transfer(true)).status,503);
+    assert.equal((await read()).payoutApproved,false);
     assert.equal((await release("0".repeat(64))).status,409);
     assert.equal((await release()).status,204);
     assert.equal((await release()).status,409);
@@ -1351,6 +1355,11 @@ test("customer, organization, technician, AI and membership portal workflows enf
     const {technicianStatement}=await import("../server/earnings.ts");
     assert.equal((await technicianStatement(technicianA.id))[0].approved.technician,6400);
     assert.equal((await technicianStatement(technicianB.id)).length,0);
+    const reservation="stripe-request-"+j.id;
+    await prisma.auditEvent.create({data:{id:reservation,actorId:"staff",actorType:"ADMIN",entityType:"StripeTransferRequest",entityId:j.id,action:"TRANSFER_RESERVED",metadata:"{}"}});
+    assert.equal((await read()).transferPending,true);
+    assert.equal((await bank()).status,409);
+    await prisma.auditEvent.delete({where:{id:reservation}});
     assert.equal((await bank(6401)).status,409);
     assert.equal((await bank(6400,"abc")).status,400);
     assert.equal((await bank()).status,204);

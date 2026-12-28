@@ -21,8 +21,10 @@ export type Entry = {
   completedOn?: string | null;
   cap?: number;
   completionEmailState?: string;
+  transferPending?: boolean;
 };
 export function stage(r: Entry) {
+  if (r.transferPending) return "pending";
   if (r.review) return "review";
   if (r.completionEmailState && r.completionEmailState !== "confirmed") return "email";
   if (!r.approved && !r.cap) return "review";
@@ -54,6 +56,7 @@ export function Statement<R extends Entry>({
     all: t("All stages", "Toutes les étapes"),
     ...(actions ? { split: t("Set commission", "Fixer la commission") } : {}),
     approval: t("Awaiting payout approval", "Versement à autoriser"),
+    pending: t("Stripe transfer under review", "Transfert Stripe à vérifier"),
     ready: t("Approved for payout", "Versement autorisé"),
     bank: t("Bank transfer recorded", "Virement bancaire enregistré"),
     stripe: t("Stripe transfer verified", "Transfert Stripe vérifié"),

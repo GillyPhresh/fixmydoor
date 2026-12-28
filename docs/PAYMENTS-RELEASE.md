@@ -13,7 +13,7 @@ Open /admin?tab=business#Money as CEO or CTO. Edit membership prices in CAD. Bot
 
 Members get priority subject to availability. Staff must apply the displayed savings once to eligible original labour before issuing the quote. No stacking. Price visits, parts and applicable tax separately. Review repeated use, service costs and actual fees monthly. At 2.9% + $0.30 domestic card processing plus 0.7% pay-as-you-go Billing the monthly amounts retain approximately $18.97, $38.25, $76.81 and $144.29 before tax effects, other fees, member savings and operating costs. These estimates cannot guarantee margin. Compare https://stripe.com/en-ca/pricing and Canadian offers at https://oddjob.ca/oddjob-membership/ and https://www.mrhandymancanada.com/pricing-plans/list.
 
-Choose deposits on the quote. Review custom amounts before sending. Use itemized labour for earnings, exclude materials and tax, verify collection and refunds before approval. Review old non-itemized records manually. Reconcile refund events in the Stripe dashboard against the audit log. Membership collections are gross, including tax, before refunds. No automatic technician transfers.
+Choose deposits on the quote. Review custom amounts before sending. Use itemized labour for earnings, exclude materials and tax, verify collection and refunds before approval. Review old non-itemized records manually. Reconcile refund events in the Stripe dashboard against the audit log. Membership collections are gross, including tax, before refunds. A separate approval can initiate a Stripe transfer only after setup. See [Technician transfers](TECHNICIAN-TRANSFERS.md).
 
 ## Stripe setup for the account ending 6HhB
 

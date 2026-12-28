@@ -40,5 +40,20 @@ try{
   await page.screenshot({path:resolve(dir,"payments-"+width+".png"),fullPage:true});
   console.log("Layout passed",width);
  }
+ await page.route("**/api/admin/earnings",route=>route.fulfill({json:[{
+   id:"fixture",token:"a".repeat(64),invoiceId:"inv",name:"Demo Technician",job:"DEMO-42",invoice:"INV-42",
+   approvedOn:"2026-12-01T12:00:00Z",cap:10000,commission:20,approved:{labour:10000,percent:20,fee:2000,technician:8000},
+   canTransfer:true,completionEmailState:"confirmed",review:false,payoutApproved:false,reconciled:false
+ }]}));
+ await page.reload();
+ const summary=page.locator("summary").filter({hasText:"Pay through Stripe"});
+ await summary.click({timeout:12000});
+ const details=summary.locator("..");
+ for(const width of [390,1366]){
+   await page.setViewportSize({width,height:900});
+   await details.scrollIntoViewIfNeeded();
+   assert(await details.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   await details.screenshot({path:resolve(dir,"transfer-"+width+".png")});
+ }
  assert.deepEqual(errors,[]);
 }finally{await browser?.close();service.close()}

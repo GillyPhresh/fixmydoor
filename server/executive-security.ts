@@ -61,9 +61,9 @@ function match(secret: string, code: string) {
       )
     : undefined;
 }
-export async function secondFactor(id: string, input: unknown) {
+export async function secondFactor(id: string, input: unknown, required = false) {
   const row = await factor(id);
-  if (!row) return true;
+  if (!row) return !required;
   const code = typeof input === "string" ? input.trim() : "";
   const { encrypted, recovery } = JSON.parse(row.metadata);
   const backup = recovery.includes(digest(code));

@@ -3,6 +3,7 @@ import {prisma} from "./prisma";
 import {z} from "zod";
 import {stripe,billingConfig} from "./memberships";
 import {liveStripe} from "./stripe-test-config";
+import {transferKey} from "./technician-transfer";
 import {connectKey,inspectPlatform} from "./connect";
 import {policy,settings} from "./benefits";
 
@@ -44,7 +45,7 @@ export function registerReceipts(app:Express,auth:RequestHandler){
  app.get(path,auth,async(_,res,next)=>{
    try{
     const {missing,...summary}=await receipts();
-    res.set("Cache-Control","no-store").json({rules:await policy(prisma),summary,connect:!!connectKey()});
+    res.set("Cache-Control","no-store").json({rules:await policy(prisma),summary,connect:!!connectKey(),transfers:!!transferKey()});
    }catch(e){next(e)}
  });
  app.post(path,auth,async(req,res,next)=>{

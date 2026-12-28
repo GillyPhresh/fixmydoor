@@ -40,8 +40,8 @@ export default function Payouts() {
       <BenefitPanel fr={language==="fr"} reload={reload} rev={rev} />
       <p>
         {t(
-          "Completed jobs with paid CAD invoices. Approval and record keeping never send money.",
-          "Travaux terminés avec factures payées en CAD. Les autorisations et les inscriptions ne transfèrent aucun fonds."
+          "Only “Approve and transfer” sends funds to a technician’s Stripe balance. Bank deposits follow Stripe’s payout schedule.",
+          "Seul « Autoriser et transférer » envoie les fonds au solde Stripe du technicien. Le dépôt bancaire suit le calendrier de Stripe."
         )}
       </p>
       {error ? (
@@ -74,10 +74,10 @@ function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
     [rate, setRate] = useState(String(r.commission)),
     [busy, lock] = useState(false),
     [error, fail] = useState(false),
-    [stripe, method] = useState(false);
+    [stripe, method] = useState(!!r.transferPending);
   const state = stage(r),
     split = state === "split",
-    ready = state === "ready";
+    ready = state === "ready" || (state === "pending" && !!r.approved && r.payoutApproved);
   const labour = Math.round(Number(amount.replace(",", ".")) * 100),
     percent = Number(rate),
     fee = Math.round((labour * percent) / 100);
@@ -102,6 +102,31 @@ function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
           )}
         </b>
       )}
+      {r.transferPending && <p role="alert">{t("Do not pay again. Check Stripe and verify the existing transfer below. If none appears, contact Stripe before taking further action.","Ne payez pas de nouveau. Vérifiez le transfert existant ci-dessous. Si aucun transfert ne s’affiche, contactez Stripe.")}</p>}
+      {r.canTransfer && state==="approval" && <details className="my-3 rounded-xl border p-3">
+        <summary>{t("Pay through Stripe","Payer avec Stripe")} · {cad(r.approved!.technician)}</summary>
+        <p>{t("This moves money immediately. Confirm the technician, job and amount. Check that no other payment was made.","Ce transfert envoie les fonds immédiatement. Vérifiez le technicien, le travail et le montant. Assurez-vous qu’aucun autre paiement n’a été fait.")}</p>
+        <form onSubmit={async e=>{
+          e.preventDefault();
+          if(busy)return;
+          const code=String(new FormData(e.currentTarget).get("code"));
+          const cents=r.approved!.technician;
+          if(!window.confirm(t("Transfer now to ","Transférer maintenant à ")+r.name+" · "+r.job+" · "+cad(cents)+"?"))return;
+          lock(true);
+          try{
+            await axios.post(url+"/transfer",{id:r.id,token:r.token,cents,code,confirmed:true});
+            reload();
+          }catch(e){
+            window.alert(axios.isAxiosError(e)&&e.response?.status===403?t("Enable two-step login and enter a fresh authenticator code.","Activez la validation en deux étapes et saisissez un nouveau code."):t("Transfer unconfirmed. Check Stripe and refresh before taking any further action.","Transfert non confirmé. Vérifiez Stripe et actualisez la page avant de continuer."));
+            reload();
+          }
+        }}>
+          <label>{t("Authenticator code","Code d’authentification")}
+            <input name="code" type="password" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}"/>
+          </label>
+          <button disabled={busy}>{t("Approve and transfer","Autoriser et transférer")} · {cad(r.approved!.technician)}</button>
+        </form>
+      </details>}
       {(split || ready || state === "approval") && (
         <form
           onSubmit={async e => {
@@ -184,6 +209,7 @@ function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
                 <label>
                   {t("Transfer method", "Mode de transfert")}
                   <select
+                    disabled={!!r.transferPending}
                     value={stripe ? "stripe" : "bank"}
                     onChange={e => method(e.target.value === "stripe")}
                   >
@@ -243,7 +269,7 @@ function Action({ row: r, reload }: { row: EarningsRow; reload: () => void }) {
               : split
                 ? t("Approve split", "Approuver la répartition")
                 : !ready
-                  ? t("Authorize payout", "Autoriser le versement")
+                  ? t("Approve manual payout only", "Autoriser le versement manuel seulement")
                   : stripe
                     ? t(
                         "Verify Stripe transfer",

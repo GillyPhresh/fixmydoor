@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import axios from "axios";
 type Rules={revision:string;commission:number;credit:number;limit:number};
-type Report={rules:Rules;connect:boolean;summary:{gross:number;refunds:number;net:number;processing:number;pending:number;count:number}};
+type Report={rules:Rules;connect:boolean;transfers?:boolean;summary:{gross:number;refunds:number;net:number;processing:number;pending:number;count:number}};
 const url="/api/admin/earnings/benefits";
 export function BenefitPanel({fr,reload,rev}:{fr:boolean;reload:()=>void;rev:number}){
  const [status,show]=useState<{platform:string;approved:number;linked:number}>();
@@ -31,6 +31,7 @@ export function BenefitPanel({fr,reload,rev}:{fr:boolean;reload:()=>void;rev:num
   <div className="my-3 rounded-xl border p-3">
    <b>Stripe Connect</b>
    <p role="status">{!info.connect?t("Production setup required","Configuration requise en production"):status?.platform==="verified"?t("Platform and read permissions verified","Plateforme et accès en lecture vérifiés"):status?t("Check the platform, payout eligibility and restricted key permissions.","Vérifiez la plateforme, les versements et les droits de la clé restreinte."):t("Check access before onboarding.","Vérifiez les accès avant l’inscription.")}</p>
+   <p>{info.transfers?t("Transfers enabled. Use an authenticator code for each approval.","Transferts activés. Un code d’authentification est requis pour chaque autorisation."):t("Automatic transfers are off. Recording a transfer does not send money.","Transferts automatiques désactivés. L’inscription d’un transfert n’envoie pas de fonds.")}</p>
    {status&&<p>{status.linked} / {status.approved} {t("approved technicians linked. Each technician must complete Stripe verification.","techniciens approuvés liés. Chaque technicien doit terminer la vérification Stripe.")}</p>}
    <button type="button" disabled={busy} onClick={async()=>{lock(true);show(undefined);say("");try{show((await axios.get(url+"/connect",{timeout:28000})).data)}catch{say(t("Unable to check Stripe","Vérification Stripe impossible"))}finally{lock(false)}}}>{t("Check Connect access","Vérifier les accès Connect")}</button>
   </div>

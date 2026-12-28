@@ -2,6 +2,9 @@ import {MAX_JOB_SITE_DISTANCE_METERS,MAX_PHONE_LOCATION_ACCURACY_METERS} from ".
 import {policy} from "./benefits";
 import {registerReceipts} from "./receipts";
 import { connectKey, transferMatches, inspectPlatform, destinationState } from "./connect";
+import rateLimit from "express-rate-limit";
+import { secondFactor } from "./executive-security";
+import { transferKey, prepareTransfer, sendReservedTransfer } from "./technician-transfer";
 import { stripe } from "./memberships";
 export function eligibleLabour(lines: string, subtotal: number) {
   try {
@@ -119,6 +122,10 @@ async function records(
     },
     orderBy: { createdAt: "desc" },
   });
+  const pending = new Set((await tx.auditEvent.findMany({
+    where:{entityType:"StripeTransferRequest",entityId:{in:jobs.map(j=>j.id)}},
+    select:{entityId:true}
+  })).map(e=>e.entityId));
   const releases = await tx.auditEvent.findMany({
     where: { id: { in: [...payouts] } },
     select: { id: true, createdAt: true },
@@ -200,6 +207,9 @@ async function records(
         completedOn: job.completedAt?.toISOString() ?? null,
         technicianId: job.technicianId,
         connect: !!connectKey(),
+        transferPending: pending.has(job.id) && !settlement,
+        canTransfer: !!transferKey() && !!approved && !release && !settlement && !pending.has(job.id)
+          && i.payments.length===1 && i.payments[0].method==="STRIPE",
         token: version,
         eligible,
         completionEmailState,
@@ -212,6 +222,20 @@ async function records(
   });
 }
 
+async function transferOrder(tx:Prisma.TransactionClient,id:string,token:string,cents:number) {
+  const [row]=await records(tx,id);
+  if (!row?.canTransfer || !row.eligible || row.review || !row.technicianId || row.token!==token
+      || row.approved?.technician!==cents || row.payoutApproved || row.settledBy) throw Error("Ineligible");
+  const technician=row.technicianId;
+  await tx.technician.findFirstOrThrow({where:{id:technician,status:"APPROVED"},select:{id:true}});
+  const link=await tx.auditEvent.findFirstOrThrow({where:{id:"connect-"+technician,entityType:"ConnectAccount",entityId:technician}});
+  const payment=await tx.invoicePayment.findFirstOrThrow({where:{invoiceId:row.invoiceId,method:"STRIPE",actor:"stripe-webhook"}});
+  const attempt=await tx.paymentAttempt.findFirstOrThrow({where:{invoiceId:row.invoiceId,provider:"STRIPE",
+    paymentIntentId:payment.reference,cents:payment.cents,currency:"CAD",status:"SUCCEEDED",refundedCents:0}});
+  return {job:row.job,token,technician,destination:JSON.parse(link.metadata).account as string,
+    intent:payment.reference,attempt:attempt.id,gross:payment.cents,cents};
+}
+
 export async function technicianStatement(id: string) {
   if (!id) return [];
   return (await records(prisma, undefined, id))
@@ -222,6 +246,7 @@ export async function technicianStatement(id: string) {
         approved,
         review,
         payoutApproved,
+        transferPending,
         reconciled,
         approvedOn,
         releaseOn,
@@ -232,6 +257,7 @@ export async function technicianStatement(id: string) {
         approved,
         review,
         payoutApproved,
+        transferPending,
         reconciled,
         approvedOn,
         releaseOn: approved ? releaseOn : null,
@@ -249,6 +275,37 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
       res.set("Cache-Control", "no-store").json(await records(prisma));
     } catch (e) {
       next(e);
+    }
+  });
+  app.post(path + "/transfer", auth, rateLimit({windowMs:60000,max:5,keyGenerator:(req:import("express").Request)=>req.session.adminId!}), async (req,res) => {
+    const key = transferKey();
+    if (!key) return void res.sendStatus(503);
+    const input = z.object({id:z.string().min(1).max(120), token:z.string().regex(/^[a-f0-9]{64}$/),
+      cents:z.number().int().positive(), code:z.string().regex(/^\d{6}$/), confirmed:z.literal(true)}).strict().safeParse(req.body);
+    if (!req.is("application/json") || !input.success) return void res.sendStatus(400);
+    const {id,token,cents,code}=input.data;
+    const actorId=req.session.adminId!;
+    try {
+      if (!await secondFactor(actorId,code,true)) return void res.sendStatus(403);
+      const order = await transferOrder(prisma,id,token,cents);
+      const prepared = await prepareTransfer(order,key);
+      // Recheck all local facts after the provider reads. Commit the unique claim BEFORE sending.
+      await prisma.$transaction(async tx=>{
+        const current = await transferOrder(tx,id,token,cents);
+        if (JSON.stringify(current)!==JSON.stringify(order)) throw Error("Changed");
+        const common={actorType:"ADMIN",actorId,entityId:id};
+        await tx.auditEvent.create({data:{...common,id:"release-"+token,entityType:"PayoutApproval",
+          action:"APPROVED_FOR_PAYOUT",metadata:JSON.stringify({token,cents})}});
+        await tx.auditEvent.create({data:{...common,id:"stripe-request-"+id,entityType:"StripeTransferRequest",
+          action:"TRANSFER_RESERVED",metadata:JSON.stringify(prepared)}});
+      });
+      const transfer=await sendReservedTransfer(prepared,key);
+      await prisma.auditEvent.create({data:{id:"verified-"+transfer,entityId:id,actorType:"ADMIN",actorId,
+        entityType:"ConnectReconciliation",action:"TRANSFER_VERIFIED",metadata:JSON.stringify({transfer,token})}});
+      res.sendStatus(204);
+    } catch {
+      // A timeout may mean Stripe received the transfer. Never retry or switch to bank automatically.
+      res.sendStatus(409);
     }
   });
   app.post(path + "/bank", auth, async (req, res, next) => {
@@ -279,6 +336,7 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
           row.review ||
           row.reconciled ||
           row.token !== token ||
+          row.transferPending ||
           row.approved.technician !== cents
         )
           return false;
@@ -347,6 +405,12 @@ export function registerEarnings(app: Express, auth: RequestHandler) {
       const result = await stripe(key, "transfers/" + transfer);
       await prisma.$transaction(async db => {
         const [row] = await records(db, id);
+        if (row?.transferPending) {
+          const pending = await db.auditEvent.findUniqueOrThrow({where:{id:"stripe-request-"+id}});
+          const reserved = JSON.parse(pending.metadata);
+          if (result.source_transaction!==reserved.charge || result.metadata?.approval!==reserved.token
+              || row.token!==reserved.token || result.destination!==reserved.destination) throw Error("Check reservation");
+        }
         const job = await db.job.findUniqueOrThrow({ where: { id } });
         const link = await db.auditEvent.findUniqueOrThrow({
           where: { id: "connect-" + job.technicianId },
