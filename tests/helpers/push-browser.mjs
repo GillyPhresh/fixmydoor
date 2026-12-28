@@ -34,6 +34,7 @@ export async function checkTaps(base,cookie,booking,invoice){
         handlers.notificationclick({notification:{...notification,close(){}},waitUntil});
         await task;
         await expect(page.locator(selector).first()).toBeVisible({timeout:15000});
+        if(label==="alerts")await expect(page.getByRole("region",{name:"Executive delivery"})).toContainText("CTO");
         if(label==="invoice")await expect(page.locator(".mg-body")).toContainText(/invoice/i);
         await page.waitForTimeout(450);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label);

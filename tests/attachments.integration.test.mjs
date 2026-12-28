@@ -879,6 +879,13 @@ test("real app preserves booking, tracking, admin auth, and private-photo workfl
   );
   assert.ok(workerSource.includes('self.addEventListener("push"'));
   assert.equal((await fetch(appUrl+"/api/admin/devices")).status,401);
+  assert.equal((await fetch(appUrl+"/api/admin/devices/status")).status,401);
+  const deviceStatus=await fetch(appUrl+"/api/admin/devices/status",{headers:{cookie:adminCookie}});
+  assert.match(deviceStatus.headers.get("cache-control"),/no-store/);
+  const summary=await deviceStatus.json();
+  assert.deepEqual(summary.roles.map(x=>x.role).sort(),["CEO","CTO"]);
+  assert.ok(summary.roles.every(x=>x.current===0));
+  assert.doesNotMatch(JSON.stringify(summary),/endpoint|stamp|password|@/);
   assert.equal((await fetch(appUrl+"/api/admin/devices",{method:"POST"})).status,401);
   assert.equal((await fetch(appUrl+"/api/admin/devices",{method:"POST",headers:{cookie:adminCookie,"content-type":"application/json"},body:JSON.stringify({action:"enable",endpoint:"https://example.org/key"})})).status,400);
   assert.ok(

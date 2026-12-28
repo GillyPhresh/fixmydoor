@@ -1035,9 +1035,17 @@ test("customer, organization, technician, AI and membership portal workflows enf
     assert.equal(alerts.length,4);
     const {createHash}=await import("node:crypto");
     const owner=await prisma.admin.create({data:{username:"ampofor55@gmail.com",password:"synthetic-only"}});
-    const endpoint="https://example.invalid/owner";
+    const endpoint="https://fcm.googleapis.com/fake/owner";
     const stamp=createHash("sha256").update(owner.username+":"+owner.password).digest("hex");
     await prisma.managementDevice.create({data:{endpoint,adminId:owner.id,keys:"{}",stamp}});
+    const {executiveDelivery,executiveTargets}=await import("../server/booking-alerts.ts");
+    const [target]=executiveTargets([{endpoint,stamp}],{finance:"paid",invoice:"synthetic"});
+    await prisma.bookingNotice.create({data:{...target,state:"received",attempts:1}});
+    const health=await executiveDelivery();
+    assert.equal(health.find(x=>x.role==="CEO").posted,1);
+    assert.equal(health.find(x=>x.role==="CTO").posted,0);
+    assert.ok(!JSON.stringify(health).includes(endpoint));
+    await prisma.bookingNotice.delete({where:{id:target.id}});
     const staff=[];
     const capture=async(d,g)=>{staff.push([d.endpoint,g.role,g.period]);return true};
     await runReminders(new Date(+now+3600000),capture);

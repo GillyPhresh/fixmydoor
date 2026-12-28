@@ -99,6 +99,56 @@ type Counts = {
   recentReminderBookings: Entry[];
 } & Record<string, number>;
 import {UpdateBell,UpdateList} from "./UpdateBell";
+type DeviceSummary={role:string;current:number;stale:number;checked:number;posted:number;pending:number;unconfirmed:number;at:string|null};
+function ExecutiveDelivery(){
+  const [data,setData]=useState<{enabled:boolean;roles:DeviceSummary[]}>();
+  const [failed,setFailed]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const pending=useRef(false);
+  async function refresh(){
+    if(pending.current)return;
+    pending.current=true;
+    setLoading(true);
+    try{
+      const result=await axios.get("/api/admin/devices/status",{timeout:10000});
+      setData(result.data);
+      setFailed(false);
+    }catch{setFailed(true)}
+    finally{pending.current=false;setLoading(false)}
+  }
+  useEffect(()=>{
+    void refresh();
+    const check=()=>{if(!document.hidden)void refresh()};
+    const timer=setInterval(check,30000);
+    window.addEventListener("focus",check);
+    window.addEventListener("fmd-device-changed",check);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",check);window.removeEventListener("fmd-device-changed",check)};
+  },[]);
+  return <section className="my-4 rounded-2xl border bg-white p-4" aria-label="Executive delivery">
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <h2>Executive delivery</h2>
+      <button type="button" disabled={loading} onClick={refresh} className="min-h-11 rounded-xl border px-3 text-sm font-semibold">{loading?"Checking…":"Refresh"}</button>
+    </header>
+    {failed?<p role="alert">Delivery status unavailable. Try refreshing.</p>:data&&<>
+      {!data.enabled&&<p className="text-sm">Live delivery is disabled in this environment.</p>}
+      <div className="my-3 grid gap-3 sm:grid-cols-2">
+        {data.roles.map(d=><article key={d.role} className="rounded-xl border bg-orange-50/60 p-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-lg">{d.role}</strong>
+          <b>{d.current} registered {d.current===1?"device":"devices"}</b></div>
+          {!d.current?<p>Enable alerts on this manager’s phone.</p>:<>
+            <p className="font-semibold">{d.checked?d.posted+" of "+d.checked+" devices confirmed display":"No recent alert to verify"}</p>
+            {d.pending>0&&<p>{d.pending} awaiting confirmation</p>}
+            {d.unconfirmed>0&&<p>{d.unconfirmed} without confirmation. Test or reconnect the affected device.</p>}
+            {d.checked<d.current&&<p>{d.current-d.checked} with no recent delivery attempt</p>}
+            {d.at&&<small>Latest alert · {new Date(d.at).toLocaleString()}</small>}
+          </>}
+          {d.stale>0&&<p>{d.stale} outdated registrations. Reconnect any affected phone.</p>}
+        </article>)}
+      </div>
+      <p className="text-xs leading-relaxed">Latest booking or management alert per device from the last 7 days, up to 500 attempts. A browser receipt confirms display. It cannot tell whether the person read it.</p>
+    </>}
+  </section>
+}
 function BookingAlerts(){
   const [rows,update]=useState<Counts["recentBookings"]>();
   useEffect(()=>{
@@ -107,7 +157,7 @@ function BookingAlerts(){
     const timer=setInterval(()=>{if(!document.hidden)void refresh()},30000);
     return ()=>clearInterval(timer);
   },[]);
-  return <><h1>Notifications</h1><UpdateList/><PhoneAlerts/><section className="mg-lists"><div><header><h2>Latest requests</h2><a href="/admin?tab=jobs&flow=REMINDERS">Reminders</a></header>
+  return <><h1>Notifications</h1><PhoneAlerts/><ExecutiveDelivery/><UpdateList/><section className="mg-lists"><div><header><h2>Latest requests</h2><a href="/admin?tab=jobs&flow=REMINDERS">Reminders</a></header>
     {rows?.map(b=><a className="mg-line" key={b.id} href={"/admin?tab=jobs&booking="+encodeURIComponent(b.id)}><b>{b.name[0]}</b><span>{b.name}<small>{b.repairType} · {new Date(b.createdAt).toLocaleString()}</small></span><em>{b.status}</em></a>)}
     {rows?.length===0&&<p>No requests yet.</p>}<a href="/admin?tab=jobs">All requests →</a>
   </div></section></>

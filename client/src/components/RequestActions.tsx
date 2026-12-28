@@ -126,6 +126,7 @@ export function PhoneAlerts() {
         { ...sub.toJSON(), action: mode==="repair"?"enable":mode },
         { timeout: 35000 }
       );
+      window.dispatchEvent(new Event("fmd-device-changed"));
       if (mode === "remove") {
         // The same browser may still receive portal and guest alerts.
         set("Off");

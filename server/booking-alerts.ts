@@ -211,7 +211,38 @@ async function sendManager(job: {
   );
   return device ? deliver(device, job.bookingId, job.id) : null;
 }
+export async function executiveDelivery(now=new Date()){
+  const [admins,devices,notices]=await Promise.all([
+    prisma.admin.findMany({where:{username:{in:Array.from(managers.keys())}},select:{id:true,username:true,password:true}}),
+    prisma.managementDevice.findMany({select:{adminId:true,stamp:true,endpoint:true}}),
+    prisma.bookingNotice.findMany({
+      where:{createdAt:{gte:new Date(+now-7*86400000)},OR:[{status:"EXEC_PUSH"},{status:{startsWith:"OPS_PUSH:"}}]},
+      orderBy:{createdAt:"desc"},take:500,select:{status:true,id:true,state:true,createdAt:true,bookingId:true}
+    })
+  ]);
+  return Array.from(managers,([username,role])=>{
+    const admin=admins.find(a=>a.username===username);
+    const registered=admin?devices.filter(d=>d.adminId===admin.id):[];
+    const current=registered.filter(d=>d.stamp===digest(username+":"+admin!.password)&&validEndpoint(d.endpoint));
+    const latest=current.map(d=>{
+      const key=digest(d.endpoint+"|"+d.stamp);
+      return notices.find(n=>n.status.startsWith("OPS_PUSH:"+key+":")||
+        (n.status==="EXEC_PUSH"&&n.id===digest(n.bookingId+"|EXEC_PUSH|"+key)));
+    });
+    const count=(state:string)=>latest.filter(n=>n?.state===state).length;
+    const posted=count("received"),pending=count("queued")+count("awaiting");
+    const checked=latest.filter(Boolean).length;
+    const at=latest.reduce((max,n)=>Math.max(max,n?+n.createdAt:0),0);
+    return {role:role.title,current:current.length,stale:registered.length-current.length,
+      checked,posted,pending,unconfirmed:checked-posted-pending,at:at?new Date(at):null};
+  });
+}
+
 export function registerAlerts(app: Express, auth: RequestHandler) {
+  app.get("/api/admin/devices/status",auth,async(_req,res,next)=>{
+    res.set("Cache-Control","private, no-store");
+    try{res.json({enabled:live(),roles:await executiveDelivery()})}catch(error){next(error)}
+  });
   app.get("/api/client-push/open/:id", async (req, res, next) => {
     try {
       res.set("Cache-Control", "private,no-store");
