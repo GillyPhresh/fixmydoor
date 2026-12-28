@@ -39,7 +39,7 @@ const actions = z.discriminatedUnion("action", [
   z.object({ action: z.literal("remind"), id: z.string().max(120) }),
 ]);
 
-import {financeAlert} from "./booking-alerts";
+import {financeAlert,portalAlert} from "./booking-alerts";
 import {state as recoveryState} from "./recovery";
 export async function processBilling(
   id: string,
@@ -70,7 +70,7 @@ export async function processBilling(
   const closed=!open.includes(invoice.status)||booking?.status==="CANCELLED"||invoice.quote.status!=="ACCEPTED"||invoice.paidCents>=invoice.totalCents||!!await prisma.invoicePayment.count({where:{invoiceId:invoice.id,cents:{lt:0}}});
   const blocked=closed||flow.stop||!!flow.approved;
   if(job.kind==="Office"){
-    const result=blocked||invoice.paidCents?"skipped":await notify("unpaid")?"accepted":"failed";
+    const result=blocked||invoice.paidCents?"skipped":await notify("unpaid",invoice.id)?"accepted":"failed";
     await prisma.billingNotice.update({where:{id},data:{state:result}});
     return result;
   }
@@ -106,7 +106,11 @@ export async function processBilling(
         where: { id: job.paymentId, invoiceId: invoice.id },
       })
     : null;
-  if(payment&&job.kind==="Receipt"&&job.attempts===1)await notify("paid").catch(()=>false);
+  if(payment&&job.kind==="Receipt"&&job.attempts===1)await notify("paid",invoice.id).catch(()=>false);
+  if(!org && job.attempts===1){
+    if(payment&&job.kind==="Receipt")await portalAlert("receipt",invoice.id);
+    if(!blocked&&job.id==="issue-"+invoice.id)await portalAlert("invoice",invoice.id);
+  }
   const address = (org?.email || customer.email).trim().toLowerCase();
   const recipient = await prisma.portalAccount.findFirst({
     where: {
@@ -330,8 +334,8 @@ export async function operationsReport(month: string,owner:string,current:string
       })),
       ...mail.map(m => ({
         id: m.id,
-        label: m.status,
-        href: "/admin?tab=jobs&booking=" + m.bookingId,
+        label: m.status.startsWith("OPS_PUSH:")?"Management alert":m.status.startsWith("PORTAL_PUSH:")?"Portal · "+m.status.split(":")[1]:m.status.startsWith("CLIENT_PUSH:")?"Customer alert":m.status,
+        href: m.bookingId?"/admin?tab=jobs&booking=" + m.bookingId:"/admin/notify",
         state: m.state,
         attempts: m.attempts,
         createdAt: m.createdAt,

@@ -1254,7 +1254,17 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
   })).status, 400);
   // Replace the offline fixture in the disposable database with a synthetic
   // settlement through the same local handler used by verified Stripe events.
-  await prisma.invoicePayment.deleteMany({ where: { invoiceId: paid.id } });
+  // The fixture app and the test use separate SQLite connections. Wait for
+  // the session write to finish before resetting this synthetic invoice.
+  for(let attempt=0;;attempt++){
+    try{
+      await prisma.invoicePayment.deleteMany({ where: { invoiceId: paid.id } });
+      break;
+    }catch(error){
+      if(attempt>=2||!String(error).includes("Timed out during query execution"))throw error;
+      await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
+    }
+  }
   await prisma.invoice.update({ where: { id: paid.id }, data: { paidCents: 0, status: "ISSUED" } });
   const callPayment = await prisma.paymentAttempt.create({ data: {
     invoiceId: paid.id, requestKey: "consultation-fixture", provider: "STRIPE",
@@ -1479,6 +1489,10 @@ test("commercial lifecycle uses explicit ownership, integer CAD totals and guard
   assert.match(csvText,/Remote fixture/);
   assert.doesNotMatch(csvText,/Caller Test|Sample enquiry/);
   assert.doesNotMatch(await (await download("?status=CANCELLED")).text(),/Remote fixture/);
+  if(process.env.FMD_PUSH_BROWSER==="1"){
+    const {checkTaps}=await import("./helpers/push-browser.mjs");
+    await checkTaps(appUrl,cookie,savedCall.id,paid.id);
+  }
   if (process.env.FMD_ADMIN_SWEEP === "1") {
     const { managementSweep } = await import("./helpers/management-sweep.mjs");
     await managementSweep(appUrl, cookie);

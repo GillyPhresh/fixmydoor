@@ -17,7 +17,7 @@ import { z } from "zod";
 import { prisma } from "./prisma";
 import { assessmentInvoice, stripePaid, callAvailable, scheduleNotices } from "./remote-consultation";
 import { sandboxKey } from "./payment-sandbox";
-import { handleNotice } from "./booking-alerts";
+import { handleNotice,portalAlert } from "./booking-alerts";
 import { instant, zoneFor } from "../shared/appointment";
 
 const required = (max: number) => z.string().trim().min(1).max(max);
@@ -1347,6 +1347,7 @@ export function registerCommercial(app: express.Express, auth: RequestHandler) {
         throw new Conflict(
           "This status change is unavailable. Check the expiry and reload."
         );
+      if(status==="SENT")await portalAlert("quote",req.params.id);
       res.sendStatus(204);
     })
   );

@@ -89,8 +89,8 @@ function requestUrl(id){
  return typeof id==="string"&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"/admin?tab=jobs&booking="+encodeURIComponent(id):"/admin";
 }
 self.addEventListener("push",event=>{
- let update,finance,id,notice,proof,client,status,guest,kind,period,role,time,count;
- try{({update,finance,booking:id,notice,proof,client,status,guest,kind,period,role,time,count}=event.data.json())}catch{}
+ let portal,record,invoice,update,finance,id,notice,proof,client,status,guest,kind,period,role,time,count;
+ try{({portal,record,invoice,update,finance,booking:id,notice,proof,client,status,guest,kind,period,role,time,count}=event.data.json())}catch{}
  const automatic=["week","day","prepare"].includes(period)&&["owner","guest","customer","tech"].includes(role);
  const staff=role==="owner"||role==="tech";
  const fr=self.navigator?.language?.startsWith("fr");
@@ -99,18 +99,38 @@ self.addEventListener("push",event=>{
  period==="day"?(fr?agenda+" aujourd’hui : "+count+". Prochain horaire : "+time+".":agenda+" today: "+count+". Next: "+time+". Check today's schedule."):
  staff?(fr?"Intervention dans environ 2 h ("+time+"). Préparez vos outils et votre trajet.":"Job in about 2 hours ("+time+"). Start preparing your tools and route."):
  (fr?"Votre rendez-vous approche ("+time+"). Préparez-vous pour la visite.":"Your appointment is in about 2 hours ("+time+"). Please get ready for your visit.");
- const clientBody=kind==="reminder"?"Upcoming appointment reminder.":({PENDING:"Your service request was received.",CONFIRMED:"Your appointment is confirmed.",IN_PROGRESS:"Your service is in progress.",COMPLETED:"Your service is complete.",CANCELLED:"Your booking was cancelled."})[status]||"Your service request was updated.";
+ const copy={
+   EN_ROUTE:["Your technician is on the way.","Votre technicien est en route."],
+   ON_SITE:["Your technician has arrived.","Votre technicien est sur place."],
+   offer:["New job offer. Review it and respond.","Nouvelle mission. Consultez-la et répondez."],
+   schedule:["Your job schedule changed. Review the visit.","Horaire modifié. Vérifiez votre intervention."],
+   message:["Support replied. Open your messages.","Le soutien a répondu. Consultez vos messages."],
+   invoice:["Your invoice is ready. Review your balance.","Votre facture est prête. Vérifiez votre solde."],
+   receipt:["Payment received. View your invoice.","Paiement reçu. Consultez votre facture."],
+   quote:["Your quote is ready for review.","Votre devis est prêt à consulter."],
+   REMOTE_CONFIRMATION:["Video consultation confirmed. Review how to join.","Consultation vidéo confirmée. Consultez les instructions."],
+   REMOTE_REMINDER_24H:["Video consultation tomorrow. Prepare your questions.","Consultation vidéo demain. Préparez vos questions."],
+   REMOTE_REMINDER_2H:["Video consultation coming up. Check your camera and link.","Consultation vidéo bientôt. Vérifiez la caméra et le lien."],
+   REMOTE_COMPLETION:["Your consultation summary is ready.","Votre résumé de consultation est prêt."],
+   PENDING:["Your service request was received.","Votre demande a été reçue."],
+   CONFIRMED:["Your appointment is confirmed.","Votre rendez-vous est confirmé."],
+   IN_PROGRESS:["Your service is in progress.","Votre intervention est en cours."],
+   COMPLETED:["Your service is complete.","Votre intervention est terminée."],
+   CANCELLED:["Your booking was cancelled.","Votre rendez-vous est annulé."]
+ };
+ const translated=key=>Object.hasOwn(copy,key)?copy[key][fr?1:0]:null;
+ const clientBody=translated(kind)||translated(status)||(fr?"Votre demande a été mise à jour.":"Your service request was updated.");
  const booking=requestUrl(id)!=="/admin";
  event.waitUntil((async()=>{
  await self.registration.showNotification("FixMyDoor Services",{
-  body:update?(fr?update.fr:update.title):finance==='paid'?'Payment recorded. Review payments.':finance==='unpaid'?'Outstanding payment. Open recovery centre.':automatic?message:client?clientBody:booking?"New service request. Tap to review the booking.":"Booking alerts are enabled.",
+  body:translated(portal)||(update?(fr?update.fr:update.title):finance==='paid'?(fr?'Paiement reçu. Vérifiez la facture.':'Payment recorded. Review payments.'):finance==='unpaid'?(fr?'Solde impayé. Consultez la facture.':'Outstanding payment. Review the invoice.'):automatic?message:client?clientBody:booking?(fr?"Nouvelle demande de service. Consultez la réservation.":"New service request. Tap to review the booking."):"Booking alerts are enabled."),
   badge:"/icons/fixmydoor-app-96.png",silent:false,
-  icon:"/icons/fixmydoor-app-192.png",tag:update?'ops-'+update.url:finance|| (automatic?"appointment-"+notice:client?"client-"+notice:booking?"request-"+id:"test"),data:{ops:update?.url,finance,id,client,guest,role,period}
+  icon:"/icons/fixmydoor-app-192.png",tag:portal?"portal-"+notice:update?'ops-'+update.url:finance?finance+"-"+(invoice||""): (automatic?"appointment-"+notice:client?"client-"+notice:booking?"request-"+id:"test"),data:{ops:update?.url,finance,invoice,id,client,guest,role,period,portal,record}
  });
- if((automatic||booking||client)&&/^[a-f0-9]{64}$/.test(notice)&&/^[a-f0-9]{64}$/.test(proof)){
+ if((finance||update||portal||automatic||booking||client)&&/^[a-f0-9]{64}$/.test(notice)&&/^[a-f0-9]{64}$/.test(proof)){
    try{await fetch("/api/push/received",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({notice,proof})})}catch{}
  }
- if(!update&&!finance&&!automatic&&!booking&&!client){
+ if(!portal&&!update&&!finance&&!automatic&&!booking&&!client){
    for(const tab of await self.clients.matchAll({type:"window",includeUncontrolled:true})){
      if(new URL(tab.url).pathname.startsWith("/admin"))tab.postMessage({type:"FMD_TEST_RECEIVED"});
    }
@@ -119,14 +139,44 @@ self.addEventListener("push",event=>{
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
- const {client,guest,role,period,id}=event.notification.data||{};
- const ops=event.notification.data?.ops;
- const url=new URL(typeof ops==='string'&&/^\/admin(?:[/?#]|$)/.test(ops)&&new URL(ops,self.location.origin).origin===self.location.origin?ops:event.notification.data?.finance==='unpaid'?'/admin?tab=recovery':event.notification.data?.finance==='paid'?'/admin?tab=payments':role==="owner"&&period!=="prepare"?"/admin?tab=visits"+(period==="week"?"&schedule=week":""):role==="tech"?"/portal#"+(id&&/^[a-zA-Z0-9_-]{1,50}$/.test(id)?"visit-"+id:"portal-work"):client||role==="guest"||role==="customer"?(guest&&/^[a-f0-9]{64}$/.test(guest)?"/api/client-push/open/"+guest:"/portal#portal-bookings"):requestUrl(event.notification.data?.id),self.location.origin);
+ const {client,guest,role,period,id,ops,portal,record,finance,invoice}=event.notification.data||{};
+ const valid=x=>typeof x==="string"&&/^[a-zA-Z0-9_-]{1,64}$/.test(x);
+ const destination=()=>{
+   if(typeof ops==="string"){
+     try{
+       const parsed=new URL(ops,self.location.origin);
+       if(ops.startsWith("/")&&parsed.origin===self.location.origin&&/^\/admin(?:\/|$)/.test(parsed.pathname))return parsed.href;
+     }catch{}
+     return "/admin";
+   }
+   if(finance)return valid(invoice)?"/admin/commercial#invoice/"+invoice:finance==="paid"?"/admin?tab=payments":"/admin?tab=recovery";
+   if(portal==="message")return "/portal?inbox=1";
+   if(["offer","schedule","EN_ROUTE","ON_SITE","IN_PROGRESS"].includes(portal))return valid(record)?"/portal#visit-"+record:"/portal#portal-work";
+   if(portal==="invoice"||portal==="receipt"||portal==="quote"){
+     const section=portal==="quote"?"quote":"invoice";
+     return "/portal#"+(valid(record)?section+"-"+record:"portal-"+section+"s");
+   }
+   if(role==="owner"&&period!=="prepare")return "/admin?tab=visits"+(period==="week"?"&schedule=week":"");
+   if(role==="tech")return "/portal#"+(valid(id)?"visit-"+id:"portal-work");
+   if(client||role==="guest"||role==="customer"){
+     if(guest&&/^[a-f0-9]{64}$/.test(guest))return "/api/client-push/open/"+guest;
+     return valid(record)?"/portal#booking-"+record:"/portal#portal-bookings";
+   }
+   return requestUrl(id);
+ };
+ const url=new URL(destination(),self.location.origin);
  event.waitUntil((async()=>{
  const tabs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
  const same=tabs.find(t=>t.url===url.href);
  if(same){
-   try{const current=await same.focus();current?.postMessage?.({type:"FMD_REFRESH_BOOKING",booking:event.notification.data?.id});return current}catch{}
+   try{
+     const current=await same.focus();
+     if(!ops&&!portal&&!client&&!finance&&!role&&valid(id)){
+       current?.postMessage?.({type:"FMD_REFRESH_BOOKING",booking:id});
+       return current;
+     }
+     if(current?.navigate)return await current.navigate(url.href);
+   }catch{}
  }
  return self.clients.openWindow(url.href);
  })());

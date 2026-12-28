@@ -1,3 +1,4 @@
+import {portalAlert} from "./booking-alerts";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import { prisma } from "./prisma";
@@ -105,11 +106,12 @@ export function inbox(staff: boolean) {
           accountId +
           ":" +
           parsed.data.token;
-        await prisma.supportMessage.upsert({
+        const message=await prisma.supportMessage.upsert({
           where: { token },
           create: { accountId, staff, token, body: parsed.data.body },
           update: {},
         });
+        if(staff)await portalAlert("message",String(message.id));
         res.sendStatus(204);
       } catch (err) {
         next(err);

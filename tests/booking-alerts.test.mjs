@@ -192,3 +192,42 @@ test("reminder review uses local Mondays, DST and a bounded receipt window",asyn
  assert.equal(deliveryState("failed",0),"Send failed")
  assert.equal(deliveryState("received",900001),"Device receipt")
 })
+
+test("Management deliveries are isolated per executive device",async()=>{
+  const {executiveTargets}=await import("../server/booking-alerts.ts");
+  const targets=executiveTargets(["CEO","CTO"].map(role=>({endpoint:"https://example.invalid/"+role,stamp:"synthetic"})),{finance:"paid",invoice:"abc"});
+  assert.equal(targets.length,2);
+  assert.notEqual(targets[0].id,targets[1].id);
+  assert.notEqual(targets[0].status,targets[1].status);
+  for(const t of targets){
+    assert.ok(!t.status.includes("https:"));
+    assert.equal(JSON.parse(t.status.slice(74)).invoice,"abc");
+  }
+});
+
+test("Notification taps reach specific staff and portal records, with receipts after display",async()=>{
+  const listeners={},events=[],opened=[];
+  let notification,pending;
+  const self={navigator:{language:"fr-CA"},location:{origin:"https://example.invalid"},clients:{matchAll:async()=>[],openWindow:async u=>opened.push(u)},addEventListener:(k,f)=>listeners[k]=f,registration:{showNotification:async(_,n)=>{notification=n;events.push("shown")}}};
+  vm.runInNewContext(fs.readFileSync("client/public/sw.js","utf8"),{self,URL,fetch:async u=>events.push(u)});
+  const waitUntil=p=>pending=p;
+  for(const [payload,path] of [
+    [{finance:"paid",invoice:"inv1"},"/admin/commercial#invoice/inv1"],
+    [{update:{title:"test",fr:"Test",url:"/admin/commercial#delivery/q1"}},"/admin/commercial#delivery/q1"],
+    [{client:true,status:"CONFIRMED",record:"b1",kind:"REMOTE_CONFIRMATION"},"/portal#booking-b1"],
+    [{portal:"quote",record:"q1"},"/portal#quote-q1"],
+    [{portal:"receipt",record:"inv1"},"/portal#invoice-inv1"],
+    [{portal:"message"},"/portal?inbox=1"],
+    [{portal:"offer",record:"job1"},"/portal#visit-job1"],
+    [{portal:"ON_SITE",record:"job1"},"/portal#visit-job1"],
+    [{portal:"invoice",record:"../../bad"},"/portal#portal-invoices"],
+    [{update:{url:"/admin/../logout",fr:"Test"}},"/admin"]
+  ]){
+    listeners.push({data:{json:()=>({...payload,notice:"a".repeat(64),proof:"b".repeat(64)})},waitUntil});
+    await pending;
+    assert.deepEqual(events.splice(0),["shown","/api/push/received"]);
+    listeners.notificationclick({notification:{...notification,close(){}},waitUntil});
+    await pending;
+    assert.equal(opened.at(-1),self.location.origin+path);
+  }
+});

@@ -1,9 +1,13 @@
+import {enqueuePortal,portalDestination} from "./portal-alerts";
+export function portalAlert(topic:Parameters<typeof enqueuePortal>[0],id:string){
+  if(live())return enqueuePortal(topic,id).catch(()=>console.warn("Portal alert unavailable",topic));
+}
 import {runReminders} from "./appointment-push";
 import { nearbyOwnerArea } from "./montreal";
 import { registerClient, queueClient, eligible } from "./client-alerts";
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { createHash, createHmac, ECDH } from "node:crypto";
+import { createHash, createHmac, ECDH, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { prisma } from "./prisma";
@@ -49,18 +53,34 @@ export function validEndpoint(endpoint: unknown) {
     return false;
   }
 }
-export async function financeAlert(kind:"paid"|"unpaid"){
-const devices=await prisma.managementDevice.findMany();
-return (await Promise.all(devices.map(d=>deliver(d,undefined,undefined,kind).catch(()=>false)))).some(Boolean);
+type Update={title:string;fr:string;url:string};
+type Payload={update?:Update;finance?:"paid"|"unpaid";invoice?:string};
+
+export function executiveTargets(devices:{endpoint:string;stamp:string}[],payload:Payload){
+  const event=randomUUID();
+  return devices.map(d=>{
+    const target=digest(d.endpoint+"|"+d.stamp);
+    return {id:digest(event+"|"+target),bookingId:"",status:"OPS_PUSH:"+target+":"+JSON.stringify(payload)};
+  });
 }
-export async function managementPush(update:{title:string;fr:string;url:string}){
- const devices=await prisma.managementDevice.findMany();
- await Promise.allSettled(devices.map(d=>deliver(d,undefined,undefined,undefined,update)));
+async function broadcast(payload:Payload) {
+  if(!live())return false;
+  const jobs=executiveTargets(await prisma.managementDevice.findMany(),payload);
+  if(!jobs.length)return false;
+  await prisma.$transaction(jobs.map(data=>prisma.bookingNotice.create({data})));
+  const results=await Promise.allSettled(jobs.map(j=>handleNotice(j.id)));
+  return results.some(r=>r.status==="fulfilled" && ["received","awaiting","unconfirmed"].includes(r.value));
+}
+export function financeAlert(finance:"paid"|"unpaid",invoice?:string){
+  return broadcast({finance,invoice});
+}
+export async function managementPush(update:Update){
+  await broadcast({update});
 }
 async function deliver(
   device: { endpoint: string; keys: string; adminId: string; stamp: string },
   booking?: string,
-  notice?: string,finance?:string,update?:{title:string;fr:string;url:string}
+  notice?: string,finance?:string,update?:{title:string;fr:string;url:string}, invoice?:string
 ) {
   const vapid = keys();
   if (!vapid || !validEndpoint(device.endpoint)) return false;
@@ -89,10 +109,10 @@ async function deliver(
         JSON.stringify({
           booking: booking || null,
           notice,
-          update,finance,proof: notice ? receipt(notice, vapid.privateKey) : undefined,
+          update,finance,invoice,proof: notice ? receipt(notice, vapid.privateKey) : undefined,
         }),
         {
-          TTL: update?1800:booking ? 3600 : 120,
+          TTL: update||finance?1800:booking ? 3600 : 120,
           urgency: "high",
           timeout: 9000,
           vapidDetails: { subject: "mailto:booking@fixmydoor.ca", ...vapid },
@@ -271,6 +291,8 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
             id: notice,
             OR: [
               { status: "EXEC_PUSH" },
+              { status:{startsWith:"OPS_PUSH:"} },
+              { status: { startsWith:"PORTAL_PUSH:" } },
               { status: { startsWith:"AUTO_PUSH_" } },
               { status: { startsWith: "CLIENT_PUSH:" } },
             ],
@@ -312,17 +334,17 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
           const target = digest(endpoint + "|" + stamp);
           const latest = (
             await prisma.bookingNotice.findMany({
-              where: { status: "EXEC_PUSH" },
+              where: { OR:[{status:"EXEC_PUSH"},{status:{startsWith:"OPS_PUSH:"+target+":"}}] },
               orderBy: { createdAt: "desc" },
               take: 100,
               select: {
                 id: true,
-                bookingId: true,
+                bookingId: true,status:true,
                 state: true,
                 createdAt: true,
               },
             })
-          ).find(n => n.id === digest(n.bookingId + "|EXEC_PUSH|" + target));
+          ).find(n => n.status.startsWith("OPS_PUSH:")||n.id === digest(n.bookingId + "|EXEC_PUSH|" + target));
           return res.json({
             enabled:
               !pair ||
@@ -394,7 +416,7 @@ export function registerAlerts(app: Express, auth: RequestHandler) {
           try{
             await push.sendNotification({endpoint:device.endpoint,keys:JSON.parse(device.keys)},JSON.stringify({
               period:g.period,role:g.role,count:g.count,guest,
-              booking:g.period==="prepare"?g.id:undefined,
+              booking:g.period==="prepare"?g.id:undefined,record:g.role==="customer"&&g.period==="prepare"?g.id:undefined,
               time:new Date(g.start).toLocaleString("en-CA",{timeZone:g.zone,weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"}),
               notice:id,proof:receipt(id,vapid.privateKey)
             }),{TTL,urgency:"high",timeout:9000,vapidDetails:{subject:"mailto:booking@fixmydoor.ca",...vapid}});
@@ -467,11 +489,38 @@ export async function handleNotice(id: string,login?:{portalAccountId?:string;po
   });
   if (!claim.count) return "queued";
   const job = await prisma.bookingNotice.findUniqueOrThrow({ where: { id } });
-  const row = await prisma.booking.findUnique({ where: { id: job.bookingId } });
+  const row = job.bookingId ? await prisma.booking.findUnique({ where: { id: job.bookingId } }) : null;
   const reminder =
     job.status === "REMINDER_24H" ? 24 : job.status === "REMINDER_2H" ? 2 : 0;
   let state = "skipped";
-  if (job.status === "CLIENT_EMAIL"||job.status==="OFFICE_EMAIL") {
+  if(job.status.startsWith("OPS_PUSH:")){
+    const target=job.status.split(":")[1];
+    const payload:Payload=JSON.parse(job.status.slice(10+target.length));
+    if(live() && +now-job.createdAt.getTime()<1800000){
+      const device=(await prisma.managementDevice.findMany()).find(d=>digest(d.endpoint+"|"+d.stamp)===target);
+      if(device){
+        const sent=await deliver(device,undefined,id,payload.finance,payload.update,payload.invoice);
+        state=sent?(job.attempts===1?"awaiting":"unconfirmed"):job.attempts>=4?"failed":"queued";
+      }
+    }
+  }else if(job.status.startsWith("PORTAL_PUSH:")){
+    const vapid=keys();
+    const dest=vapid && Date.now()-job.createdAt.getTime()<1800000 ? await portalDestination(job.status):null;
+    if(dest && validEndpoint(dest.device.endpoint)){
+      const {device,kind,id:record}=dest;
+      try{
+        await push.sendNotification({endpoint:device.endpoint,keys:JSON.parse(device.keys)},
+          JSON.stringify({portal:kind,record,notice:id,proof:receipt(id,vapid.privateKey)}),
+          {urgency:"high",TTL:900,timeout:9000,vapidDetails:{subject:"mailto:booking@fixmydoor.ca",...vapid}});
+        state=job.attempts===1?"awaiting":"unconfirmed";
+      }catch(e:any){
+        if([404,410].includes(e.statusCode)){
+          await prisma.clientDevice.deleteMany({where:{id:device.id,keys:device.keys}});
+          state="failed";
+        }else state=job.attempts>=4?"failed":"queued";
+      }
+    }
+  }else if (job.status === "CLIENT_EMAIL"||job.status==="OFFICE_EMAIL") {
     if (
       row &&
       row.status === "PENDING" &&
@@ -511,9 +560,11 @@ export async function handleNotice(id: string,login?:{portalAccountId?:string;po
       row.appointmentTime === consultation?.scheduledAt.toISOString() &&
       (job.status === "REMOTE_COMPLETION" || job.appointment === consultation?.scheduledAt.toISOString()) &&
       consultation?.meetingUrl && stripePaid(invoice) &&
-      row.email?.trim() && !row.emailOptOut && validReminder &&
+      validReminder &&
       (kind !== "completed" || Boolean(consultation.completedAt && consultation.customerSummary.trim()))
     ) {
+      await queueClient(row,job.status+":"+id).catch(()=>console.warn("Video push unavailable"));
+      if(row.email?.trim()&&!row.emailOptOut){
       const sent = await emailService.sendRemoteConsultationNotice(
         toBooking(row),
         consultation,
@@ -521,6 +572,7 @@ export async function handleNotice(id: string,login?:{portalAccountId?:string;po
         kind
       ).catch(() => false);
       state = sent ? "accepted" : job.attempts >= 5 ? "failed" : "queued";
+      }
     }
   } else if (job.status.startsWith("CLIENT_PUSH:")) {
     const [, deviceId, status, kind] = job.status.split(":");
@@ -542,7 +594,7 @@ export async function handleNotice(id: string,login?:{portalAccountId?:string;po
         await push.sendNotification(
           { endpoint: device.endpoint, keys: JSON.parse(device.keys) },
           JSON.stringify({
-            client: true,
+            client: true,record:device.bookingId?undefined:row.id,
             guest: device.bookingId ? device.id : null,
             status,
             kind,
@@ -559,7 +611,7 @@ export async function handleNotice(id: string,login?:{portalAccountId?:string;po
         state = job.attempts === 1 ? "awaiting" : "unconfirmed";
       } catch (e: any) {
         if ([404, 410].includes(e.statusCode))
-          await prisma.clientDevice.deleteMany({ where: { id: deviceId } });
+          await prisma.clientDevice.deleteMany({ where: { id: deviceId,keys:device.keys } });
         state = job.attempts >= 5 ? "failed" : "queued";
       }
     }
@@ -632,7 +684,7 @@ async function flush() {
       state: { in: ["queued", "awaiting"] },
       nextAt: { lte: new Date() },
     },
-    take: 8,
+    take: 20,
     orderBy: { nextAt: "asc" },
   });
   await Promise.all(rows.map(row => handleNotice(row.id)));

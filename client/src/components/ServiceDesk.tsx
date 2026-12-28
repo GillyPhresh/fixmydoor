@@ -471,9 +471,9 @@ export function Desk() {
               <p>
                 {new Date(a.createdAt).toLocaleString()} · {a.attempts} attempts
               </p>
-              <a href={"/admin?tab=jobs&booking=" + a.bookingId}>
+              {a.bookingId ? <a href={"/admin?tab=jobs&booking=" + a.bookingId}>
                 Review request
-              </a>
+              </a> : <a href="/admin/notify">Notification centre</a>}
             </article>
           ))}
         </>

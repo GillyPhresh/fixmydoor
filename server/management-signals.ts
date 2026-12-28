@@ -5,10 +5,17 @@ import type { Express } from "express";
 import { z } from "zod";
 import type { signals } from "./tenders";
 const links: Record<string, [string, string, string]> = {
+  approvals: ["Materials request ready for approval", "Demande de matériel à autoriser", "/admin/commercial#delivery"],
+  cash: ["Materials payment needs reconciliation","Paiement de matériel à vérifier","/admin/commercial#delivery"],
+  proof: ["Job completion ready for review","Fin des travaux à vérifier","/admin/commercial#delivery"],
+  assignment: ["Jobs need a technician","Interventions à affecter","/admin/commercial#delivery"],
+  expired: ["Technician response overdue","Réponse du technicien en retard","/admin/commercial#delivery"],
+  documents: ["Technician documents to review","Documents de techniciens à vérifier","/admin/commercial#delivery"],
+  consultation: ["Video consultation needs a meeting link","Lien de visioconférence à ajouter","/admin/commercial#remote"],
   candidates: [
     "New technician applications",
     "Nouvelles candidatures",
-    "/admin/opportunities?view=leads",
+    "/admin/recruitment",
   ],
   leads: [
     "Imported opportunities to review",
@@ -48,7 +55,7 @@ const links: Record<string, [string, string, string]> = {
   messages: [
     "Unread support messages",
     "Messages non lus",
-    "/admin?tab=business",
+    "/admin?inbox=1",
   ],
   billing: [
     "Billing delivery failures",
@@ -68,7 +75,7 @@ const links: Record<string, [string, string, string]> = {
   reports: [
     "Recent service reports",
     "Signalements récents",
-    "/admin/commercial",
+    "/admin/commercial#overview",
   ],
   payments: [
     "Failed checkout attempts on unpaid invoices",
@@ -83,7 +90,7 @@ export function digest(keys: string[]) {
 }
 export async function collect(
   feed: ReturnType<typeof signals>,
-  fresh: string[],
+  fresh: string[]|null,
   push = managementPush
 ) {
   const now = new Date(),
@@ -94,7 +101,7 @@ export async function collect(
       month: "2-digit",
       day: "2-digit",
     }).format(now);
-  const [apps, events, messages, bills, quotes, tasks, reports, payments] =
+  const [apps, events, messages, bills, quotes, tasks, reports, payments, materials, jobs, docs, remote] =
     await Promise.all([
       prisma.technicianApplication.findMany({
         where: { status: "NEW" },
@@ -114,11 +121,11 @@ export async function collect(
       }),
       prisma.supportMessage.findMany({
         where: { staff: false, readAt: null },
-        select: { id: true },
+        select: { id: true, accountId: true },
       }),
       prisma.billingNotice.findMany({
         where: { state: "failed", createdAt: recent },
-        select: { id: true },
+        select: { id: true, invoiceId:true },
       }),
       prisma.quotation.findMany({
         where: { status: "ACCEPTED", invoice: null },
@@ -139,14 +146,32 @@ export async function collect(
         },
         select: { invoiceId: true },
       }),
+      prisma.jobMaterialCashApproval.findMany({
+        where:{OR:[{status:"CUSTOMER_CONSENTED",tokenExpiresAt:{gt:now},job:{status:"IN_PROGRESS"}},{status:"COLLECTED"}]},
+        select:{id:true,status:true,job:{select:{quoteId:true}}}
+      }),
+      prisma.job.findMany({
+        where:{OR:[{status:{in:["COMPLETION_SUBMITTED","REVIEW"]}},{technicianId:null,status:"READY"},
+          {status:{in:["ASSIGNED","SCHEDULED"]},technicianResponse:"PENDING",technicianResponseDueAt:{lte:now}}]},
+        select:{id:true,quoteId:true,status:true}
+      }),
+      prisma.technicianDocument.findMany({where:{status:"PENDING"},select:{id:true,technicianId:true}}),
+      prisma.remoteConsultation.findMany({where:{scheduledAt:{gt:now},meetingUrl:"",completedAt:null,booking:{status:"CONFIRMED"}},select:{bookingId:true}}),
     ]);
   const ids = (rows: { id: string | number }[]) => rows.map(r => String(r.id));
   const find = (type: string, action: string) =>
     events.filter(e => e.entityType === type && e.action === action);
   const reviewed = new Set(find("Discovery", "REVIEWED").map(e => e.entityId));
   const groups: Record<string, string[]> = {
+    approvals: ids(materials.filter(m=>m.status==="CUSTOMER_CONSENTED")),
+    cash: ids(materials.filter(m=>m.status==="COLLECTED")),
+    proof: ids(jobs.filter(j=>["COMPLETION_SUBMITTED","REVIEW"].includes(j.status))),
+    assignment: ids(jobs.filter(j=>j.status==="READY")),
+    expired: ids(jobs.filter(j=>["ASSIGNED","SCHEDULED"].includes(j.status))),
+    documents: ids(docs),
+    consultation: remote.map(r=>r.bookingId),
     candidates: ids(apps),
-    drafts: fresh,
+    ...(fresh?{drafts:fresh}:{}),
     messages: ids(messages),
     billing: ids(bills),
     quotes: ids(quotes),
@@ -174,15 +199,34 @@ export async function collect(
       );
     }
   }
-  const changed: string[] = [];
+  const changed: {title:string;fr:string;url:string}[] = [];
+  const destination=(key:string,id:string)=>{
+    const route=links[key][2];
+    if(!/^[\w-]{1,64}$/.test(id))return route;
+    if(key==="quotes")return "/admin/commercial#quote/"+id;
+    if(key==="billing")return "/admin/commercial#invoice/"+bills.find(b=>b.id===id)!.invoiceId;
+    if(key==="payments")return "/admin/commercial#invoice/"+id;
+    if(key==="consultation")return "/admin/commercial#booking/"+id;
+    if(key==="documents")return "/admin/commercial?tech="+docs.find(d=>d.id===id)!.technicianId+"#delivery";
+    if(key==="messages")return "/admin?inbox="+encodeURIComponent(messages.find(m=>String(m.id)===id)!.accountId);
+    if(["approvals","cash","proof","assignment","expired"].includes(key)){
+      const quote=materials.find(m=>m.id===id)?.job.quoteId||jobs.find(j=>j.id===id)?.quoteId;
+      if(quote)return "/admin/commercial#delivery/"+quote;
+    }
+    return route;
+  };
   for (const [key, items] of Object.entries(groups)) {
     const prev = events.find(
       e => e.entityType === "Signal" && e.entityId === key
     );
     const version = digest(items);
-    if (prev && JSON.parse(prev.metadata).version === version) continue;
+    const last=prev && JSON.parse(prev.metadata);
+    if (last?.version === version && last.members) continue;
+    const members=items.map(id=>digest([id]));
+    const known=new Set(last?.members||[]);
+    const added=items.filter((_,i)=>!known.has(members[i]));
     const data = {
-      metadata: JSON.stringify({ version, count: items.length }),
+      metadata: JSON.stringify({ version, count: items.length, members, url:items.length===1?destination(key,items[0]):undefined }),
       createdAt: now,
     };
     if (prev) {
@@ -190,12 +234,10 @@ export async function collect(
         where: { id: "signal-" + key, metadata: prev.metadata },
         data,
       });
-      if (
-        updated.count &&
-        items.length &&
-        items.length >= JSON.parse(prev.metadata).count
-      )
-        changed.push(key);
+      if(updated.count && last.members && added.length){
+        const [title,fr,url]=links[key];
+        changed.push({title,fr,url:added.length===1?destination(key,added[0]):url});
+      }
     } else
       await prisma.auditEvent.create({
         data: {
@@ -209,18 +251,7 @@ export async function collect(
         },
       });
   }
-  if (changed.length) {
-    const [title, fr, url] = links[changed[0]];
-    await push(
-      changed.length === 1
-        ? { title, fr, url }
-        : {
-            title: "Management updates to review",
-            fr: "Suivis de gestion à consulter",
-            url: "/admin/notify",
-          }
-    );
-  }
+  for(const item of changed)await push(item).catch(()=>console.warn("Management alert queue unavailable"));
 }
 export function registerSignals(app: Express, path: string) {
   app.get(path, async (req, res) => {
@@ -239,7 +270,7 @@ export function registerSignals(app: Express, path: string) {
           return {
             title,
             fr,
-            url,
+            url:JSON.parse(r.metadata).url||url,
             count: JSON.parse(r.metadata).count,
             at: r.createdAt,
             unread: !seen || r.createdAt > seen.createdAt,

@@ -232,6 +232,16 @@ export default function Portal() {
   }, [account, ready, language, organizationId, loadDashboard]);
 
   useEffect(()=>{
+    const target=window.location.hash.slice(1);
+    if(!dashboard||!ready||!account||!/^(booking|quote|invoice|visit)-[\w-]{1,64}$/.test(target))return;
+    const element=document.getElementById(target);
+    if(element){
+      element.style.scrollMarginTop="6rem";
+      element.scrollIntoView({block:"start"});
+      element.animate?.([{backgroundColor:"#ffebce"},{backgroundColor:"transparent"}],{duration:2200});
+    }
+  },[!!dashboard,ready,account,organizationId]);
+  useEffect(()=>{
     const target = window.location.hash.slice(1);
     if (!ready || !account || !/^(portal-work|portal-bookings|portal-invoices|visit-[a-zA-Z0-9_-]{1,50})$/.test(target)) return;
     document.getElementById(target)?.scrollIntoView();
@@ -271,7 +281,7 @@ export default function Portal() {
     const form = new FormData(event.currentTarget);
     try {
       await api("/api/portal/auth/login", "POST", { email: String(form.get("email") || ""), password: String(form.get("password") || "") });
-      await hydrate(); setLocation("/portal");
+      await hydrate(); if(window.location.pathname!=="/portal")setLocation("/portal");
     } catch (e) { setError(axios.isAxiosError(e) ? e.response?.data?.error || "Sign-in failed." : "Sign-in failed."); }
     finally { setBusy(false); }
   };
@@ -466,10 +476,10 @@ export default function Portal() {
             <button className="portal-primary" disabled={busy||!!siteProblem}>{t("Submit")}</button></form> : <p className="portal-empty">This account has billing-only access. Ask an organization administrator to submit requests.</p>}
         </Card>
         <Card id="portal-bookings" title={t("Service requests")}>
-          {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" key={booking.id}><div><strong>{isBusiness ? booking.repairType : <a href={"#portal-booking/"+booking.id}>{booking.repairType} →</a>}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${locale==="fr"?"Visite souhaitée":"Preferred visit"} ${preferred(booking.preferredDate,locale==="fr")}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
+          {(dashboard.bookings || []).length ? <div className="portal-stack">{dashboard.bookings?.map(booking => <article className="portal-list-row" id={"booking-"+booking.id} key={booking.id}><div><strong>{isBusiness ? booking.repairType : <a href={"#portal-booking/"+booking.id}>{booking.repairType} →</a>}</strong><small>{new Date(booking.createdAt).toLocaleDateString()} · {booking.visitMode === "REMOTE" ? t("Remote consultation") : t("On-site service")}{booking.preferredDate ? ` · ${locale==="fr"?"Visite souhaitée":"Preferred visit"} ${preferred(booking.preferredDate,locale==="fr")}` : ""}</small></div><Badge>{booking.status}</Badge></article>)}</div> : <p className="portal-empty">{t("No requests yet.")}</p>}
         </Card>
         <Card id="portal-quotes" title={t("Quotations")}>
-          {(dashboard.quotations || []).length ? <div className="portal-stack">{dashboard.quotations?.map(quote => <article className="portal-job" key={quote.id}><div className="portal-card-head"><h3>{quote.description}</h3><Badge>{quote.status}</Badge></div><QuotePrint quote={quote} fr={locale==="fr"}/><p>Valid through {quote.expiresOn} · {money(quote.totalCents, quote.currency)}</p>{quote.depositRequest && quote.status === "ACCEPTED" && <p>{t("Requested deposit")}: {money(quote.depositRequest.amountCents, quote.currency)} · {t("Deposit due")}: {quote.depositRequest.dueOn}</p>}<ul className="portal-lines">{quote.lines.map(line => <li key={line.id}>{line.description} · {line.quantity} × {money(line.unitCents, quote.currency)}</li>)}</ul>{quote.testCheckoutAvailable && <button type="button" className="portal-primary" disabled={busy} onClick={async () => {
+          {(dashboard.quotations || []).length ? <div className="portal-stack">{dashboard.quotations?.map(quote => <article className="portal-job" id={"quote-"+quote.id} key={quote.id}><div className="portal-card-head"><h3>{quote.description}</h3><Badge>{quote.status}</Badge></div><QuotePrint quote={quote} fr={locale==="fr"}/><p>Valid through {quote.expiresOn} · {money(quote.totalCents, quote.currency)}</p>{quote.depositRequest && quote.status === "ACCEPTED" && <p>{t("Requested deposit")}: {money(quote.depositRequest.amountCents, quote.currency)} · {t("Deposit due")}: {quote.depositRequest.dueOn}</p>}<ul className="portal-lines">{quote.lines.map(line => <li key={line.id}>{line.description} · {line.quantity} × {money(line.unitCents, quote.currency)}</li>)}</ul>{quote.testCheckoutAvailable && <button type="button" className="portal-primary" disabled={busy} onClick={async () => {
                   setBusy(true);
                   setError("");
                   try {
@@ -735,7 +745,7 @@ function InvoiceCard({ invoice, t, customer, organizationId }: { organizationId:
     }
   }
   const lines = invoiceLines(invoice.lines);
-  return <article className="fd-invoice">
+  return <article className="fd-invoice" id={"invoice-"+invoice.id}>
     <div className="fd-invoice-heading">
       <div><small>{t("Invoices")}</small><h3>{invoice.description}</h3></div>
       <span className="fd-status" data-state={invoice.status}>{t(invoiceStatuses[invoice.status] ?? invoice.status)}</span>

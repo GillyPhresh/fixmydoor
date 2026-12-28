@@ -28,10 +28,13 @@ export async function registerClient(
     await prisma.clientDevice.deleteMany({ where: { id } });
     return res.sendStatus(204);
   }
-  if (action === "check")
-    return res.json({
-      enabled: !!(await prisma.clientDevice.count({ where: { id } })),
-    });
+  if (action === "check") {
+    const registered=await prisma.clientDevice.findUnique({where:{id}});
+    const current=registered&&JSON.parse(registered.keys);
+    const enabled=!!registered&&!!keys&&current.auth===keys.auth&&current.p256dh===keys.p256dh&&
+      ("bookingId" in scope || registered.credentialVersion===scope.credentialVersion);
+    return res.json({enabled});
+  }
   if (
     action !== "enable" ||
     !/^[-_a-zA-Z0-9]{87}$/.test(keys?.p256dh) ||
@@ -130,7 +133,7 @@ export async function queueClient(b: Booking, event: string, only?: string) {
       ":" +
       b.status +
       ":" +
-      (event.startsWith("REMINDER_") ? "reminder" : "update");
+      (event.startsWith("REMOTE_") ? event.split(":")[0] : event.startsWith("REMINDER_") ? "reminder" : "update");
     await prisma.bookingNotice.upsert({
       where: { id },
       create: { id, status, bookingId: b.id, appointment: b.appointmentTime },

@@ -1,3 +1,5 @@
+import {portalAlert,live} from "./booking-alerts";
+import {queueClient} from "./client-alerts";
 import {liveStripe} from "./stripe-test-config";
 import {ready as paymentReady} from "./service-pay";
 import { complianceRole,record } from "./compliance";
@@ -495,6 +497,7 @@ export function deliveryRoutes() {
         });
         return offered;
       });
+      if(job.technicianId)await portalAlert("job",job.id);
       res.json(job);
     })
   );
@@ -637,6 +640,11 @@ export function deliveryRoutes() {
           await tx.jobCompletionNotice.create({data:{jobId:j.id}});
         }
       });
+      if(["ASSIGNED","SCHEDULED"].includes(a.status))await portalAlert("job",req.params.id);
+      if(live()&&a.status==="COMPLETED") {
+        await prisma.booking.findFirst({where:{quotations:{some:{job:{id:req.params.id}}},status:"COMPLETED"}})
+          .then(b=>b && queueClient(b,"CLOSED:"+req.params.id)).catch(()=>console.warn("Completion push unavailable"));
+      }
       res.sendStatus(204);
     })
   );

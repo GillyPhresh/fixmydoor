@@ -11,7 +11,7 @@ import {ready as paymentReady,startPayment} from "./service-pay";
 import {connectKey,onboard,technicianState} from "./connect";
 import {billingConfig,catalogue,selection,preflight,reserve,manage,launch,returnUrl,stripe} from "./memberships";
 import {technicianStatement} from "./earnings";
-import {alertManagers} from "./booking-alerts";
+import {alertManagers,portalAlert} from "./booking-alerts";
 import { photoRouter } from "./photo";
 import { inbox } from "./inbox";
 import { compliancePortal,record } from "./compliance";
@@ -858,6 +858,7 @@ export function registerPortal(
       }
       await tx.auditEvent.create({ data: auditData("technician", account.id, `ASSIGNMENT_${response}`, "job", job.id) });
     });
+    if(response==="DECLINED")await portalAlert("job",req.params.id);
     res.sendStatus(204);
   }));
 
@@ -877,6 +878,7 @@ export function registerPortal(
         if(to==="EN_ROUTE"&&input.eta)await tx.auditEvent.create({data:{entityType:'Arrival',entityId:job.id,actorId:technicianId!,actorType:'TECHNICIAN',action:'ETA',metadata:new Date(Date.now()+input.eta*60000).toISOString()}})
         await record(tx,"JOB_"+to,job.id,"technician:"+technicianId,input);
       });
+      await portalAlert("arrival",req.params.id);
       res.sendStatus(204);
     }));
   }

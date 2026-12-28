@@ -597,7 +597,10 @@ export function registerOutreach(app: Express, staff: RequestHandler) {
     const monitor=async()=>{
       if(polling)return;
       polling=true;
-      try{const {fresh}=await outreachState();await collect(signals(),fresh.map(t=>t.key))}
+      try{
+        const fresh=await outreachState().then(s=>s.fresh.map(t=>t.key)).catch(()=>null);
+        await collect(signals(),fresh);
+      }
       catch{console.warn("Management signal check delayed")}finally{polling=false}
     };
     startDaily();

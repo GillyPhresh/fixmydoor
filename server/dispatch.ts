@@ -126,7 +126,11 @@ export async function expireTechnicianOffers(
       });
       return true;
     });
-    if (changed) processed += 1;
+    if (changed) {
+      processed += 1;
+      const {portalAlert}=await import("./booking-alerts");
+      await portalAlert("job",candidate.id);
+    }
   }
 
   return processed;

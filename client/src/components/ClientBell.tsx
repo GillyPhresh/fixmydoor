@@ -60,6 +60,11 @@ export function ClientBell({
       });
       const reg = await navigator.serviceWorker.ready;
       let sub = await reg.pushManager.getSubscription();
+      if(mode==="check"&&Notification.permission!=="granted"){
+        set(false);
+        if(Notification.permission==="denied")say(t("Notifications are blocked in your device settings.","Les notifications sont bloquées dans les réglages de votre appareil."));
+        return;
+      }
       if (!sub && mode === "enable")
         sub = await reg.pushManager.subscribe({
           applicationServerKey: key,
@@ -124,14 +129,14 @@ export function ClientBell({
         ) : null}
           <>
             <p>
-              {technician ? t("Automatic reminders for accepted, scheduled jobs.","Rappels automatiques pour les interventions acceptées et planifiées.") : token
+              {technician ? t("Get job offers, schedule changes, support replies and visit reminders.","Recevez les offres, changements d’horaire, réponses et rappels de visite.") : token
                 ? t(
                     "Get updates for this request on this device.",
                     "Recevez les mises à jour de cette demande sur cet appareil."
                   )
                 : t(
-                    "Get alerts for personal bookings and requests you submit through this account.",
-                    "Recevez des alertes pour vos réservations et les demandes que vous envoyez."
+                    "Get service updates, support replies, personal quotes and invoice alerts.",
+                    "Recevez les mises à jour, les réponses du soutien et les avis de devis et de factures personnels."
                   )}
             </p>
             <button

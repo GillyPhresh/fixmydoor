@@ -93,6 +93,16 @@ export default function AccountTools({
       lock(false);
     }
   }
+  const initialThread=useRef("");
+  const handledInbox=useRef(false);
+  useEffect(()=>{
+    const target=new URLSearchParams(window.location.search).get("inbox");
+    if(!handledInbox.current && target && /^[a-zA-Z0-9_-]{1,64}$/.test(target)){
+      handledInbox.current=true;
+      initialThread.current=staff?target:"";
+      change("mail");
+    }
+  },[]);
   async function load(target?: Thread, before?: number) {
     const { data } = await axios.get(base + "/inbox", {
       params: { account: target?.id, before },
@@ -100,6 +110,10 @@ export default function AccountTools({
     });
     if (data.threads) {
       list(data.threads);
+      const requested=initialThread.current;
+      initialThread.current="";
+      const match=data.threads.find((item:Thread)=>item.id===requested);
+      if(match){select(match);await load(match);}
       return;
     }
     const rows: Message[] = data.messages;

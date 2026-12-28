@@ -445,7 +445,7 @@ export async function visit(tx: Tx, data: z.infer<typeof input>,login?:Login) {
           due: new Date().toISOString().slice(0, 10),
         },
       });
-      return { saved: true };
+      return { saved: true, notifyJob:job.id };
     }
   }
   if (data.action !== "view") throw Error();
@@ -713,7 +713,12 @@ export function registerDesk(app: Express, auth: RequestHandler) {
     if (!parsed.success || !req.is("application/json"))
       return void res.sendStatus(400);
     try {
-      res.json(await prisma.$transaction(tx => visit(tx, parsed.data,req.session)));
+      const response=await prisma.$transaction(tx => visit(tx,parsed.data,req.session));
+      if("notifyJob" in response && response.notifyJob){
+        const {portalAlert}=await import("./booking-alerts");
+        await portalAlert("job",response.notifyJob);
+        res.json({saved:true});
+      }else res.json(response);
     } catch {
       res.sendStatus(409);
     }
@@ -761,7 +766,7 @@ export function registerDesk(app: Express, auth: RequestHandler) {
       ]);
       res.json({
         prices,
-        alerts,
+        alerts:alerts.map(a=>({...a,status:a.status.startsWith("OPS_PUSH:")?"Management alert":a.status.startsWith("PORTAL_PUSH:")?"Portal · "+a.status.split(":")[1]:a.status.startsWith("CLIENT_PUSH:")?"Customer alert":a.status})),
         threads: threads.map(t => ({
           ...t,
           text: JSON.parse(t.metadata).text,

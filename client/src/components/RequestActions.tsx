@@ -70,7 +70,7 @@ export function PhoneAlerts() {
       if(check.enabled&&check.latest){
         const state=check.latest.state;
         const result=state==="received"?"Notification posted on this device":state==="awaiting"||state==="queued"?"Delivery pending":"Device receipt unavailable. Send a test or reconnect alerts.";
-        say("Last booking · "+new Date(check.latest.at).toLocaleString()+" · "+result);
+        say("Last management alert · "+new Date(check.latest.at).toLocaleString()+" · "+result);
       }
     })().catch(() => set("Unavailable"));
   }, []);
@@ -127,7 +127,7 @@ export function PhoneAlerts() {
         { timeout: 35000 }
       );
       if (mode === "remove") {
-        await sub.unsubscribe();
+        // The same browser may still receive portal and guest alerts.
         set("Off");
       }
       if (mode === "enable"||mode==="repair") {
@@ -150,7 +150,7 @@ export function PhoneAlerts() {
     <section className="phone-alerts">
       <BellRing />
       <div>
-        <strong>{state==="Off"?"Booking alerts are off on this device":state==="Install"?"Install FixMyDoor for iPhone alerts":"Booking alerts · "+state}</strong>
+        <strong>{state==="Off"?"Management alerts are off on this device":state==="Install"?"Install FixMyDoor for iPhone alerts":"Management alerts · "+state}</strong>
         <small>
           {state === "Install"
             ? "In Safari, tap Share → Add to Home Screen. Open the installed app and sign in to enable alerts."
@@ -158,7 +158,7 @@ export function PhoneAlerts() {
               ? "Use a browser that supports Web Push."
               : state === "Unavailable"
                 ? "Push is unavailable here. Check the live management app."
-                : state==="Off"?"Select Enable alerts, allow notifications, then send a test. Repeat on each executive phone.":"Enable on each phone. Richard also receives his Monday overview, daily 5 AM schedule and two-hour preparation alerts."}
+                : state==="Off"?"Select Enable alerts, allow notifications, then send a test. Repeat on each executive phone.":"Bookings, payments, messages and work updates arrive here. Tap an alert to open the relevant item. Enable alerts on each device."}
         </small>
         {(received||note) && <small role="status">{received?"Test received on this device. If silent, check Focus and system notification settings.":note}</small>}
       </div>
