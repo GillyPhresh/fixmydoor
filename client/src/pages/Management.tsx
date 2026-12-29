@@ -2,7 +2,8 @@ import {Desk} from "../components/ServiceDesk";
 import {PasswordInput} from "@/components/Interface";
 import {PhoneAlerts,RequestActions} from "../components/RequestActions";
 import AccountTools from "../components/AccountTools";
-import { lazy, useEffect, useState, useRef, type ReactNode } from "react";
+import { useSearch } from "wouter";
+import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from "react";
 import axios from "axios";
 import {
   House,
@@ -318,10 +319,13 @@ function Dashboard({ manager }: { manager: Manager }) {
   );
 }
 export default function Management({ children }: { children?: ReactNode }) {
+  const search = useSearch();
+  const section = location.pathname + "?" + search;
   const [user, setUser] = useState<Manager | null>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [hash, setHash] = useState(location.hash);
+    [, refreshHash] = useState(0);
+  const hash = location.hash;
   const drawer = useRef<HTMLDialogElement>(null);
   const [filter,setFilter]=useState("");
   const [leaving,setLeaving]=useState(false);
@@ -329,23 +333,28 @@ export default function Management({ children }: { children?: ReactNode }) {
   useEffect(()=>{
     const current=rail.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if(current && rail.current) rail.current.scrollTop=Math.max(0,current.offsetTop-rail.current.clientHeight/2);
-  },[user,hash]);
+  },[user,hash,section]);
   useEffect(() => {
     const update = () => {
-      setHash(location.hash);
+      refreshHash(n => n + 1);
       drawer.current?.close();
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
     axios
-      .get("/api/auth/status", { timeout: 12000 })
+      .get("/api/auth/status", { timeout: 12000, signal: controller.signal })
       .then(r => setUser(r.data.manager || null))
       .catch(() => {
+        if (controller.signal.aborted) return;
         setUser(null);
         setError("Connection failed. Please try signing in again.");
       });
-    return () => window.removeEventListener("hashchange", update);
-  }, []);
+    return () => controller.abort();
+  }, [section]);
   if (user === undefined)
     return (
       <div className="mg-wait" role="status">
@@ -480,6 +489,7 @@ export default function Management({ children }: { children?: ReactNode }) {
           <Search size={18} />
           <input type="hidden" name="tab" value="jobs" />
           <input
+            key={section}
             name="q"
             defaultValue={params.get("q") || ""}
             placeholder="Search service requests"
@@ -505,6 +515,7 @@ export default function Management({ children }: { children?: ReactNode }) {
         </button>
       </header>
       <div className="mg-body">
+        <Suspense key={section} fallback={<div role="status" className="p-6">Loading…</div>}>
         {path==="/admin"&&tab==="rewards"?<RewardDesk/>:path==="/admin"&&tab==="earnings"?<Payouts/>:path==="/admin"&&tab==="recovery"?<Recovery/>:path==="/admin"&&tab==="payments"?<PaymentReview/>:path==="/admin"&&tab==="accounts"?<AccountReview/>:path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="pipeline"?<WorkQueue pipeline/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
@@ -513,6 +524,7 @@ export default function Management({ children }: { children?: ReactNode }) {
           ) : (
             <Dashboard manager={user} />
           ))}
+        </Suspense>
       </div>
       <nav className="mg-bottom" aria-label="Quick navigation">
         {items.slice(0, 4)}

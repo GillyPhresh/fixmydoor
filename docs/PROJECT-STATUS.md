@@ -1,5 +1,9 @@
 # Engineering status
 
+## Navigation performance
+
+Public booking and management navigation reuse the loaded application. Management rechecks the session when changing sections and requests current data in parallel. Checkout, portal links and tracking links retain native navigation. Run `node tests/navigation-speed.mjs` after building to check browser history, document loads and session checks on mobile and desktop with synthetic data and a 150 ms server delay.
+
 ## Invoice and email design · December 29, 2026
 
 InvoiceSheet and the shared mail card use the compact official logo and a consistent mobile layout. Invoices show the outstanding balance, payment history and itemized quantities. Guest print views hide payment controls. Billing notices distinguish refunds, payments received and balances due. Materials requests label proposed costs separately.

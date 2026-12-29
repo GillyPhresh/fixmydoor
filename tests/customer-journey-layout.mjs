@@ -115,8 +115,12 @@ try {
     await page.locator('[name="serviceFsa"]').fill("V5K");
     const city=page.getByPlaceholder("Where is the service needed?");
     await city.fill("Vancouver");
-    await page.getByText(/No technician is available/).first().waitFor();
-    await inspect("unavailable");
+    await next("Schedule");
+    await page.getByRole("button",{name:/Continue to Your information/}).waitFor();
+    await inspect("vancouver");
+    await page.getByRole("button",{name:/Back to Address/}).click();
+    await page.locator('[name="serviceFsa"]').fill("H2X");
+    await page.getByText("Check the city, province and postal code.").first().waitFor();
     await page.locator('[name="serviceProvince"]').selectOption("QC");
     await page.locator('[name="serviceFsa"]').fill("H2X");
     await city.fill("Montréal");

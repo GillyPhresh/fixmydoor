@@ -54,7 +54,67 @@ function HomeRoute() {
 }
 
 function AdminRoute() {
-  return <Admin />;
+  const [path] = useLocation();
+  return <Admin>
+    {path === "/admin/portals" ? <PortalAdmin/> :
+     path === "/admin/coverage" ? <Coverage staff/> :
+     path === "/admin/opportunities" ? <Opportunities/> :
+     path === "/admin/recruitment" ? <RecruitmentReviewPage/> : undefined}
+  </Admin>;
+}
+
+const publicPages = /^\/(?:services(?:\/[\w-]+)?|about|contact|coverage(?:\/[A-Za-z]+)?|request-a-repair|technician-application)?$/;
+const staffPages = /^\/admin(?:\/(?:commercial|notify|portals|coverage|opportunities|recruitment))?$/;
+
+// Only intercept ordinary internal links. Keep private tokens, downloads,
+// same-page anchors, form submissions and external checkout browser-native.
+const initialPath = window.location.pathname;
+function FastNavigation() {
+  const [path, navigate] = useLocation();
+  useEffect(() => {
+    if (!publicPages.test(path) || path === initialPath) return;
+    const previous = document.title;
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const old = canonical?.href;
+    if (canonical) canonical.href = location.origin + path;
+    if (path === "/") document.title = "FixMyDoor Services";
+    else document.title = path.split("/").pop()!.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()) + " | FixMyDoor Services";
+    return () => {
+      document.title = previous;
+      if (canonical && old) canonical.href = old;
+    };
+  }, [path]);
+  useEffect(() => {
+    function follow(event: MouseEvent) {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
+          event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!link || link.target || link.hasAttribute("download") || link.origin !== location.origin) return;
+      const staff = staffPages.test(location.pathname) && staffPages.test(link.pathname);
+      if (!staff && !(publicPages.test(location.pathname) && publicPages.test(link.pathname) && !link.hash)) return;
+      if (link.pathname === location.pathname && (!staff || link.search === location.search)) return;
+      event.preventDefault();
+      navigate(link.pathname + link.search + link.hash);
+      window.scrollTo({top:0,behavior:"instant"});
+    }
+    function warm(event: Event) {
+      if (!(event.target instanceof Element)) return;
+      const a = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!a || a.origin !== location.origin || a.pathname === location.pathname) return;
+      if (a.pathname === "/request-a-repair") void import("./pages/Home").catch(() => {});
+      if (a.pathname.startsWith("/services")) void import("./pages/ServiceDivisions").catch(() => {});
+      if (a.pathname === "/admin/commercial") void import("./pages/Commercial").catch(() => {});
+    }
+    document.addEventListener("pointerover", warm);
+    document.addEventListener("focusin", warm);
+    document.addEventListener("click", follow);
+    return () => {
+      document.removeEventListener("click", follow);
+      document.removeEventListener("pointerover", warm);
+      document.removeEventListener("focusin", warm);
+    };
+  }, [navigate]);
+  return null;
 }
 
 function TrackBookingRoute() {
@@ -149,10 +209,7 @@ function Router() {
         <Route path={"/ghana-branch"} component={GhanaBranchRoute} />
         <Route path={"/privacy-policy"} component={PrivacyPolicyRoute} />
         <Route path={"/terms-and-conditions"} component={TermsConditionsRoute} />
-        <Route path={"/admin/commercial"} component={AdminRoute} />
-        <Route path={"/admin/portals"}><Admin><PortalAdmin/></Admin></Route>
-        <Route path={"/admin"} component={AdminRoute} />
-        <Route path={"/admin/notify"} component={AdminRoute} />
+        <Route path={staffPages} component={AdminRoute} />
         <Route path={"/track/:token"} component={TrackBookingRoute} />
         <Route path={"/portal/register"} component={Portal} />
         <Route path={"/portal/invite"} component={Portal} />
@@ -166,9 +223,6 @@ function Router() {
         <Route path="/technician-application" component={TechnicianApplicationPage} />
         <Route path="/coverage"><Coverage/></Route>
         <Route path="/coverage/:code">{params=><Coverage key={params.code} code={params.code}/>}</Route>
-        <Route path="/admin/coverage"><Admin><Coverage staff/></Admin></Route>
-        <Route path="/admin/opportunities"><Admin><Opportunities/></Admin></Route>
-        <Route path="/admin/recruitment"><Admin><RecruitmentReviewPage/></Admin></Route>
         <Route path={"/404"} component={NotFound} />
         {/* Final fallback route */}
         <Route component={NotFound} />
@@ -191,6 +245,7 @@ function App() {
       >
         <TooltipProvider>
           <Toaster />
+          <FastNavigation />
           <Router />
         </TooltipProvider>
       </ThemeProvider>
