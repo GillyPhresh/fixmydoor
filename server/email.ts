@@ -48,8 +48,6 @@ const DEFAULT_BUSINESS_EMAIL = "booking@fixmydoor.ca";
 const DEFAULT_FROM_EMAIL = "FixMyDoor Services <booking@fixmydoor.ca>";
 const DEFAULT_PUBLIC_SITE_URL = "https://www.fixmydoor.ca";
 const LOGO_CID = "fixmydoor-logo";
-const EMAIL_LOGO_CARD_STYLE = "background:#ffffff; background-color:#ffffff; border:1px solid #ead8bf; border-radius:22px; padding:14px 22px; margin:0 auto 14px; box-shadow:0 14px 32px rgba(0,0,0,0.16);";
-const EMAIL_LOGO_IMG_STYLE = "display:block; width:220px; max-width:100%; height:auto; margin:0 auto;";
 
 try {
   setDefaultResultOrder("ipv4first");
@@ -285,25 +283,6 @@ function getLogoAttachment() {
         cid: LOGO_CID,
       }
     : undefined;
-}
-
-function renderEmailLogo(logoAttachment: ReturnType<typeof getLogoAttachment>, options: { marginBottom?: string; textSize?: string; hosted?: boolean } = {}) {
-  const marginBottom = options.marginBottom ?? "14px";
-  const textSize = options.textSize ?? "30px";
-  const logoSrc = options.hosted ? `${getPublicBaseUrl()}/email-mark-v1.png` : `cid:${LOGO_CID}`;
-  const content = logoAttachment || options.hosted
-    ? `<img src="${logoSrc}" alt="FixMyDoor" width="220" style="${EMAIL_LOGO_IMG_STYLE} background:#ffffff; background-color:#ffffff;" />`
-    : `<span style="display:block; color:#6B4423; font-size:${textSize}; font-weight:800; line-height:1.1;">FixMyDoor Services</span>`;
-
-  return `
-    <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="${EMAIL_LOGO_CARD_STYLE} margin-bottom:${marginBottom};">
-      <tr>
-        <td align="center" bgcolor="#ffffff" style="background:#ffffff; background-color:#ffffff; border-radius:22px;">
-          ${content}
-        </td>
-      </tr>
-    </table>
-  `;
 }
 
 async function sendMailWithRetry(transporter: any, options: Record<string, unknown>, label: string, onError?: (error: unknown) => void) {
@@ -644,8 +623,12 @@ class EmailService {
       return false;
     }
     const roleName = kind === "TECHNICIAN" ? "technician" : kind === "ORGANIZATION" ? "business" : "customer";
-    const safeUrl = link.toString().replace(/&/g, "&amp;").replace(/\"/g, "&quot;");
-    const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#392c23"><h1>FixMyDoor Services portal</h1><p>You have been invited to activate your ${roleName} portal access.</p><p>This single-use link expires in 48 hours. If you were not expecting it, you can ignore this email.</p><p><a href="${safeUrl}" style="display:inline-block;padding:12px 18px;background:#654526;color:#fff;border-radius:8px;text-decoration:none">Activate portal access</a></p><p>If the button does not work, open the link directly in your browser.</p></div>`;
+    const {html} = card(getPublicBaseUrl(), {
+      tag: "PORTAL ACCESS", title: "Welcome to FixMyDoor",
+      copy: "Your " + roleName + " portal is ready. Use this private link to activate your access within 48 hours.",
+      url: link.toString(), button: "Activate portal access", contact: getBusinessEmail(),
+      note: "This link works once. If you weren’t expecting an invitation, ignore this email."
+    });
     return this.sendEmail({
       to,
       from: getOutboundFromEmail(),
@@ -664,8 +647,12 @@ class EmailService {
     } catch {
       return false;
     }
-    const safeUrl = link.toString().replace(/&/g, "&amp;").replace(/\"/g, "&quot;");
-    const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#392c23"><h1>FixMyDoor Services portal</h1><p>A password reset was requested for this account.</p><p>This single-use link expires in 30 minutes. If you did not request it, you can ignore this email.</p><p><a href="${safeUrl}">Reset portal password</a></p></div>`;
+    const {html} = card(getPublicBaseUrl(), {
+      tag: "ACCOUNT SECURITY", title: "Reset your password",
+      copy: "We received a request to reset your portal password. Use this private link within 30 minutes to choose a new password.",
+      url: link.toString(), button: "Reset portal password", contact: getBusinessEmail(),
+      note: "This link works once. If you didn’t request a reset, ignore this email. Your password will stay the same."
+    });
     return this.sendEmail({
       to,
       from: getOutboundFromEmail(),
@@ -692,28 +679,14 @@ class EmailService {
     const creditNote = purpose === "ASSESSMENT" ? "Any paid assessment fee will be credited toward the saved final service balance." : "";
     const useResend = this.getProviderName() === "resend";
     const logoAttachment = useResend ? undefined : getLogoAttachment();
-    const logoHtml = renderEmailLogo(logoAttachment, { hosted: useResend });
-    const safeLink = escapeHtml(paymentUrl.toString());
-    const html = `
-      <div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;background:#fffaf2;border:1px solid #ead8bf;border-radius:20px;overflow:hidden;color:#35251b;">
-        <div style="background:#3d2113;padding:22px;text-align:center;">${logoHtml}<p style="margin:0;color:#f7efe4;font-size:13px;">A secure payment request for your FixMyDoor service</p></div>
-        <div style="padding:24px;">
-          <h1 style="margin:0 0 12px;color:#6b2b12;font-size:25px;">Your payment link is ready</h1>
-          <p style="font-size:16px;line-height:1.6;">Hello ${escapeHtml(booking.name)},</p>
-          <p style="font-size:16px;line-height:1.6;">Following your conversation with our team, we prepared a secure Stripe checkout for the service below. You can review the amount and payment methods on Stripe before paying.</p>
-          <div style="margin:20px 0;padding:18px;background:#fff;border:1px solid #ead8bf;border-radius:14px;">
-            <p style="margin:0 0 8px;"><strong>Service:</strong> ${escapeHtml(booking.repairType)}</p>
-            <p style="margin:0 0 8px;"><strong>Payment:</strong> ${escapeHtml(label)}</p>
-            <p style="margin:0 0 8px;"><strong>Amount (CAD):</strong> ${escapeHtml(amount)}</p>
-            <p style="margin:0;"><strong>Reference:</strong> ${escapeHtml(reference)}</p>
-          </div>
-          ${creditNote ? `<p style="font-size:14px;line-height:1.6;">${escapeHtml(creditNote)}</p>` : ""}
-          <p style="text-align:center;margin:24px 0;"><a href="${safeLink}" style="display:inline-block;background:#c73708;color:#fff;padding:14px 22px;border-radius:10px;text-decoration:none;font-weight:700;">Review and pay securely</a></p>
-          <p style="font-size:13px;line-height:1.6;color:#6b584b;">This secure link expires in about 23 hours. FixMyDoor will update your payment status after Stripe confirms the payment. If you have questions or need the link again, reply to this email or contact us at <a href="mailto:${escapeHtml(getBusinessEmail())}" style="color:#a9330c;">${escapeHtml(getBusinessEmail())}</a> or +1 (438) 347-1823.</p>
-          <p style="font-size:13px;line-height:1.6;color:#6b584b;">For your security, never send card details by email, text, or phone.</p>
-          <p style="margin-top:22px;">Thank you,<br><strong>FixMyDoor Services</strong></p>
-        </div>
-      </div>`;
+    const {html} = card(getPublicBaseUrl(), {
+      tag: reference, contact: getBusinessEmail(), logo: logoAttachment ? "cid:" + LOGO_CID : undefined,
+      service: booking.repairType.replace(/-/g, " "), amount: amount + " CAD", rows: [["Payment", label]],
+      title: "Your payment request",
+      copy: "Hello " + booking.name + ",\nFollowing our conversation, you can review the amount and pay securely through Stripe. " + creditNote,
+      url: paymentUrl.toString(), button: "Review and pay with Stripe",
+      note: "This link expires in about 23 hours. Never share card details by phone, email or text."
+    });
     try {
       return await this.sendEmail({
         from: this.config?.from,
@@ -742,25 +715,14 @@ class EmailService {
     const trackingUrl = booking.customerToken ? `${getPublicBaseUrl()}/track/${encodeURIComponent(booking.customerToken)}` : "";
     const useResend = this.getProviderName() === "resend";
     const logoAttachment = useResend ? undefined : getLogoAttachment();
-    const logoHtml = renderEmailLogo(logoAttachment, { hosted: useResend });
-    const html = `
-      <div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;background:#fffaf2;border:1px solid #ead8bf;border-radius:20px;overflow:hidden;color:#35251b;">
-        <div style="background:#3d2113;padding:22px;text-align:center;">${logoHtml}<p style="margin:0;color:#f7efe4;font-size:13px;">Payment received by FixMyDoor Services</p></div>
-        <div style="padding:24px;">
-          <h1 style="margin:0 0 12px;color:#6b2b12;font-size:25px;">Thank you — your payment is confirmed</h1>
-          <p style="font-size:16px;line-height:1.6;">Hello ${escapeHtml(booking.name)}, Stripe has confirmed your payment. Your FixMyDoor service request remains available in your customer tracking page.</p>
-          <div style="margin:20px 0;padding:18px;background:#fff;border:1px solid #ead8bf;border-radius:14px;">
-            <p style="margin:0 0 8px;"><strong>Service:</strong> ${escapeHtml(booking.repairType)}</p>
-            <p style="margin:0 0 8px;"><strong>Payment:</strong> ${escapeHtml(label)}</p>
-            <p style="margin:0 0 8px;"><strong>Amount received (CAD):</strong> ${escapeHtml(amount)}</p>
-            <p style="margin:0;"><strong>Reference:</strong> ${escapeHtml(reference)}</p>
-          </div>
-          ${trackingUrl ? `<p style="text-align:center;margin:24px 0;"><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;background:#c73708;color:#fff;padding:14px 22px;border-radius:10px;text-decoration:none;font-weight:700;">View your service request</a></p>` : ""}
-          ${creditNote ? `<p style="font-size:14px;line-height:1.6;">${escapeHtml(creditNote)}</p>` : ""}
-          <p style="font-size:14px;line-height:1.6;color:#6b584b;">This email confirms payment only. Our team will contact you about scheduling or the next step if anything remains to be arranged.</p>
-          <p style="margin-top:22px;">Thank you,<br><strong>FixMyDoor Services</strong></p>
-        </div>
-      </div>`;
+    const {html} = card(getPublicBaseUrl(), {
+      tag: reference, contact: getBusinessEmail(), logo: logoAttachment ? "cid:" + LOGO_CID : undefined,
+      service: booking.repairType.replace(/-/g, " "), amount: amount + " CAD", rows: [["Payment", label]],
+      title: "Payment received", received: true,
+      copy: "Thank you, " + booking.name + ". Stripe confirmed your payment. Keep this receipt for your records.",
+      url: trackingUrl, button: "View your service request",
+      note: creditNote + " This confirms payment only. Our team will follow up separately about scheduling if needed."
+    });
     try {
       return await this.sendEmail({
         from: this.config?.from,
@@ -847,15 +809,23 @@ class EmailService {
       });
       return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title+" | "+amount,...message},"Service invoice");
     }
-    const title=kind==="Retry"?"Resume payment / Reprendre le paiement":kind==="Deposit"?"Deposit reminder / Rappel d’acompte":kind==="Receipt"?"Payment received / Paiement reçu":kind==="Refund"?"Refund recorded / Remboursement enregistré":kind==="Overdue"?"Invoice reminder / Rappel de facture":"Invoice issued / Facture émise";
-
-    const receipt=kind==="Receipt"||kind==="Refund";
-    const summary=card(getPublicBaseUrl(),{
-      title,tag:"FIXMYDOOR · "+amount,contact:getBusinessEmail(),
-      copy:kind==="Retry"?"Payment incomplete. Check your balance before paying. If you’ve already paid, reply for help.\n\nPaiement à terminer. Vérifiez le solde avant de payer. Si vous avez déjà payé, écrivez-nous.":receipt?"Keep this record for your files. / Conservez ce relevé.":kind==="Deposit"?"Deposit due / Acompte à payer":"Payment outstanding / Paiement à effectuer",
-      rows:[["Invoice / Facture",number],["CAD",amount]],
-      url:pay||url,button:pay&&!receipt?"Review and pay / Vérifier et payer":"View statement / Voir le relevé",
-      note:pay?"Private link valid for 7 days. / Lien privé valide pendant 7 jours.":undefined
+    const t = (en:string, french:string) => fr ? french : en;
+    const refund = kind === "Refund";
+    const received = kind === "Receipt";
+    const title = refund ? t("Refund recorded","Remboursement enregistré")
+      : received ? t("Payment received","Paiement reçu")
+      : kind === "Retry" ? t("Payment incomplete","Paiement à terminer")
+      : kind === "Deposit" ? t("Deposit reminder","Rappel d’acompte")
+      : kind === "Overdue" ? t("Invoice reminder","Rappel de facture")
+      : t("Your invoice is ready","Votre facture est prête");
+    const summary = card(getPublicBaseUrl(), {
+      title, fr, amount, received, tag: t("INVOICE","FACTURE") + " · " + number, contact:getBusinessEmail(),
+      amountLabel: refund ? t("Refund amount","Montant du remboursement") : undefined,
+      copy: refund ? t("We’ve recorded a refund for this invoice. Keep this email for your records.","Nous avons enregistré un remboursement pour cette facture. Conservez ce courriel.")
+        : received ? t("Thank you for choosing FixMyDoor. Keep this receipt for your records.","Merci d’avoir choisi FixMyDoor. Conservez ce reçu.")
+        : t("Please check the current balance before paying. If you’ve already paid, reply to this email so we can check for you.","Vérifiez le solde avant de payer. Si vous avez déjà payé, répondez à ce courriel pour que nous puissions vérifier votre paiement."),
+      url:pay||url,button:pay&&!received&&!refund?t("Review and pay","Vérifier et payer"):t("View statement","Voir le relevé"),
+      note:pay?t("Your private link is valid for 7 days.","Votre lien privé est valide pendant 7 jours."):undefined
     });
     return this.sendEmail({from:this.config?.from,to,replyTo:getBusinessEmail(),noticeId,subject:"FixMyDoor Services | "+title+" | "+amount,...summary},guest?"Guest invoice":"Billing notice");
   }
@@ -925,7 +895,7 @@ class EmailService {
       replyTo: getBusinessEmail(),
       noticeId: approvalId ? `material-consent-${approvalId}` : undefined,
       subject: `FixMyDoor Services | ${title} | ${amount}`,
-      ...card(getPublicBaseUrl(), { fr, title, amount, tag: reference, contact: getBusinessEmail(), copy, rows: [[fr ? "Service" : "Service", service], [fr ? "Matériaux proposés" : "Proposed materials", description]], url: link.toString(), button: fr ? "Examiner et répondre" : "Review and respond", note: fr ? "Décision unique. Rouvrez ce lien privé sous 48 heures pour vérifier l’autorisation avant tout paiement." : "Respond once. Reopen this private link within 48 hours to verify management approval before handing over cash." }),
+      ...card(getPublicBaseUrl(), { fr, title, amount, amountLabel: fr ? "Montant proposé" : "Proposed cost", tag: reference, contact: getBusinessEmail(), copy, rows: [[fr ? "Service" : "Service", service], [fr ? "Matériaux proposés" : "Proposed materials", description]], url: link.toString(), button: fr ? "Examiner et répondre" : "Review and respond", note: fr ? "Décision unique. Rouvrez ce lien privé sous 48 heures pour vérifier l’autorisation avant tout paiement." : "Respond once. Reopen this private link within 48 hours to verify management approval before handing over cash." }),
       ...getCustomerEmailMetadata("status", reference),
     }, "Materials approval request");
   }
@@ -1065,28 +1035,19 @@ class EmailService {
 
     const useResend = this.getProviderName() === "resend";
     const logoAttachment = useResend ? undefined : getLogoAttachment();
-    const html = `
-      <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#fffaf2;border:1px solid #ead8bf;border-radius:20px;overflow:hidden;">
-        <div style="background:#2f241c;padding:22px;text-align:center;">
-          ${
-            renderEmailLogo(logoAttachment, { marginBottom: "0", textSize: "28px", hosted: useResend })
-          }
-        </div>
-        <div style="padding:24px;color:#3a281f;">
-          <h1 style="color:#6B4423;margin-top:0;">FixMyDoor Services email test</h1>
-          <p>This confirms the website can send emails through the configured SMTP account.</p>
-          <p>If you received this message, booking emails should also deliver to customers and admin.</p>
-        </div>
-      </div>
-    `;
-
+    const preview = card(getPublicBaseUrl(), {
+      tag: "DELIVERY TEST", title: "Your test email arrived",
+      copy: "This sample checks the FixMyDoor email layout and delivery to this inbox. No booking or payment is required.",
+      contact: getBusinessEmail(), logo: logoAttachment ? "cid:" + LOGO_CID : undefined,
+      button: "Visit FixMyDoor", url: getPublicBaseUrl()
+    });
     try {
       const sent = await this.sendEmail({
         from: this.config?.from,
         to,
         replyTo: getBusinessEmail(),
         subject: "FixMyDoor Services email test",
-        html,
+        ...preview,
         ...getCustomerEmailMetadata("test", "email-test"),
         attachments: logoAttachment ? [logoAttachment] : undefined,
       }, "Test", (error) => {

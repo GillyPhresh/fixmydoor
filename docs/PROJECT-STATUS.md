@@ -1,5 +1,11 @@
 # Engineering status
 
+## Invoice and email design · December 29, 2026
+
+InvoiceSheet and the shared mail card use the compact official logo and a consistent mobile layout. Invoices show the outstanding balance, payment history and itemized quantities. Guest print views hide payment controls. Billing notices distinguish refunds, payments received and balances due. Materials requests label proposed costs separately.
+
+Local Chromium checks covered 60 email layouts from 320 to 1440 px and invoice screens at 320, 390 and 1366 px, including French and print styles. Fixtures use simulated delivery. To reproduce, run the production build followed by `node --import tsx tests/mail-layout.mjs` and `node --import tsx tests/recovery-layout.mjs`.
+
 ## Remote consultation experience · December 27, 2026
 
 Guests can book a 20-minute assessment at /request-a-repair?visit=remote. The service catalogue controls the CAD price. Suggested weekday call times are 9 a.m., 11 a.m., 1 p.m. and 3 p.m. Montréal time for the next 60 days. Guests see the times in their chosen zone. A preference does not reserve the time. One shared consultation calendar prevents overlapping calls. Management can choose another agreed time in the customer’s zone.

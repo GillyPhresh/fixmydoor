@@ -72,6 +72,7 @@ export function card(
   base: string,
   o: {
     amount?: string;
+    amountLabel?: string;
     received?: boolean;
     service?: string;
     title: string;
@@ -97,6 +98,7 @@ export function card(
   const detail = (v: unknown) => e(v).replace(/\r?\n/g, "<br>");
   const amount = o.amount;
   const lead = amount ? o.title.replace(" · " + amount, "") : o.title;
+  const amountLabel = o.amountLabel || (o.received ? tr("Amount received", "Montant reçu") : tr("Amount due", "Montant à payer"));
   const cta = o.url
     ? `<a href="${e(o.url)}" style="display:block;text-align:center;padding:15px 10px;border-radius:10px;color:#fff;background:#c43b08;font:bold 16px/21px Arial,sans-serif;text-decoration:none">${e(o.button)} &nbsp; &rarr;</a>`
     : "";
@@ -107,38 +109,38 @@ export function card(
     )
     .join("");
   const html = `<!doctype html><html lang="${o.fr ? "fr" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>@media(max-width:480px){.panel{padding:18px!important}.hero{font-size:24px!important}.brand{padding:13px 16px!important}.word{font-size:18px!important}.nation{font-size:11px!important}}</style></head>
+<style>@media(max-width:480px){.panel{padding:20px!important}.hero{font-size:27px!important}.brand{padding:18px 20px 0!important}.word{font-size:20px!important}.outer{padding:0!important}.shell{border-radius:0!important}}</style></head>
 <body style="margin:0;background:#f5f1eb"><div style="display:none;max-height:0;overflow:hidden">${e(o.title + " · " + o.copy)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:12px 6px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:white;table-layout:fixed;max-width:610px;font:16px/1.48 Arial,sans-serif;color:#392115;border-radius:20px;overflow:hidden;text-align:left;word-break:break-word;overflow-wrap:anywhere">
-<tr><td class="brand" style="padding:17px 28px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td width="56"><img src="${e(o.logo || base + "/email-mark-v1.png")}" alt="" width="60" style="display:block;margin-left:-6px"></td>
-<td style="line-height:1.05"><strong class="word" style="font-size:22px;letter-spacing:-.8px">FixMyDoor</strong><br><span style="font-size:14px">Services</span></td>
-<td class="nation" align="right" style="font-size:12px;color:#884612;font-weight:bold">CANADA</td></tr></table></td></tr>
-<tr><td bgcolor="#fff0d8"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed"><tr>
-<td class="panel" style="padding:28px;width:53%;height:106px"><b style="color:#974414;font-size:11px;letter-spacing:1.5px">${e(o.tag)}</b>
-<h1 class="hero" style="margin:7px 0;color:#3f1e0e;font:bold 32px/1.1 Arial,sans-serif;letter-spacing:-1px">${e(lead)}</h1>
-${o.service ? `<span style="color:#664127;font-size:15px">${e(o.service)}</span>` : ""}</td>
-<td width="40%" background="${e(base)}/email-service-v1.jpg" style="background-image:url('${e(base)}/email-service-v1.jpg');background-position:65% center;background-size:cover;background-repeat:no-repeat;border-left:4px solid #e7a139"></td>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" class="outer" style="padding:22px 8px">
+<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" style="background:white;table-layout:fixed;max-width:610px;font:16px/1.48 Arial,sans-serif;color:#392115;border-radius:16px;overflow:hidden;text-align:left;word-break:break-word;overflow-wrap:anywhere">
+<tr><td class="brand" bgcolor="#351d11" style="padding:26px 32px 0">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+<td width="88"><img src="${e(o.logo || base + "/email-mark-v1.png")}" alt="" width="84" style="display:block;background:#fff;border-radius:9px"></td>
+<td style="padding-left:9px;line-height:1.1;color:#fff"><strong class="word" style="font-size:23px;letter-spacing:-.8px">FixMyDoor</strong><br><span style="color:#ffcf88;letter-spacing:3px;font-size:11px;font-weight:bold">SERVICES</span></td>
 </tr></table></td></tr>
-<tr><td class="panel" style="padding:26px 30px">
-${amount ? `<p style="font-size:13px;color:#795439;margin:0 0 2px">${o.received?tr("Amount received","Montant reçu"):tr("Amount due", "Montant à payer")}</p><strong style="font-size:30px;letter-spacing:-1px">${e(amount)}</strong>` : ""}
-<p style="margin:${amount ? "10px" : "0"} 0 16px;line-height:1.55">${detail(o.copy)}</p>
+<tr><td class="panel" bgcolor="#351d11" style="padding:24px 32px 28px;border-bottom:4px solid #e99b41">
+<div style="color:#ffd08a;font:bold 12px/1.45 Arial,sans-serif;letter-spacing:1px">${e(o.tag)}</div>
+<h1 class="hero" style="margin:7px 0 0;color:#fff;font:bold 33px/1.15 Arial,sans-serif;letter-spacing:-.8px">${e(lead)}</h1>
+${o.service ? `<div style="margin-top:7px;color:#ffebd7;font-size:16px">${e(o.service)}</div>` : ""}</td></tr>
+<tr><td class="panel" style="padding:27px 32px 30px">
+${amount ? `<div style="padding:15px 18px;border-radius:10px;margin-bottom:20px;background:${o.received?"#eaf7f1;color:#116247":"#fff5e6;color:#873607"}"><div style="font:bold 14px/1.4 Arial,sans-serif">${e(amountLabel)}</div><strong style="font:bold 29px/1.3 Arial,sans-serif;letter-spacing:-.7px">${e(amount)}</strong></div>` : ""}
+<p style="margin:0 0 18px;line-height:1.55">${detail(o.copy)}</p>
 ${cta}
-${o.note ? `<p style="font-size:13px;color:#705543;line-height:1.45;text-align:center;margin:10px 0 0">${e(o.note)}</p>` : ""}
-${receipt ? `<h2 style="font-size:18px;margin:25px 0 0;padding-top:18px;border-top:2px solid #eab56b">${o.service ? tr("Request details", "Votre demande") : tr("Summary", "Récapitulatif")}</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;line-height:1.4">${receipt}</table>` : ""}
+${o.note ? `<p style="font-size:14px;color:#705543;line-height:1.5;margin:13px 0 0">${detail(o.note)}</p>` : ""}
+${receipt ? `<h2 style="font-size:18px;margin:24px 0 0;padding-top:19px;border-top:2px solid #edddc8">${tr("Details", "Détails")}</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;line-height:1.4">${receipt}</table>` : ""}
 ${o.extra || ""}</td></tr>
-<tr><td class="panel" style="padding:22px 30px;background:#391f12;color:white;font-size:14px">
-<strong style="font-size:18px;color:#ffd491">${tr("Need a hand?", "Besoin d’aide?")}</strong><br>${tr("Reply to this email or call our team.", "Répondez à ce courriel ou appelez notre équipe.")}<br>
-<a href="tel:+14383471823" style="display:inline-block;padding:12px 14px 8px 0;color:white">+1 (438) 347-1823</a>
-<a style="display:inline-block;padding:8px 0;color:white" href="mailto:${e(o.contact)}">${e(o.contact)}</a>
-<div style="margin-top:10px;padding-top:12px;border-top:1px solid #795039"><a href="${e(base)}" style="color:#ffd491;text-decoration:none;font-weight:bold">fixmydoor.ca &nbsp; ↗</a><br><span style="color:#fff1db;font-size:13px">${registration}</span></div></td></tr></table></td></tr></table></body></html>`;
+<tr><td class="panel" style="padding:20px 32px;background:#fcf8f1;border-top:1px solid #ebdecd;font-size:14px">
+<strong style="font-size:17px">${tr("Need a hand?", "Besoin d’aide?")}</strong><br>${tr("Reply to this email or call our team.", "Répondez à ce courriel ou appelez notre équipe.")}<br>
+<a href="tel:+14383471823" style="display:inline-block;padding:10px 16px 8px 0;color:#90320a">+1 (438) 347-1823</a>
+<a style="display:inline-block;padding:8px 0;color:#90320a" href="mailto:${e(o.contact)}">${e(o.contact)}</a>
+<div style="margin-top:8px;padding-top:12px;border-top:1px solid #e4d4c1;color:#715c50;font-size:13px"><a href="${e(base)}" style="color:#602e16;text-decoration:none;font-weight:bold">fixmydoor.ca &nbsp; ↗</a><br>${registration}</div></td></tr></table></td></tr></table></body></html>`;
 
   return {
     html,
     text: [
       o.title,
       o.service,
+      amount && !o.title.includes(amount) && amountLabel + " · " + amount,
       o.copy,
       o.url && o.button + " — " + o.url,
       o.note,

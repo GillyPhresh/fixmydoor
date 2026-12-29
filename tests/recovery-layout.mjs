@@ -36,6 +36,14 @@ const malicious = renderToStaticMarkup(
   })
 );
 assert.ok(!malicious.includes("<svg") && !malicious.includes("javascript:"));
+for (const status of ["DRAFT", "VOIDED", "PAID"]) {
+  const view = renderToStaticMarkup(React.createElement(InvoiceSheet, {
+    bill: { ...bill, status, paidCents: status === "PAID" ? bill.totalCents : 0 },
+    pay: "/api/pay-service#sample",
+  }));
+  assert.doesNotMatch(view, /fi-action|pay-service/);
+  assert.equal(view.includes('data-state="paid"'), status === "PAID");
+}
 app.use(express.static("dist/public"));
 app.use((req, res) => res.sendFile(resolve("dist/public/index.html")));
 const server = app.listen(0, "127.0.0.1");
@@ -148,12 +156,15 @@ try {
     await page.locator(".fi-sheet").waitFor();
     assert.equal(new URL(page.url()).hash, "");
     assert.match(await page.locator(".fi-head").innerText(), /224.25/);
+    assert.equal(await page.locator(".fi-top").evaluate(el => getComputedStyle(el).borderBottomWidth), "4px");
+    assert.ok(await page.locator(".fi-brand img").evaluate(el => el.naturalWidth > 0));
     await check("invoice");
     await page.locator("#lang").click();
     await page.locator(".fi-sheet[lang=fr]").waitFor();
     await check("facture");
     await page.emulateMedia({ media: "print" });
     assert.equal(await page.locator(".fi-action").isVisible(), false);
+    if (dir && width === 1366) await check("print");
     await page.emulateMedia({ media: "screen" });
     await page.goto(base + "/api/pay-service#demo");
     await page.getByText(/Pay deposit/).waitFor();

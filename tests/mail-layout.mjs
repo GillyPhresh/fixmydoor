@@ -1,4 +1,4 @@
-import { emailService } from "../server/email.ts";
+import { emailService, getPublicBaseUrl } from "../server/email.ts";
 import { standardRate } from "../shared/service-prices.ts";
 import { chromium } from "@playwright/test";
 import { bookingMail } from "../server/mail-design.ts";
@@ -57,12 +57,46 @@ try {
     };
     await emailService.sendBillingNotice.call(stub,"demo@example.invalid","fixture","Receipt","INV-DEMO",15900,"","/api/pay-service#sample",true,standardRate("door-repair"),fr,true);
   }
+  for (const [kind, fr, label] of [
+    ["Refund", true, "Montant du remboursement"],
+    ["Refund", false, "Refund amount"],
+    ["Receipt", false, "Amount received"],
+    ["Retry", false, "Amount due"],
+  ]) {
+    const stub = {
+      canSendEmail: () => true,
+      sendEmail: async msg => {
+        for (const body of [msg.html, msg.text]) {
+          assert.ok(body.includes(label) && body.includes("159.00"));
+          if (kind !== "Retry") assert.doesNotMatch(body, /Amount due|Montant à payer|Review and pay/);
+        }
+        receipts[kind + (fr ? "FR" : "EN")] = msg.html.replace(/https?:\/\/[^/"]+\/email-/g,base+"/email-");
+        return true;
+      },
+    };
+    assert.ok(await emailService.sendBillingNotice.call(stub,"demo@example.invalid","fixture",kind,"INV-DEMO",15900,"","/api/pay-service#sample",true,undefined,fr));
+  }
+  for (const [name, method, args, expected] of [
+    ["invite", "sendPortalInvitation", [b.email, getPublicBaseUrl() + "/portal/invite#" + "a".repeat(48), "TECHNICIAN"], /48 hours/],
+    ["reset", "sendPortalPasswordReset", [b.email, getPublicBaseUrl() + "/portal/recover#" + "b".repeat(48)], /30 minutes/],
+    ["request", "sendPaymentRequest", [b,15900,"SERVICE","https://checkout.stripe.com/sample"], /Review and pay with Stripe/],
+    ["confirmed", "sendPaymentConfirmation", [b,15900,"SERVICE"], /Amount received/],
+  ]) {
+    const stub = {
+      canSendEmail: () => true,
+      getProviderName: () => "resend",
+      sendEmail: async msg => {
+        assert.match(msg.html, expected);
+        receipts[name] = msg.html.replace(/https?:\/\/[^/"]+\/email-/g,base+"/email-");
+        return true;
+      },
+    };
+    assert.ok(await emailService[method].call(stub, ...args), name);
+  }
   await page.route("**/*", route =>
-    route.request().url() === base + "/email-service-v1.jpg"
-      ? route.fulfill({ path: "client/public/email-service-v1.jpg" })
-      : route.request().url() === base + "/email-mark-v1.png"
-        ? route.fulfill({ path: "client/public/email-mark-v1.png" })
-        : route.abort()
+    route.request().url() === base + "/email-mark-v1.png"
+      ? route.fulfill({ path: "client/public/email-mark-v1.png" })
+      : route.abort()
   );
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
@@ -111,7 +145,7 @@ try {
         });
     }
   }
-  console.log("28 layouts and 72 local reminder times passed");
+  console.log("60 layouts and 72 local reminder times passed");
 } finally {
   await browser.close();
 }

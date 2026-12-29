@@ -98,22 +98,18 @@ export function InvoiceSheet({
   const other = (b.taxCents || 0) - (b.gstCents || 0) - (b.qstCents || 0);
   return (
     <article className="fi-sheet" lang={fr ? "fr" : "en"}>
-      <div className="fi-top">
+      <header className="fi-top">
         <div className="fi-brand">
-          <img src="/invoice-mark.webp" width="55" height="55" alt="" />
-          <div>
-            FixMyDoor<small>Services</small>
-          </div>
+          <img src="/email-mark-v1.png" width="96" height="54" alt="" />
+          <div>FixMyDoor<small>Services</small></div>
         </div>
-        <span className="fi-tag" data-paid={due === 0}>
-          {tag}
-        </span>
-      </div>
-      <div className="fi-head">
-        <div>
+        <div className="fi-number">
           <strong>{t("Invoice", "Facture")}</strong>
           <small>{b.number}</small>
         </div>
+      </header>
+      <div className="fi-head" data-state={open && overdue && due > 0 ? "late" : due === 0 && (open || b.status === "PAID") ? "paid" : "standard"}>
+        <span className="fi-tag">{tag}</span>
         <div>
           <small>
             {open
@@ -145,7 +141,7 @@ export function InvoiceSheet({
       {b.description && !items.some(l => l.description === b.description) && (
         <div className="fi-description">{b.description}</div>
       )}
-      <div className="fi-items">
+      <section className="fi-items" aria-label={t("Invoice items", "Articles facturés")}>
         <div className="fi-row">
           <small>{t("Service or item", "Service ou article")}</small>
           <small>{t("Amount", "Montant")}</small>
@@ -169,7 +165,7 @@ export function InvoiceSheet({
             )}
           </div>
         )}
-      </div>
+      </section>
       <div className="fi-totals">
         {row(
           t("Subtotal", "Sous-total"),
@@ -201,6 +197,7 @@ export function InvoiceSheet({
           {t("Questions about this invoice?", "Questions sur cette facture ?")}
         </b>
         <a href={"mailto:" + businessEmail}>{businessEmail}</a>
+        <a href="tel:+14383471823">+1 (438) 347-1823</a>
         <span>fixmydoor.ca · {registration}</span>
       </div>
     </article>
