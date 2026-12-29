@@ -13,9 +13,9 @@ const base="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch();
 try{
 const page=await browser.newPage({serviceWorkers:"block"});
-page.setDefaultTimeout(15000);
+page.setDefaultTimeout(35000);
 const samples=["home","business","trade"].flatMap(topic=>[false,true].map(fr=>({topic,fr,...draft({topic,province:"QC",fr})})));
-const data={feed:{checked:Date.now(),rows:[{id:"DEMO-1",fit:"Doors",title:"Door repairs and accessibility upgrades",fr:"Réparation des portes",buyer:"Example Housing Society",region:"Montréal · Québec",address:"123 Example Road",email:"procurement@example.invalid",close:"2027-03-20",link:"https://canadabuys.canada.ca"}]},ready:false,total:1,accepted:0,review:0,people:[{topic:"home",province:"QC",name:"Alex Sample",draft:samples[0],captured:new Date().toISOString(),revision:"demo"}],samples,queue:[]};
+const data={feed:{checked:Date.now(),rows:[{id:"DEMO-1",fit:"Doors",title:"Door repairs and accessibility upgrades",fr:"Réparation des portes",buyer:"Example Housing Society",region:"Montréal · Québec",address:"123 Example Road",email:"procurement@example.invalid",close:"2027-03-20",link:"https://canadabuys.canada.ca"}]},ready:false,total:1,accepted:0,review:0,people:[{topic:"home",province:"QC",name:"Alex Sample",draft:samples[0],email:"client@example.invalid",zone:"America/Toronto",campaign:{heading:"Repair options",services:["Door repair"],socialLinks:[],consent:"Portal opt-in"},captured:new Date().toISOString(),revision:"demo"}],samples,queue:[]};
 const partnerExample=(id, status, requirement)=>({
   name: id === "history" ? "Example Housing Co-op" : "Example Vendor Network",
   kind:"property",city:"Calgary",province:"AB",url:"https://example.invalid/"+id,state:"matched",

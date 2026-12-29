@@ -2,7 +2,7 @@ import {Desk} from "../components/ServiceDesk";
 import {PasswordInput} from "@/components/Interface";
 import {PhoneAlerts,RequestActions} from "../components/RequestActions";
 import AccountTools from "../components/AccountTools";
-import { useSearch } from "wouter";
+import { useSearch, useLocation } from "wouter";
 import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from "react";
 import axios from "axios";
 import {
@@ -319,6 +319,7 @@ function Dashboard({ manager }: { manager: Manager }) {
   );
 }
 export default function Management({ children }: { children?: ReactNode }) {
+  const [, navigate] = useLocation();
   const search = useSearch();
   const section = location.pathname + "?" + search;
   const [user, setUser] = useState<Manager | null>(),
@@ -330,6 +331,10 @@ export default function Management({ children }: { children?: ReactNode }) {
   const [filter,setFilter]=useState("");
   const [leaving,setLeaving]=useState(false);
   const rail = useRef<HTMLElement>(null);
+  useEffect(() => {
+    drawer.current?.close();
+    setFilter("");
+  }, [section]);
   useEffect(()=>{
     const current=rail.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if(current && rail.current) rail.current.scrollTop=Math.max(0,current.offsetTop-rail.current.clientHeight/2);
@@ -439,7 +444,7 @@ export default function Management({ children }: { children?: ReactNode }) {
   });
   const nav = (
     <>
-      <a className="mg-brand" href="/admin">
+      <a className="mg-brand" href="/admin" onClick={()=>{drawer.current?.close();setFilter("")}}>
         <Wordmark />
       </a>
       <label className="mg-find"><Search size={17}/><input type="search" aria-label="Find a section" placeholder="Find a section" value={filter}
@@ -485,7 +490,12 @@ export default function Management({ children }: { children?: ReactNode }) {
         <a href="/admin">
           <Wordmark />
         </a>
-        <form action="/admin">
+        <form action="/admin" onSubmit={event=>{
+          event.preventDefault();
+          const q = String(new FormData(event.currentTarget).get("q") || "");
+          navigate("/admin?" + new URLSearchParams({tab:"jobs",q}));
+          window.scrollTo({top:0,behavior:"instant"});
+        }}>
           <Search size={18} />
           <input type="hidden" name="tab" value="jobs" />
           <input

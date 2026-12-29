@@ -2376,14 +2376,28 @@ async function startServer() {
       let totalCount = 0;
 
       if (workflowFilter && workflowFilter !== "ALL") {
-        const allMatchingBookings = (await prisma.booking.findMany({
-          where,
-          orderBy: { createdAt: "desc" },
-        })).map(toBooking).filter((booking) => matchesWorkflowFilter(booking, workflowFilter));
-
-        if(workflowFilter==="REMINDERS")allMatchingBookings.sort((a,b)=>getBookingReminderTime(a)-getBookingReminderTime(b));
-        totalCount = allMatchingBookings.length;
-        bookings = allMatchingBookings.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+        // Keep attachments, long notes and histories out of the filter scan.
+        // Read the page from the same snapshot and preserve reminder order.
+        const result = await prisma.$transaction(async tx => {
+          const candidates = await tx.booking.findMany({
+            where,
+            select: {
+              id: true, createdAt: true, preferredDate: true, country: true,
+              requestScope: true, urgency: true, quoteAmount: true,
+              appointmentTime: true, reminderAt: true, status: true, paymentStatus: true,
+            },
+            orderBy: { createdAt: "desc" },
+          });
+          const matches = candidates.map(toBooking).filter(b => matchesWorkflowFilter(b, workflowFilter));
+          if (workflowFilter === "REMINDERS")
+            matches.sort((a,b) => getBookingReminderTime(a) - getBookingReminderTime(b));
+          const ids = matches.slice((pageNum - 1) * limitNum, pageNum * limitNum).map(b => b.id);
+          const rows = ids.length ? await tx.booking.findMany({ where: { id: { in: ids } } }) : [];
+          const byId = new Map(rows.map(row => [row.id, row]));
+          return { total: matches.length, rows: ids.map(id => byId.get(id)!) };
+        });
+        totalCount = result.total;
+        bookings = result.rows;
       } else {
         const [pagedBookings, count] = await Promise.all([
           prisma.booking.findMany({
@@ -2791,6 +2805,7 @@ async function startServer() {
         thisWeekBookings,
         thisMonthBookings,
         futureReminders,
+        recentBookings,
       ] = await Promise.all([
         prisma.booking.count(),
         prisma.booking.count({ where: { status: "PENDING" } }),
@@ -2839,10 +2854,7 @@ async function startServer() {
           select:{id:true,status:true,reminderAt:true,appointmentTime:true,name:true,createdAt:true,repairType:true},
           orderBy:{reminderAt:"asc"}
         }),
-      ]);
-
-      // Get recent bookings
-      const recentBookings = await prisma.booking.findMany({
+        prisma.booking.findMany({
         take: 5,
         orderBy: { createdAt: "desc" },
         select: {
@@ -2852,7 +2864,8 @@ async function startServer() {
           createdAt: true,
           repairType: true,
         },
-      });
+        }),
+      ]);
       const pendingReminders=futureReminders.filter(b=>upcoming(b))
       const dueReminderBookings=pendingReminders.length
       const recentReminderBookings=pendingReminders.slice(0,5)

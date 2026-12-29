@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import { registration, businessLine } from "../../../shared/registration";
 import {postalAreas,Suggestions,towns} from "@/components/Choices";
 import {upcoming} from "../../../shared/upcoming";
@@ -650,6 +651,11 @@ function BookingPhoto({photo,index}:{photo:string;index:number}) {
 }
 
 export default function Admin() {
+  const [, move] = useLocation();
+  function openSection(path: string) {
+    move(path);
+    window.scrollTo({top:0,behavior:"instant"});
+  }
   const query = new URLSearchParams(location.search);
   const authenticated = true;
 
@@ -1281,7 +1287,7 @@ export default function Admin() {
       setWorkflowFilter("ALL");
       setCurrentPage(1);
       toast.success("Customer and service request saved");
-      location.assign("/admin/commercial#booking/"+createdBooking.id);
+      openSection("/admin/commercial#booking/"+createdBooking.id);
     } catch (err: any) {
       setCallError(err?.response?.data?.error || "Unable to save. Check your connection and try again.");
     } finally {
@@ -1790,7 +1796,7 @@ export default function Admin() {
   };
 
   const updateBookingStatus = async (id: string, status: BookingStatus) => {
-    location.assign("/admin?tab=jobs&booking="+encodeURIComponent(id)+"&next="+status);
+    openSection("/admin?tab=jobs&booking="+encodeURIComponent(id)+"&next="+status);
   };
 
   const deleteBooking = async (id: string) => {
@@ -1888,7 +1894,7 @@ export default function Admin() {
                   <button
                     key={booking.id}
                     type="button"
-                    onClick={() => location.assign("/admin?tab=jobs&booking="+encodeURIComponent(booking.id))}
+                    onClick={() => openSection("/admin?tab=jobs&booking="+encodeURIComponent(booking.id))}
                     className={`rounded-2xl border bg-white p-3 text-left shadow-sm ${isJobWithinTwoHours(booking) || isReminderDueForAdmin(booking) ? "border-rose-200" : "border-[#ead8bf]"}`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1920,7 +1926,7 @@ export default function Admin() {
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:justify-end">
-                <Button variant="outline" onClick={()=>location.assign("/admin/portals")}>Portal access</Button>
+                <Button variant="outline" onClick={()=>openSection("/admin/portals")}>Portal access</Button>
                 <Dialog open={ownerPhotoDialogOpen} onOpenChange={setOwnerPhotoDialogOpen}>
                   <DialogTrigger asChild>
                     <Button type="button" variant="outline" className="h-10 bg-white px-2 text-xs md:text-sm">
@@ -2175,7 +2181,7 @@ export default function Admin() {
                   type="button"
                   variant="outline"
                   className="h-10 bg-white px-2 text-xs md:text-sm"
-                  onClick={() => location.assign("/admin/coverage")}
+                  onClick={() => openSection("/admin/coverage")}
                 >
                   <Bell className="mr-1.5 h-4 w-4" />
                   Coverage

@@ -63,7 +63,7 @@ function AdminRoute() {
   </Admin>;
 }
 
-const publicPages = /^\/(?:services(?:\/[\w-]+)?|about|contact|coverage(?:\/[A-Za-z]+)?|request-a-repair|technician-application)?$/;
+const publicPages = /^\/(?:services(?:\/[\w-]+)?|about|contact|faq|privacy-policy|terms-and-conditions|technician-policy|service-report|coverage(?:\/[A-Za-z]+)?|request-a-repair|technician-application)?$/;
 const staffPages = /^\/admin(?:\/(?:commercial|notify|portals|coverage|opportunities|recruitment))?$/;
 
 // Only intercept ordinary internal links. Keep private tokens, downloads,
@@ -100,16 +100,29 @@ function FastNavigation() {
     function warm(event: Event) {
       if (!(event.target instanceof Element)) return;
       const a = event.target.closest<HTMLAnchorElement>("a[href]");
-      if (!a || a.origin !== location.origin || a.pathname === location.pathname) return;
+      if (!a || a.origin !== location.origin || a.target || a.hasAttribute("download")) return;
+      if (a.pathname === "/admin" && staffPages.test(location.pathname)) {
+        const tab = new URLSearchParams(a.search).get("tab");
+        if (tab === "jobs") void import("./pages/Admin").catch(() => {});
+        if (tab === "recovery") void import("./pages/Recovery").catch(() => {});
+        if (tab === "visits") void import("./pages/Visits").catch(() => {});
+        if (tab === "business") void import("./pages/Operations").catch(() => {});
+      }
+      if (a.pathname === location.pathname) return;
+      if (a.pathname === "/technician-application") void import("./pages/Recruitment").catch(() => {});
+      if (a.pathname === "/coverage") void import("./pages/Coverage").catch(() => {});
+      if (["/about","/contact","/faq"].includes(a.pathname)) void import("./pages/CompanyPage").catch(() => {});
       if (a.pathname === "/request-a-repair") void import("./pages/Home").catch(() => {});
       if (a.pathname.startsWith("/services")) void import("./pages/ServiceDivisions").catch(() => {});
       if (a.pathname === "/admin/commercial") void import("./pages/Commercial").catch(() => {});
     }
+    document.addEventListener("pointerdown", warm, {passive:true});
     document.addEventListener("pointerover", warm);
     document.addEventListener("focusin", warm);
     document.addEventListener("click", follow);
     return () => {
       document.removeEventListener("click", follow);
+      document.removeEventListener("pointerdown", warm);
       document.removeEventListener("pointerover", warm);
       document.removeEventListener("focusin", warm);
     };

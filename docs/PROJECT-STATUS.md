@@ -1,5 +1,11 @@
 # Engineering status
 
+## Mobile and desktop section checks
+
+Run `node tests/section-navigation.mjs` after the production build. The local browser sweep uses a simulated manager, empty lists and deliberately unavailable endpoints. It checks the mobile menu, password dialog dismissal, admin navigation without full document loads, browser errors and page width. It covers 33 management destinations and 17 public or portal routes at 360 and 1366 pixels. It does not submit real forms or exercise every action within a section.
+
+Management links and search keep the navigation shell mounted. Filtered booking requests select workflow fields first and fetch full records for the current page in the same database transaction. Commercial search cancels superseded requests before dispatch during rapid typing.
+
 ## Navigation performance
 
 Public booking and management navigation reuse the loaded application. Management rechecks the session when changing sections and requests current data in parallel. Checkout, portal links and tracking links retain native navigation. Run `node tests/navigation-speed.mjs` after building to check browser history, document loads and session checks on mobile and desktop with synthetic data and a 150 ms server delay.

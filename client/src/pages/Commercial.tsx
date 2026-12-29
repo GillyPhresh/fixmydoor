@@ -115,13 +115,19 @@ function useRecord<T>(url: string | null, refresh: number) {
   useEffect(() => {
     if (!url) return;
     const ctrl = new AbortController();
-    api
+    // Cancel superseded keystrokes before starting any remote search.
+    const run = () => api
       .get<T>(url, { signal: ctrl.signal, timeout:15000 })
       .then(r => set({ key, data: r.data }))
       .catch(() => {
         if (!ctrl.signal.aborted) set({ key, failed: true });
       });
-    return () => ctrl.abort();
+    const delay = /[?&]q=[^&]+/.test(url) ? window.setTimeout(run, 180) : undefined;
+    if (delay === undefined) void run();
+    return () => {
+      window.clearTimeout(delay);
+      ctrl.abort();
+    };
   }, [url, key]);
   return state.key === key ? state : { key };
 }

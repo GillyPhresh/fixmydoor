@@ -17,7 +17,7 @@ try{
  await page.route("**/*",r=>{
  const u=new URL(r.request().url())
  if(u.origin!==base)return r.abort()
- return u.pathname.startsWith("/api/")?r.fulfill({json:{}}):r.continue()
+ return u.pathname.startsWith("/api/")?r.fulfill({json:{reviews:[]}}):r.continue()
  })
  for(const width of [320,390,1366]){
  await page.setViewportSize({width,height:850})
