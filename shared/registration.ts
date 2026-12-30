@@ -2,4 +2,4 @@
 export const businessEmail = "booking@fixmydoor.ca";
 export const neq = "2282809146";
 export const registration = "Richard Ampofo · NEQ " + neq;
-export const businessLine = registration + " · " + businessEmail;
+export const businessLine = "FixMyDoor Services · " + businessEmail;

@@ -1,4 +1,3 @@
-import { registration } from "../../../shared/registration";
 import {postalAreas,Suggestions,towns} from "@/components/Choices";
 import {applyLocationDefault} from "@/components/language";
 import {allowsVideo,visitProblem} from "@shared/visit-policy";
@@ -1267,7 +1266,6 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       tag: item.tag || "Document",
       url: item.items || "#",
     }));
-  const ownerProfileImage = dynamicItems("ownerProfile")[0]?.image || technicianImage;
   const dynamicAdverts: DisplayAdvert[] = dynamicItems("advert").map((item) => ({
     id: item.id,
     title: item.title,
@@ -3273,14 +3271,14 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
         <div className="container grid max-w-[1180px] gap-6 md:grid-cols-[0.58fr_1.42fr] md:items-start">
           <div className="relative order-2 md:order-1">
             <div className="relative mx-auto flex h-[280px] max-w-[240px] items-center justify-center overflow-hidden rounded-[24px] border border-white/70 bg-[linear-gradient(180deg,_#f7efe4,_#ffffff)] shadow-[0_16px_42px_rgba(66,40,18,0.13)] sm:h-[340px] sm:max-w-[300px] md:mx-0 md:h-[380px] md:max-w-[320px] md:rounded-[26px]">
-              <img src={ownerProfileImage} alt="Richard Ampofo working on a door repair" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
+              <img src={heroImage} alt="Door repair services" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
             </div>
           </div>
           <div className="order-1 md:order-2">
-            <p className="text-xs font-bold uppercase tracking-[0.34em] text-primary">Meet the Expert</p>
-            <h2 className="mt-3 font-display text-3xl font-bold text-secondary md:text-4xl">Richard Ampofo</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.34em] text-primary">About our services</p>
+            <h2 className="mt-3 font-display text-3xl font-bold text-secondary md:text-4xl">FixMyDoor Services</h2>
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-foreground/75 md:mt-4 md:text-base">
-              Richard runs FixMyDoor Services with a simple approach: look at the problem, explain the options clearly, and do the work in a way that feels solid when you use it again.
+              Our approach is simple. We review the problem, explain the options clearly and provide practical repair solutions.
             </p>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-foreground/75 md:mt-3 md:text-base">
               The business is based in Canada and can also help with international repair questions or product requests.
@@ -3745,7 +3743,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
             </div>
             <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-white/10 pt-2.5">
               <div className="min-w-0 text-[0.68rem] leading-relaxed text-white/58">
-                <p>&copy; 2017-2026 FixMyDoor Services · {registration}</p>
+                <p>&copy; 2017-2026 FixMyDoor Services</p>
                 <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-1">
                   <a href="/privacy-policy" className="font-bold text-white/78 underline-offset-4 hover:text-primary hover:underline">Privacy Policy</a>
                   <a href="/terms-and-conditions" className="font-bold text-white/78 underline-offset-4 hover:text-primary hover:underline">Terms & Conditions</a>
@@ -3858,7 +3856,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
           </div>
 
           <div className="mt-5 hidden flex-col gap-2 border-t border-white/10 pt-4 text-xs text-white/60 md:flex md:flex-row md:items-center md:justify-between">
-            <p>&copy; 2017-2026 FixMyDoor Services · {registration} Door and furniture repair support from Canada.</p>
+            <p>&copy; 2017-2026 FixMyDoor Services · Door and furniture repair support from Canada.</p>
             <div className="flex items-center gap-3">
               <a href="/privacy-policy" className="font-bold text-white/78 underline-offset-4 hover:text-primary hover:underline">Privacy Policy</a>
               <a href="/terms-and-conditions" className="font-bold text-white/78 underline-offset-4 hover:text-primary hover:underline">Terms & Conditions</a>

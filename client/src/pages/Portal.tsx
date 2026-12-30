@@ -1,4 +1,3 @@
-import { registration } from "../../../shared/registration";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { InvoiceSheet } from "../../../shared/InvoiceSheet";
@@ -670,7 +669,7 @@ export default function Portal() {
         { href: "#portal-invoices", label: t("Invoices"), icon: FileText },
       ]),
     ]}/>
-    <footer className="portal-footer">FixMyDoor Services · {registration} · Montréal, Québec · <a href="/privacy-policy">Privacy</a> · <a href="/terms-and-conditions">Terms</a></footer>
+    <footer className="portal-footer">FixMyDoor Services · Montréal, Québec · <a href="/privacy-policy">Privacy</a> · <a href="/terms-and-conditions">Terms</a></footer>
   </main>;
 }
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { businessEmail, registration } from "./registration";
+import { businessEmail } from "./registration";
 
 type Bill = {
   number: string;
@@ -198,7 +198,7 @@ export function InvoiceSheet({
         </b>
         <a href={"mailto:" + businessEmail}>{businessEmail}</a>
         <a href="tel:+14383471823">+1 (438) 347-1823</a>
-        <span>fixmydoor.ca · {registration}</span>
+        <span>fixmydoor.ca</span>
       </div>
     </article>
   );

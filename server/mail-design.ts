@@ -1,4 +1,3 @@
-import { registration } from "../shared/registration";
 import type { Booking } from "../shared/types";
 import { zoneFor } from "../shared/appointment";
 import { packageTerms,priceCode, rateName, localizedScope } from "../shared/service-prices";
@@ -133,7 +132,7 @@ ${o.extra || ""}</td></tr>
 <strong style="font-size:17px">${tr("Need a hand?", "Besoin d’aide?")}</strong><br>${tr("Reply to this email or call our team.", "Répondez à ce courriel ou appelez notre équipe.")}<br>
 <a href="tel:+14383471823" style="display:inline-block;padding:10px 16px 8px 0;color:#90320a">+1 (438) 347-1823</a>
 <a style="display:inline-block;padding:8px 0;color:#90320a" href="mailto:${e(o.contact)}">${e(o.contact)}</a>
-<div style="margin-top:8px;padding-top:12px;border-top:1px solid #e4d4c1;color:#715c50;font-size:13px"><a href="${e(base)}" style="color:#602e16;text-decoration:none;font-weight:bold">fixmydoor.ca &nbsp; ↗</a><br>${registration}</div></td></tr></table></td></tr></table></body></html>`;
+<div style="margin-top:8px;padding-top:12px;border-top:1px solid #e4d4c1;color:#715c50;font-size:13px"><a href="${e(base)}" style="color:#602e16;text-decoration:none;font-weight:bold">fixmydoor.ca &nbsp; ↗</a></div></td></tr></table></td></tr></table></body></html>`;
 
   return {
     html,
@@ -147,7 +146,6 @@ ${o.extra || ""}</td></tr>
       ...rows.map(([k, v]) => k + ": " + v),
       help,
       "+1 (438) 347-1823 · " + o.contact,
-      registration,
       base,
     ]
       .filter(Boolean)
