@@ -83,9 +83,9 @@ function toContentItem(item: any): ContentItem {
   };
 }
 
-export async function listPublicContent() {
+export async function listPublicContent(projectsOnly = false) {
   const items = await prisma.contentItem.findMany({
-    where: { active: true },
+    where: { active: true, ...(projectsOnly ? { category: "projectGallery" } : {}) },
     orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
   });
 

@@ -1,5 +1,9 @@
 # Engineering status
 
+## Project gallery
+
+The About page now opens `/projects`. The original `/#before-after` bookmark opens the same bilingual gallery. Published gallery images appear separately from service examples. Run `node tests/projects-layout.mjs` against the local preview to check navigation and the photo viewer.
+
 ## Mobile and desktop section checks
 
 Run `node tests/section-navigation.mjs` after the production build. The local browser sweep uses a simulated manager, empty lists and deliberately unavailable endpoints. It checks the mobile menu, password dialog dismissal, admin navigation without full document loads, browser errors and page width. It covers 33 management destinations and 17 public or portal routes at 360 and 1366 pixels. It does not submit real forms or exercise every action within a section.

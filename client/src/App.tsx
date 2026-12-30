@@ -45,10 +45,12 @@ function subscribeToHash(update: () => void) {
 
 const Coverage = lazy(() => import("./pages/Coverage"));
 const Opportunities = lazy(() => import("./pages/Opportunities"));
+const Projects = lazy(() => import("./pages/Projects"));
 const CompanyPage = lazy(() => import("./pages/CompanyPage"));
 
 function HomeRoute() {
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
+  if (hash === "#before-after") return <Projects />;
   const params = new URLSearchParams(window.location.search);
   return (hash && hash !== "#google-reviews") || ["book", "service", "repairType"].some(key => params.has(key)) ? <Home /> : <CanadianHome />;
 }
@@ -63,7 +65,7 @@ function AdminRoute() {
   </Admin>;
 }
 
-const publicPages = /^\/(?:services(?:\/[\w-]+)?|about|contact|faq|privacy-policy|terms-and-conditions|technician-policy|service-report|coverage(?:\/[A-Za-z]+)?|request-a-repair|technician-application)?$/;
+const publicPages = /^\/(?:services(?:\/[\w-]+)?|projects|about|contact|faq|privacy-policy|terms-and-conditions|technician-policy|service-report|coverage(?:\/[A-Za-z]+)?|request-a-repair|technician-application)?$/;
 const staffPages = /^\/admin(?:\/(?:commercial|notify|portals|coverage|opportunities|recruitment))?$/;
 
 // Only intercept ordinary internal links. Keep private tokens, downloads,
@@ -110,6 +112,7 @@ function FastNavigation() {
       }
       if (a.pathname === location.pathname) return;
       if (a.pathname === "/technician-application") void import("./pages/Recruitment").catch(() => {});
+      if (a.pathname === "/projects") void import("./pages/Projects").catch(() => {});
       if (a.pathname === "/coverage") void import("./pages/Coverage").catch(() => {});
       if (["/about","/contact","/faq"].includes(a.pathname)) void import("./pages/CompanyPage").catch(() => {});
       if (a.pathname === "/request-a-repair") void import("./pages/Home").catch(() => {});
@@ -195,6 +198,7 @@ function Router() {
       <Switch>
         <Route path={"/"} component={HomeRoute} />
         <Route path="/request-a-repair"><Home bookingOnly /></Route>
+        <Route path="/projects"><Projects /></Route>
         <Route path="/about"><CompanyPage page="about"/></Route>
         <Route path="/contact"><CompanyPage page="contact"/></Route>
         <Route path="/faq"><CompanyPage page="faq"/></Route>

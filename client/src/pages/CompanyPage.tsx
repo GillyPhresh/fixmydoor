@@ -143,7 +143,7 @@ export default function CompanyPage({
               </article>
               <article><span className="ux-symbol"><Images size={23} aria-hidden/></span>
                 <h2>{local("Our projects", "Nos projets")}</h2>
-                <a href="/#before-after">
+                <a href="/projects">
                   {local("View project gallery", "Voir les réalisations")}
                 </a>
               </article>

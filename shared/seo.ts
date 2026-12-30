@@ -315,6 +315,7 @@ const directoryPages: SeoPage[] = [
     changeFrequency: "monthly",
   },
   ...[
+    ["/projects","Project gallery | FixMyDoor Services","Browse door, furniture and property repair photos, explore service examples and request a quote."],
     ["/about","About FixMyDoor Services","Learn about FixMyDoor home and property services across Canada."],
     ["/contact","Contact FixMyDoor","Contact FixMyDoor about services and existing requests."],
     ["/faq","Frequently asked questions","Find answers about repairs, appointments and your FixMyDoor account."],

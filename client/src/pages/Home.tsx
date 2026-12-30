@@ -221,7 +221,7 @@ type SiteUpdateEvent = {
 const navLinks = [
   { href: "#services", label: "Services" },
   { href: "#shop", label: "Shop" },
-  { href: "#before-after", label: "Projects" },
+  { href: "/projects", label: "Projects" },
   { href: "#about", label: "About" },
   { href: "#testimonials", label: "Reviews" },
   { href: "/ghana-branch", label: "Ghana Branch" },

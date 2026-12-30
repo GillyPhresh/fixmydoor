@@ -266,6 +266,7 @@ export function PublicFooter() {
         <section>
           <b>{local("Company", "Entreprise")}</b>
           <a href="/about">{local("About us", "À propos")}</a>
+          <a href="/projects">{local("Project gallery","Nos réalisations")}</a>
           <a href="/coverage">{local("Service areas", "Secteurs desservis")}</a>
           <a href="/technician-application">
             {local("Apply as a technician", "Postuler comme technicien")}

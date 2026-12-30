@@ -1903,7 +1903,7 @@ async function startServer() {
   app.get("/api/content", async (_req, res) => {
     try {
       res.set("Cache-Control", "no-store");
-      const items = await listPublicContent();
+      const items = await listPublicContent(_req.query.category === "projectGallery");
       return res.json({ items });
     } catch (error) {
       console.error("Content load error:", error);
