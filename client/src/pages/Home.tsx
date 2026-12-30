@@ -1,3 +1,4 @@
+import PublicPromotion from "@/components/PublicPromotion";
 import {postalAreas,Suggestions,towns} from "@/components/Choices";
 import {applyLocationDefault} from "@/components/language";
 import {allowsVideo,visitProblem} from "@shared/visit-policy";
@@ -2731,35 +2732,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
         </aside>
       )}
 
-      {displayedAdverts.length > 0 && !advertDismissed && (() => {
-        const advert = displayedAdverts[activeAdvertIndex] || displayedAdverts[0];
-        return (
-          <aside className={"fd-promo " + (notificationPromptOpen && notificationSupported && !notificationsEnabled ? "fd-promo-raised" : "")}
-            aria-label={local("FixMyDoor promotion", "Promotion FixMyDoor")}
-            onMouseEnter={() => pauseAdvertSlider(DOT_SELECTION_PAUSE_MS)}
-            onFocusCapture={() => pauseAdvertSlider(Number.MAX_SAFE_INTEGER - Date.now())}
-            onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) pauseAdvertSlider(DOT_SELECTION_PAUSE_MS); }}>
-            <button type="button" className="fd-promo-image" onClick={() => openAdvertLightbox(advert)} aria-label={local("Preview promotion", "Aperçu de la promotion")}>
-              {advert.isVideo ? <video src={advert.image} preload="metadata" muted playsInline /> : <img src={advert.image} alt="" decoding="async" />}
-            </button>
-            <div className="fd-promo-copy">
-              <span className="fd-promo-label">{local("Sponsored", "Commandité")}</span>
-              <strong title={advert.title}>{advert.title}</strong>
-              <div className="fd-promo-actions">
-                {advert.documentUrl ?
-                  <a href={advert.documentUrl} target="_blank" rel="noreferrer">{local("View details", "Voir les détails")}</a> :
-                  <button type="button" onClick={() => handleCatalogPick(advert.bookingValue, advert.title)}>{local("Request service", "Demander le service")} <ArrowRight size={13}/></button>}
-                {displayedAdverts.length > 1 && <div className="fd-promo-pages">
-                  <button type="button" onClick={showPreviousAdvert} aria-label={local("Previous promotion", "Promotion précédente")}><ArrowLeft size={14}/></button>
-                  <span>{activeAdvertIndex + 1}/{displayedAdverts.length}</span>
-                  <button type="button" onClick={showNextAdvert} aria-label={local("Next promotion", "Promotion suivante")}><ArrowRight size={14}/></button>
-                </div>}
-              </div>
-            </div>
-            <button type="button" className="fd-promo-close" onClick={dismissAdvert} aria-label={local("Dismiss promotion", "Fermer la promotion")}><X size={16}/></button>
-          </aside>
-        );
-      })()}
+      <PublicPromotion adverts={displayedAdverts.map(ad => ({ ...ad, items: ad.documentUrl }))} />
 
       {lightboxAdvert && (
         <div

@@ -3,49 +3,76 @@
   z-index: 40;
   right: 20px;
   bottom: 20px;
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 88px minmax(0,1fr);
   gap: 10px;
-  width: min(310px, calc(100vw - 24px));
-  padding: 8px 30px 8px 8px;
-  border: 1px solid #dec7ae;
-  border-radius: 16px;
+  align-items: center;
+  width: min(350px, calc(100vw - 24px));
+  padding: 9px 30px 9px 9px;
+  border: 1px solid #d8bb9c;
+  border-radius: 17px;
   background: #fffbf5;
-  color: #402615;
-  box-shadow: 0 5px 18px #39241426;
+  color: #392317;
+  box-shadow: 0 8px 28px #39241435;
+  font-family: Inter, Arial, sans-serif;
 }
-.fd-promo-image {
-  flex: 0 0 64px;
-  width: 64px;
-  height: 64px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: #e9d6c2;
+.fd-promo-media { position: relative; width: 88px; height: 76px; overflow: hidden; border-radius: 11px; background: #e8d4bf; }
+.fd-promo-media img, .fd-promo-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fd-promo-preview, .fd-promo-play, .fd-promo-bell, .fd-promo-close, .fd-promo-pages button, .fd-promo-dialog-close {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border: 0;
+  color: #59321c;
 }
-.fd-promo-image img, .fd-promo-image video { width: 100%; height: 100%; object-fit: cover; }
-.fd-promo-copy { min-width: 0; flex: 1; }
-.fd-promo-label { display: block; font-size: 10px; letter-spacing: .06em; color: #75543c; font-weight: 700; }
-.fd-promo-copy strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; line-height: 1.5; }
-.fd-promo-actions, .fd-promo-pages { display: flex; align-items: center; gap: 5px; }
-.fd-promo-actions { justify-content: space-between; flex-wrap: wrap; }
-.fd-promo-actions > button, .fd-promo-actions > a { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #963207; text-decoration: underline; min-height: 26px; }
-.fd-promo-pages { font-size: 10px; color: #75543c; gap: 1px; }
-.fd-promo-pages button, .fd-promo-close { display: grid; place-items: center; border-radius: 50%; width: 25px; height: 26px; }
-.fd-promo-close { position: absolute; top: 4px; right: 3px; color: #593a27; }
-.fd-promo button:hover { background-color: #eddcc9; }
-.fd-promo button:focus-visible, .fd-promo a:focus-visible { outline: 2px solid #963207; outline-offset: 2px; }
-.fd-promo-raised { bottom: 260px; }
+.fd-promo-preview, .fd-promo-play { position: absolute; bottom: 3px; width: 23px; height: 23px; border-radius: 6px; background: #fffaf0e8; }
+.fd-promo-preview { right: 3px; }
+.fd-promo-play { left: 3px; }
+.fd-promo-copy { min-width: 0; }
+.fd-promo-top, .fd-promo-actions, .fd-promo-pages { display: flex; align-items: center; }
+.fd-promo-top, .fd-promo-actions { justify-content: space-between; gap: 4px; }
+.fd-promo-label { font-size: 10px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: #795137; }
+.fd-promo-copy strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 1.25; font-weight: 750; color: #392317; }
+.fd-promo-actions { flex-wrap: wrap; }
+.fd-promo-actions > button { display: inline-flex; align-items: center; gap: 3px; min-height: 25px; color: #8d320b; font-size: 12px; font-weight: 750; text-decoration: underline; text-underline-offset: 2px; }
+.fd-promo-pages { gap: 1px; font-size: 10px; color: #6e4a32; }
+.fd-promo-pages button, .fd-promo-bell, .fd-promo-close { width: 26px; height: 26px; border-radius: 50%; background: #f2e4d4; }
+.fd-promo-bell { width: 29px; height: 29px; background: #fae2bb; color: #873309; }
+.fd-promo-close { position: absolute; right: 4px; top: 5px; background: #f4e7d9; }
+.fd-promo button:hover, .fd-promo-dialog button:hover, .fd-promo-notifications button:hover { filter: brightness(.95); }
+.fd-promo button:focus-visible, .fd-promo-dialog :is(a,button):focus-visible, .fd-promo-notifications button:focus-visible { outline: 3px solid #a04416; outline-offset: 2px; }
+.fd-promo-dialog, .fd-promo-notifications {
+  position: fixed; inset: 0; margin: auto; padding: 0;
+  max-height: 88vh; overflow: auto;
+  border: 1px solid #d8bb9c; border-radius: 20px;
+  background: #fffbf5; color: #392317; box-shadow: 0 18px 60px #28160955;
+  font-family: Inter, Arial, sans-serif;
+}
+.fd-promo-dialog { width: min(780px, calc(100vw - 28px)); }
+.fd-promo-dialog::backdrop, .fd-promo-notifications::backdrop { background: #26170db3; }
+.fd-promo-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; background: #f4e6d6; }
+.fd-promo-dialog-header small, .fd-promo-dialog-body small { color: #694832; font-size: 13px; }
+.fd-promo-dialog h2, .fd-promo-notifications h2 { color: #392317; font-weight: 750; font-size: clamp(21px,4vw,28px); line-height: 1.2; margin: 4px 0 0; }
+.fd-promo-dialog-close { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #f0dfcc; color: #4e301d; }
+.fd-promo-dialog-media { display: grid; place-items: center; background: #2e2119; }
+.fd-promo-dialog-media :is(img,video) { display: block; width: 100%; max-height: min(48vh, 440px); object-fit: contain; }
+.fd-promo-dialog-body { padding: 20px; }
+.fd-promo-dialog-body p, .fd-promo-notifications p { color: #493529; font-size: 16px; line-height: 1.5; margin: 0 0 14px; }
+.fd-promo-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border: 0; border-radius: 10px; background: #963207; color: #fff; font-weight: 700; text-decoration: none; cursor: pointer; }
+.fd-promo-dialog-body small { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.fd-promo-notifications { width: min(380px, calc(100vw - 28px)); padding: 24px; }
+.fd-promo-notifications > .fd-promo-dialog-close { position: absolute; right: 12px; top: 12px; }
+.fd-promo-notifications-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #fae2bb; color: #873309; }
+.fd-promo-notifications h2 { margin: 12px 0 8px; }
+.fd-promo-notifications p[role=status] { margin: 12px 0 0; font-size: 14px; }
 @media (max-width: 767px) {
-  .fd-promo { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: min(278px, calc(100vw - 24px)); gap: 8px; padding: 6px 28px 6px 6px; border-radius: 13px; }
-  .fd-promo-image { width: 48px; height: 48px; flex-basis: 48px; border-radius: 8px; }
+  .fd-promo { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: min(310px, calc(100vw - 24px)); grid-template-columns: 72px minmax(0,1fr); gap: 8px; padding: 7px 27px 7px 7px; border-radius: 14px; }
+  .fd-promo-media { width: 72px; height: 70px; }
   .fd-promo-copy strong { font-size: 13px; }
-  .fd-promo-raised { bottom: calc(260px + env(safe-area-inset-bottom, 0px)); }
+  .fd-promo-dialog-header, .fd-promo-dialog-body { padding: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fd-promo .fixmydoor-ad-bell { animation: none; }
 }
 
-.fd-promo-dialog { width: min(420px, calc(100vw - 28px)); max-height: 85vh; margin: auto; padding: 0; border: 1px solid #dec7ae; border-radius: 18px; background: #fffbf5; color: #402615; overflow: auto; box-shadow: 0 14px 45px #39241440; }
-.fd-promo-dialog::backdrop { background: #29170d99; }
-.fd-promo-dialog > img, .fd-promo-dialog > video { width: 100%; max-height: 230px; object-fit: cover; }
-.fd-promo-dialog > div { padding: 18px; }
-.fd-promo-dialog h2 { font-size: 22px; font-weight: 700; margin: 4px 0; }
-.fd-promo-dialog a { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: #963207; text-decoration: underline; font-weight: 700; }
-.fd-promo-dialog-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fffbf5; color: #402615; }
+.fd-promo-dialog .fd-promo-primary { color: #fff; text-decoration: none; }
