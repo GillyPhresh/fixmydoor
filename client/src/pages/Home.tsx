@@ -5,6 +5,7 @@ import {allowsVideo,visitProblem} from "@shared/visit-policy";
 import { zones as appointmentZones } from "@shared/appointment";
 import {packageTerms} from "@shared/service-prices";
 import "./service-tracker.scss";
+import "./promotion.css";
 import {priceCode,rateName,localizedScope} from "@shared/service-prices";
 import {ClientBell} from "../components/ClientBell";
 
@@ -50,7 +51,6 @@ import {
   Globe2,
   Mail,
   MapPin,
-  Maximize2,
   Menu,
   MessageCircle,
   Minus,
@@ -567,7 +567,6 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   const [activeAdvertIndex, setActiveAdvertIndex] = useState(0);
   const [reviewFormOpen, setReviewFormOpen] = useState(false);
   const [advertDismissed, setAdvertDismissed] = useState(false);
-  const [advertPreviewVideoEnabled, setAdvertPreviewVideoEnabled] = useState(false);
   const [lightboxAdvert, setLightboxAdvert] = useState<DisplayAdvert | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(1);
   const [lightboxPan, setLightboxPan] = useState({ x: 0, y: 0 });
@@ -583,7 +582,6 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   const contentFetchInFlightRef = useRef(false);
   const notificationRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const logoPulseRef = useRef<HTMLSpanElement | null>(null);
-  const advertPreviewVideoRef = useRef<HTMLVideoElement | null>(null);
   const advertNotificationKeysRef = useRef<Set<string> | null>(null);
   const reviewNotificationKeysRef = useRef<Set<string> | null>(null);
   const lightboxPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -1548,60 +1546,6 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
   useEffect(() => {
     setAdvertDismissed(window.sessionStorage.getItem("fixmydoor-dismissed-ad-signature") === displayedAdvertsSignature);
   }, [displayedAdvertsSignature]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setAdvertPreviewVideoEnabled(true);
-    }, 900);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!advertPreviewVideoEnabled) {
-      return;
-    }
-
-    const video = advertPreviewVideoRef.current;
-    if (!video) {
-      return;
-    }
-
-    video.muted = true;
-    video.playsInline = true;
-    const playRequest = video.play();
-
-    if (playRequest) {
-      playRequest.catch(() => {
-        window.setTimeout(() => {
-          advertPreviewVideoRef.current?.play().catch(() => undefined);
-        }, 350);
-      });
-    }
-  }, [activeAdvertIndex, advertPreviewVideoEnabled, displayedAdvertsSignature]);
-
-  useEffect(() => {
-    if (!lightboxAdvert) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeAdvertLightbox();
-      }
-    };
-
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [lightboxAdvert]);
 
   useEffect(() => {
     if (displayedAdverts.length <= 1) {
@@ -2789,164 +2733,35 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
         </aside>
       )}
 
-      {displayedAdverts.length > 0 && !advertDismissed && (
-        <aside
-          className={`fixed left-3 right-3 z-40 sm:left-auto sm:right-5 sm:w-[25rem] ${notificationPromptOpen && notificationSupported && !notificationsEnabled ? "bottom-[15rem] sm:bottom-[15.5rem]" : "bottom-3 sm:bottom-5"}`}
-          onPointerDown={() => pauseAdvertSlider()}
-          onPointerUp={() => pauseAdvertSlider(DOT_SELECTION_PAUSE_MS)}
-          onPointerCancel={() => pauseAdvertSlider(DOT_SELECTION_PAUSE_MS)}
-          onMouseEnter={() => pauseAdvertSlider(DOT_SELECTION_PAUSE_MS)}
-          aria-live="polite"
-          aria-label="FixMyDoor Services promotion"
-        >
-          <div className="relative overflow-hidden rounded-[26px] border border-white/70 bg-white/94 shadow-[0_24px_70px_rgba(47,36,28,0.24)] ring-1 ring-primary/15 backdrop-blur-xl">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(212,165,116,0.30),_transparent_42%),linear-gradient(135deg,_rgba(255,250,243,0.96),_rgba(255,255,255,0.92)_55%,_rgba(241,223,205,0.86))]" />
-            <button
-              type="button"
-              onClick={dismissAdvert}
-              className="absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/92 text-secondary shadow-[0_10px_20px_rgba(47,36,28,0.14)] transition hover:-translate-y-0.5 hover:bg-secondary hover:text-white"
-              aria-label="Dismiss promotion"
-            >
-              <X className="h-4 w-4" />
+      {displayedAdverts.length > 0 && !advertDismissed && (() => {
+        const advert = displayedAdverts[activeAdvertIndex] || displayedAdverts[0];
+        return (
+          <aside className={"fd-promo " + (notificationPromptOpen && notificationSupported && !notificationsEnabled ? "fd-promo-raised" : "")}
+            aria-label={local("FixMyDoor promotion", "Promotion FixMyDoor")}
+            onMouseEnter={() => pauseAdvertSlider(DOT_SELECTION_PAUSE_MS)}
+            onFocusCapture={() => pauseAdvertSlider(Number.MAX_SAFE_INTEGER - Date.now())}
+            onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) pauseAdvertSlider(DOT_SELECTION_PAUSE_MS); }}>
+            <button type="button" className="fd-promo-image" onClick={() => openAdvertLightbox(advert)} aria-label={local("Preview promotion", "Aperçu de la promotion")}>
+              {advert.isVideo ? <video src={advert.image} preload="metadata" muted playsInline /> : <img src={advert.image} alt="" decoding="async" />}
             </button>
-            <div className="relative flex transition-transform duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform" style={{ transform: `translateX(-${activeAdvertIndex * 100}%)` }}>
-              {displayedAdverts.map((advert, index) => (
-                <article key={`${advert.title}-${index}`} className="min-w-full">
-                  <div className="grid grid-cols-[6.75rem_1fr] gap-0 sm:grid-cols-[8rem_1fr]">
-                    <button
-                      type="button"
-                      onClick={() => openAdvertLightbox(advert)}
-                      className="group relative min-h-[8.75rem] overflow-hidden bg-secondary text-left sm:min-h-[9.75rem]"
-                      aria-label={`Open ${advert.title} promotion fullscreen`}
-                    >
-                      {advert.isVideo ? (
-                        <video
-                          ref={index === activeAdvertIndex ? advertPreviewVideoRef : null}
-                          key={`${advert.id || index}-${advertPreviewVideoEnabled ? "promotion-video-playing" : "promotion-video-preview"}`}
-                          src={advert.image}
-                          className="h-full w-full object-cover"
-                          preload={advertPreviewVideoEnabled ? "auto" : "metadata"}
-                          autoPlay={index === activeAdvertIndex && advertPreviewVideoEnabled}
-                          loop
-                          muted
-                          playsInline
-                        >
-                          <track kind="captions" src="/captions/fixmydoor-advert-en.vtt" srcLang="en" label="English captions" />
-                        </video>
-                      ) : (
-                        <img src={advert.image} alt={advert.alt} loading={index === 0 ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover" />
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-secondary/42 via-transparent to-white/8" />
-                      <span className="fixmydoor-ad-badge absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-[0.58rem] font-black uppercase tracking-[0.16em] text-white shadow-lg">
-                        <Bell className="fixmydoor-ad-bell h-3 w-3" />
-                        Ad
-                      </span>
-                      <span className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/88 text-secondary shadow-md transition group-hover:scale-105 sm:h-8 sm:w-8" aria-hidden="true">
-                        <Maximize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                      </span>
-                    </button>
-                    <div className="flex min-w-0 flex-col p-3.5 sm:p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[0.62rem] font-black uppercase tracking-[0.18em] text-primary">
-                          {advert.tag}
-                        </span>
-                        <span className="shrink-0 text-[0.62rem] font-bold uppercase tracking-[0.16em] text-secondary/45">
-                          {index + 1}/{displayedAdverts.length}
-                        </span>
-                      </div>
-                      <h2 className="mt-1.5 max-h-[2.7rem] overflow-hidden font-display text-[1.05rem] font-bold leading-tight text-secondary sm:max-h-[3rem] sm:text-[1.2rem]">
-                        {advert.title}
-                      </h2>
-                      <p className="mt-1.5 max-h-10 overflow-hidden text-[0.78rem] leading-relaxed text-foreground/68 sm:max-h-11 sm:text-[0.82rem]">
-                        {advert.description}
-                      </p>
-                      <div className="mt-auto flex items-center gap-2 pt-3">
-                        {advert.documentUrl ? (
-                          <a
-                            href={advert.documentUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-secondary px-3 text-[0.76rem] font-black text-white shadow-[0_12px_24px_rgba(47,36,28,0.16)] transition hover:-translate-y-0.5 hover:bg-primary"
-                          >
-                            {advert.cta}
-                            <FileText className="h-3.5 w-3.5" />
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleCatalogPick(advert.bookingValue, advert.title)}
-                            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-secondary px-3 text-[0.76rem] font-black text-white shadow-[0_12px_24px_rgba(47,36,28,0.16)] transition hover:-translate-y-0.5 hover:bg-primary"
-                          >
-                            {advert.cta}
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                        <a
-                          href={BUSINESS_WHATSAPP_URL}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-primary/18 bg-white text-secondary shadow-[0_10px_22px_rgba(47,36,28,0.08)] transition hover:-translate-y-0.5 hover:border-primary hover:text-primary"
-                          aria-label="Message FixMyDoor Services on WhatsApp"
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-            <div className="relative flex items-center justify-between gap-3 border-t border-primary/10 bg-white/72 px-3.5 py-2.5 backdrop-blur sm:px-4">
-              <div className="flex items-center gap-1.5">
-                {displayedAdverts.map((advert, index) => (
-                  <button
-                    key={`${advert.title}-${index}`}
-                    type="button"
-                    onClick={() => {
-                      pauseAdvertSlider(DOT_SELECTION_PAUSE_MS);
-                      setActiveAdvertIndex(index);
-                    }}
-                    className={`h-2 rounded-full transition-all ${activeAdvertIndex === index ? "w-6 bg-primary" : "w-2 bg-secondary/22 hover:bg-secondary/38"}`}
-                    aria-label={`Show advert ${index + 1}`}
-                  />
-                ))}
-              </div>
-              <div className="flex items-center gap-1.5">
-                {notificationSupported && (
-                  <button
-                    type="button"
-                    onClick={enableNotifications}
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition ${notificationsEnabled ? "border-primary bg-primary text-white" : "border-primary/14 bg-white text-secondary hover:border-primary hover:text-primary"}`}
-                    aria-label={notificationsEnabled ? "FixMyDoor update notifications enabled" : "Enable FixMyDoor update notifications"}
-                  >
-                    <Bell className={`h-3.5 w-3.5 ${notificationsEnabled ? "" : "fixmydoor-ad-bell"}`} />
-                  </button>
-                )}
-                {displayedAdverts.length > 1 && (
-                  <>
-                  <button
-                    type="button"
-                    onClick={showPreviousAdvert}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-primary/14 bg-white text-secondary transition hover:border-primary hover:text-primary"
-                    aria-label="Show previous advert"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={showNextAdvert}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-white transition hover:bg-primary"
-                    aria-label="Show next advert"
-                  >
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                  </>
-                )}
+            <div className="fd-promo-copy">
+              <span className="fd-promo-label">{local("Sponsored", "Commandité")}</span>
+              <strong title={advert.title}>{advert.title}</strong>
+              <div className="fd-promo-actions">
+                {advert.documentUrl ?
+                  <a href={advert.documentUrl} target="_blank" rel="noreferrer">{local("View details", "Voir les détails")}</a> :
+                  <button type="button" onClick={() => handleCatalogPick(advert.bookingValue, advert.title)}>{local("Request service", "Demander le service")} <ArrowRight size={13}/></button>}
+                {displayedAdverts.length > 1 && <div className="fd-promo-pages">
+                  <button type="button" onClick={showPreviousAdvert} aria-label={local("Previous promotion", "Promotion précédente")}><ArrowLeft size={14}/></button>
+                  <span>{activeAdvertIndex + 1}/{displayedAdverts.length}</span>
+                  <button type="button" onClick={showNextAdvert} aria-label={local("Next promotion", "Promotion suivante")}><ArrowRight size={14}/></button>
+                </div>}
               </div>
             </div>
-          </div>
-        </aside>
-      )}
+            <button type="button" className="fd-promo-close" onClick={dismissAdvert} aria-label={local("Dismiss promotion", "Fermer la promotion")}><X size={16}/></button>
+          </aside>
+        );
+      })()}
 
       {lightboxAdvert && (
         <div

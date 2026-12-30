@@ -1,0 +1,51 @@
+.fd-promo {
+  position: fixed;
+  z-index: 40;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(310px, calc(100vw - 24px));
+  padding: 8px 30px 8px 8px;
+  border: 1px solid #dec7ae;
+  border-radius: 16px;
+  background: #fffbf5;
+  color: #402615;
+  box-shadow: 0 5px 18px #39241426;
+}
+.fd-promo-image {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #e9d6c2;
+}
+.fd-promo-image img, .fd-promo-image video { width: 100%; height: 100%; object-fit: cover; }
+.fd-promo-copy { min-width: 0; flex: 1; }
+.fd-promo-label { display: block; font-size: 10px; letter-spacing: .06em; color: #75543c; font-weight: 700; }
+.fd-promo-copy strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; line-height: 1.5; }
+.fd-promo-actions, .fd-promo-pages { display: flex; align-items: center; gap: 5px; }
+.fd-promo-actions { justify-content: space-between; flex-wrap: wrap; }
+.fd-promo-actions > button, .fd-promo-actions > a { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #963207; text-decoration: underline; min-height: 26px; }
+.fd-promo-pages { font-size: 10px; color: #75543c; gap: 1px; }
+.fd-promo-pages button, .fd-promo-close { display: grid; place-items: center; border-radius: 50%; width: 25px; height: 26px; }
+.fd-promo-close { position: absolute; top: 4px; right: 3px; color: #593a27; }
+.fd-promo button:hover { background-color: #eddcc9; }
+.fd-promo button:focus-visible, .fd-promo a:focus-visible { outline: 2px solid #963207; outline-offset: 2px; }
+.fd-promo-raised { bottom: 260px; }
+@media (max-width: 767px) {
+  .fd-promo { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: min(278px, calc(100vw - 24px)); gap: 8px; padding: 6px 28px 6px 6px; border-radius: 13px; }
+  .fd-promo-image { width: 48px; height: 48px; flex-basis: 48px; border-radius: 8px; }
+  .fd-promo-copy strong { font-size: 13px; }
+  .fd-promo-raised { bottom: calc(260px + env(safe-area-inset-bottom, 0px)); }
+}
+
+.fd-promo-dialog { width: min(420px, calc(100vw - 28px)); max-height: 85vh; margin: auto; padding: 0; border: 1px solid #dec7ae; border-radius: 18px; background: #fffbf5; color: #402615; overflow: auto; box-shadow: 0 14px 45px #39241440; }
+.fd-promo-dialog::backdrop { background: #29170d99; }
+.fd-promo-dialog > img, .fd-promo-dialog > video { width: 100%; max-height: 230px; object-fit: cover; }
+.fd-promo-dialog > div { padding: 18px; }
+.fd-promo-dialog h2 { font-size: 22px; font-weight: 700; margin: 4px 0; }
+.fd-promo-dialog a { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: #963207; text-decoration: underline; font-weight: 700; }
+.fd-promo-dialog-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fffbf5; color: #402615; }

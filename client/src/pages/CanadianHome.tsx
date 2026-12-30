@@ -1,3 +1,4 @@
+import PublicPromotion from "@/components/PublicPromotion";
 import ServiceCard from "@/components/ServiceCard";
 import { useEffect } from "react";
 import {
@@ -315,6 +316,7 @@ export default function CanadianHome() {
           </div>
         </section>
       </main>
+      <PublicPromotion />
       <PublicFooter />
     </div>
   );
