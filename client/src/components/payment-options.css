@@ -1,0 +1,15 @@
+.fd-public-footer .fd-payment-brands button { min-width:0; padding:0; border:0; border-radius:5px; cursor:pointer; background:white; transition:transform .15s ease; }
+.fd-public-footer .fd-payment-brands button:hover { transform:translateY(-2px); }
+.fd-public-footer .fd-payment-brands button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+.fd-public-footer .fd-payment-brands button:first-child img { padding: 5%; }
+.fd-payment-dialog { position:fixed; inset:0; margin:auto; width:min(420px,calc(100vw - 28px)); max-height:85vh; overflow:auto; padding:24px; background:#fffaf3; color:#402615; border:1px solid #dec7ae; border-radius:20px; box-shadow:0 12px 45px #301b1240; }
+.fd-payment-dialog::backdrop { background:#24150c99; }
+.fd-payment-dialog > img { background:white; border-radius:6px; object-fit:contain; }
+.fd-payment-dialog h2 { font-size:22px; font-weight:750; margin:12px 0 8px; line-height:1.25; }
+.fd-payment-dialog p { font-size:15px; line-height:1.5; margin:0 0 16px; }
+.fd-payment-close { position:absolute; top:12px; right:12px; width:36px; height:36px; display:grid; place-items:center; border-radius:50%; background:#f0dfce; }
+.fd-payment-actions { display:grid; gap:8px; margin-bottom:14px; }
+.fd-payment-actions a { display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px; border:1px solid #a34a20; border-radius:10px; font-weight:700; color:#873409; }
+.fd-payment-actions a:first-child { color:white; background:#963207; }
+.fd-payment-dialog small { display:block; font-size:12px; line-height:1.4; color:#76563e; }
+.fd-payment-dialog :is(a,button):focus-visible { outline:3px solid #963207; outline-offset:2px; }
