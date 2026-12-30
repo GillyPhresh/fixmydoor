@@ -20,6 +20,7 @@ try {
    await button.click();
    const dialog=page.getByRole("dialog",{name:new RegExp(name)});
    await dialog.waitFor();
+   if(name==="Visa"){const box=await dialog.boundingBox();assert.ok(box.width<=width && box.x>=0);const colors=await dialog.locator("p").evaluate(el=>({text:getComputedStyle(el).color,background:getComputedStyle(el.closest("dialog")).backgroundColor}));assert.notEqual(colors.text,colors.background);await page.screenshot({path:"test-results/payment-dialog-"+width+".png"});}
    assert.equal(await dialog.getByRole("link",{name:"Pay an existing invoice"}).getAttribute("href"),"/portal/login");
    assert.equal(await dialog.getByRole("link",{name:"Request a new service"}).getAttribute("href"),"/request-a-repair");
    await page.keyboard.press("Escape");
