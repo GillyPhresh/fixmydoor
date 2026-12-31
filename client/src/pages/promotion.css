@@ -4,11 +4,11 @@
   right: 20px;
   bottom: 20px;
   display: grid;
-  grid-template-columns: 88px minmax(0,1fr);
-  gap: 10px;
+  grid-template-columns: 104px minmax(0,1fr);
+  gap: 8px 12px;
   align-items: center;
-  width: min(350px, calc(100vw - 24px));
-  padding: 9px 30px 9px 9px;
+  width: min(360px, calc(100vw - 24px));
+  padding: 10px 12px 12px;
   border: 1px solid #d8bb9c;
   border-radius: 17px;
   background: #fffbf5;
@@ -16,7 +16,11 @@
   box-shadow: 0 8px 28px #39241435;
   font-family: Inter, Arial, sans-serif;
 }
-.fd-promo-media { position: relative; width: 88px; height: 76px; overflow: hidden; border-radius: 11px; background: #e8d4bf; }
+.fd-promo-heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+.fd-promo-tools, .fd-promo-tools > div { display: flex; align-items: center; gap: 6px; }
+.fd-promo-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #b34819; }
+.fd-promo-label { display: inline-flex; align-items: center; gap: 6px; }
+.fd-promo-media { position: relative; width: 104px; height: 100px; overflow: hidden; border-radius: 12px; background: #e8d4bf; }
 .fd-promo-media img, .fd-promo-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fd-promo-preview, .fd-promo-play, .fd-promo-bell, .fd-promo-close, .fd-promo-pages button, .fd-promo-dialog-close {
   display: grid;
@@ -29,16 +33,17 @@
 .fd-promo-preview { right: 3px; }
 .fd-promo-play { left: 3px; }
 .fd-promo-copy { min-width: 0; }
+.fd-promo-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 4px 0; color: #694832; font-size: 12px; line-height: 1.35; }
 .fd-promo-top, .fd-promo-actions, .fd-promo-pages { display: flex; align-items: center; }
 .fd-promo-top, .fd-promo-actions { justify-content: space-between; gap: 4px; }
 .fd-promo-label { font-size: 10px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: #795137; }
-.fd-promo-copy strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 1.25; font-weight: 750; color: #392317; }
+.fd-promo-copy strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 16px; line-height: 1.2; font-weight: 750; color: #392317; }
 .fd-promo-actions { flex-wrap: wrap; }
 .fd-promo-actions > button { display: inline-flex; align-items: center; gap: 3px; min-height: 25px; color: #8d320b; font-size: 12px; font-weight: 750; text-decoration: underline; text-underline-offset: 2px; }
 .fd-promo-pages { gap: 1px; font-size: 10px; color: #6e4a32; }
 .fd-promo-pages button, .fd-promo-bell, .fd-promo-close { width: 26px; height: 26px; border-radius: 50%; background: #f2e4d4; }
 .fd-promo-bell { width: 29px; height: 29px; background: #fae2bb; color: #873309; }
-.fd-promo-close { position: absolute; right: 4px; top: 5px; background: #f4e7d9; }
+.fd-promo-close { background: #f4e7d9; }
 .fd-promo button:hover, .fd-promo-dialog button:hover, .fd-promo-notifications button:hover { filter: brightness(.95); }
 .fd-promo button:focus-visible, .fd-promo-dialog :is(a,button):focus-visible, .fd-promo-notifications button:focus-visible { outline: 3px solid #a04416; outline-offset: 2px; }
 .fd-promo-dialog, .fd-promo-notifications {
@@ -66,9 +71,7 @@
 .fd-promo-notifications h2 { margin: 12px 0 8px; }
 .fd-promo-notifications p[role=status] { margin: 12px 0 0; font-size: 14px; }
 @media (max-width: 767px) {
-  .fd-promo { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: min(310px, calc(100vw - 24px)); grid-template-columns: 72px minmax(0,1fr); gap: 8px; padding: 7px 27px 7px 7px; border-radius: 14px; }
-  .fd-promo-media { width: 72px; height: 70px; }
-  .fd-promo-copy strong { font-size: 13px; }
+  .fd-promo { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .fd-promo-dialog-header, .fd-promo-dialog-body { padding: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {

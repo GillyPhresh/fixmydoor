@@ -77,6 +77,7 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
   const [index, setIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [playing, setPlaying] = useState(true);
+  const [playBlocked, setPlayBlocked] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLVideoElement>(null);
@@ -106,13 +107,20 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
     const video = preview.current;
     if (!video) return;
     const update = () => {
-      if (playing && !expanded && document.visibilityState === "visible") void video.play().catch(()=>setPlaying(false));
-      else video.pause();
+      if (playing && !expanded && document.visibilityState === "visible") {
+        video.muted = true;
+        video.playsInline = true;
+        void video.play().then(() => setPlayBlocked(false)).catch(() => setPlayBlocked(true));
+      } else video.pause();
     };
     update();
+    video.addEventListener("canplay", update);
     document.addEventListener("visibilitychange", update);
-    return () => document.removeEventListener("visibilitychange", update);
-  }, [playing, expanded, index, signature, dismissed]);
+    return () => {
+      video.removeEventListener("canplay", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [playing, expanded, index, signature, dismissed, ads[index]?.image]);
   if (!ads.length || dismissed) return null;
   const ad = ads[index] || ads[0];
   const video = videoMedia(ad.image);
@@ -123,15 +131,27 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
   const documentUrl = documentMedia(ad.items) ? ad.items : undefined;
   return <>
     <aside className="fd-promo" aria-label={local("FixMyDoor promotion","Promotion FixMyDoor")}>
+      <div className="fd-promo-heading">
+        <span className="fd-promo-label"><span className="fd-promo-dot" />{local("Sponsored","Commandité")}</span>
+        <div className="fd-promo-tools">
+          <PromotionNotifications fr={language === "fr"}/>
+          <button type="button" className="fd-promo-close" onClick={dismiss} aria-label={local("Dismiss promotion","Fermer la promotion")}><X size={16}/></button>
+        </div>
+      </div>
       <div className="fd-promo-media">
-        {video ? <video key={ad.id} ref={preview} src={ad.image} muted playsInline loop autoPlay={playing} preload="metadata" /> :
+        {video ? <video key={ad.image} ref={preview} src={ad.image} muted playsInline loop autoPlay={playing} preload="auto" /> :
           ad.image && <img src={ad.image} alt="" decoding="async"/>}
         <button type="button" className="fd-promo-preview" onClick={e=>open(e.currentTarget)} aria-label={local("Enlarge promotion","Agrandir la promotion")}><Expand size={15}/></button>
-        {video && <button type="button" className="fd-promo-play" onClick={()=>setPlaying(v=>!v)} aria-label={playing ? local("Pause video","Mettre la vidéo en pause") : local("Play video","Lire la vidéo")}>{playing ? <Pause size={13}/> : <Play size={13}/>}</button>}
+        {video && <button type="button" className="fd-promo-play" onClick={()=>{
+          if (playBlocked && preview.current) {
+            setPlaying(true);
+            void preview.current.play().then(()=>setPlayBlocked(false)).catch(()=>setPlayBlocked(true));
+          } else setPlaying(v=>!v);
+        }} aria-label={playing && !playBlocked ? local("Pause video","Mettre la vidéo en pause") : local("Play video","Lire la vidéo")}>{playing && !playBlocked ? <Pause size={13}/> : <Play size={13}/>}</button>}
       </div>
       <div className="fd-promo-copy">
-        <div className="fd-promo-top"><span className="fd-promo-label">{local("Sponsored","Commandité")}</span><PromotionNotifications fr={language === "fr"}/></div>
         <strong title={ad.title}>{ad.title}</strong>
+        {ad.description && <p className="fd-promo-description">{ad.description}</p>}
         <div className="fd-promo-actions">
           <button type="button" onClick={e=>open(e.currentTarget)}>{local("View offer","Voir l’offre")} <ArrowRight size={13}/></button>
           {ads.length>1 && <div className="fd-promo-pages">
@@ -141,7 +161,6 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
           </div>}
         </div>
       </div>
-      <button type="button" className="fd-promo-close" onClick={dismiss} aria-label={local("Dismiss promotion","Fermer la promotion")}><X size={16}/></button>
     </aside>
     <dialog ref={dialog} className="fd-promo-dialog" aria-labelledby="fd-promo-title" onClose={()=>{setExpanded(false);trigger.current?.focus();}}
       onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}>
@@ -149,7 +168,7 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
         <button type="button" className="fd-promo-dialog-close" onClick={()=>dialog.current?.close()} aria-label={local("Close","Fermer")}><X size={20}/></button>
       </div>
       {ad.image && <div className="fd-promo-dialog-media">
-        {video ? <video src={ad.image} controls autoPlay={playing} muted playsInline preload="metadata"/> : <img src={ad.image} alt=""/>}
+        {video ? expanded && <video key={ad.image} src={ad.image} controls autoPlay={playing} muted playsInline loop preload="auto"/> : <img src={ad.image} alt=""/>}
       </div>}
       <div className="fd-promo-dialog-body"><p>{ad.description}</p>
         {documentUrl ? <a href={documentUrl} target="_blank" rel="noreferrer" className="fd-promo-primary">{local("View details","Voir les détails")} <ArrowRight size={17}/></a> :
