@@ -10,7 +10,7 @@ import {registerFactor,secondFactor} from "./executive-security";
 import { regionalPages,cityPages } from "../shared/service-guide";
 import {registerEarnings} from "./earnings";
 import {registerOperations} from "./operations";
-import {queueMail,live,retryClientEmail,alertManagers,handleNotice,registerAlerts} from "./booking-alerts";
+import {queueMail,live,retryClientEmail,alertManagers,handleNotice,registerAlerts,managementPush} from "./booking-alerts";
 import { photoRouter } from "./photo";
 import { inbox } from "./inbox";
 import { mailActivity } from "./mail-activity";
@@ -79,6 +79,8 @@ type SiteEventPayload = {
   type: "advert" | "review" | "notification";
   title: string;
   message: string;
+  frTitle?: string;
+  frMessage?: string;
   url?: string;
 };
 const siteEventClients = new Set<Response>();
@@ -117,6 +119,30 @@ function broadcastSiteEvent(event: SiteEventPayload) {
   siteEventClients.forEach((client) => {
     client.write(`event: site-update\ndata: ${payload}\n\n`);
   });
+}
+
+function announceAdvertUpdate(item: { category: string; active: boolean; title: string; description?: string | null }) {
+  if (item.category !== "advert" || !item.active) return;
+
+  const clean = (value: string | null | undefined, maxLength: number) =>
+    (value || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
+  const title = clean(item.title, 120);
+  if (!title) return;
+  const description = clean(item.description, 180);
+  const destination = "/#fixmydoor-promotion";
+  broadcastSiteEvent({
+    type: "advert",
+    title: "A new FixMyDoor offer is live",
+    message: description ? `${title} · ${description}` : title,
+    frTitle: "Une nouvelle offre FixMyDoor est en ligne",
+    frMessage: `Découvrez l’offre : ${title}${description ? ` · ${description}` : ""}`,
+    url: destination,
+  });
+
+  const managerCopy = clean(`New FixMyDoor offer: ${title}${description ? ` · ${description}` : ""}`, 180);
+  const managerFrench = clean(`Nouvelle offre FixMyDoor : ${title}${description ? ` · ${description}` : ""}`, 180);
+  void managementPush({ title: managerCopy, fr: managerFrench, url: "/admin?tab=content" })
+    .catch(() => console.warn("Promotion management alert deferred"));
 }
 
 function saveDataUrlMedia(dataUrl: unknown, options: { allowVideo: boolean; allowDocument?: boolean; maxBytes: number }) {
@@ -2093,6 +2119,7 @@ async function startServer() {
 
     try {
       const item = await createContentItem(req.body);
+      announceAdvertUpdate(item);
       return res.status(201).json({ success: true, item });
     } catch (error) {
       console.error("Content creation error:", error);
@@ -2107,7 +2134,16 @@ async function startServer() {
     }
 
     try {
+      const previous = await prisma.contentItem.findUnique({
+        where: { id },
+        select: { category: true, active: true, title: true, description: true, image: true, accentImage: true, items: true, bookingValue: true },
+      });
       const item = await updateContentItem(id, req.body);
+      const changed = !previous || previous.category !== item.category || previous.active !== item.active ||
+        previous.title !== item.title || previous.description !== (item.description ?? null) ||
+        previous.image !== (item.image ?? null) || previous.accentImage !== (item.accentImage ?? null) ||
+        previous.items !== (item.items ?? null) || previous.bookingValue !== (item.bookingValue ?? null);
+      if (changed) announceAdvertUpdate(item);
       return res.json({ success: true, item });
     } catch (error) {
       console.error("Content update error:", error);

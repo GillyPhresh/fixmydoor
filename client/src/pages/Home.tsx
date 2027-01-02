@@ -215,6 +215,8 @@ type SiteUpdateEvent = {
   type: "advert" | "review" | "notification";
   title: string;
   message: string;
+  frTitle?: string;
+  frMessage?: string;
   url?: string;
 };
 
@@ -1048,7 +1050,12 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
           return;
         }
 
-        window.dispatchEvent(new Event(payload.type === "review" ? "fixmydoor:refresh-reviews" : "fixmydoor:refresh-content"));
+        if (payload.type === "advert") {
+          window.dispatchEvent(new Event("fixmydoor:refresh-content"));
+          return;
+        }
+
+        window.dispatchEvent(new Event("fixmydoor:refresh-reviews"));
       } catch (error) {
         console.error("Site update event error:", error);
       }
@@ -1063,7 +1070,7 @@ export default function Home({bookingOnly = false, selectedArea}: {bookingOnly?:
       events.removeEventListener("site-update", handleSiteUpdate);
       events.close();
     };
-  }, [notifyVisitor]);
+  }, [language, notifyVisitor]);
 
   const [prices,setPrices]=useState<Rate[]>([]);
   useEffect(()=>{

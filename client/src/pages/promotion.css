@@ -1,48 +1,45 @@
 .fd-promo {
   position: fixed;
   z-index: 40;
-  right: 20px;
-  bottom: 20px;
+  right: 16px;
+  bottom: 16px;
   display: grid;
-  grid-template-columns: 104px minmax(0,1fr);
-  gap: 8px 12px;
+  grid-template-columns: 78px minmax(0,1fr);
+  gap: 5px 10px;
   align-items: center;
-  width: min(360px, calc(100vw - 24px));
-  padding: 10px 12px 12px;
-  border: 1px solid #d8bb9c;
-  border-radius: 17px;
+  width: min(292px, calc(100vw - 24px));
+  padding: 8px 10px 9px;
+  border: 1px solid #e5c8a9;
+  border-radius: 15px;
   background: #fffbf5;
   color: #392317;
-  box-shadow: 0 8px 28px #39241435;
+  box-shadow: 0 8px 24px #3924142e;
   font-family: Inter, Arial, sans-serif;
 }
 .fd-promo-heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
 .fd-promo-tools, .fd-promo-tools > div { display: flex; align-items: center; gap: 6px; }
 .fd-promo-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #b34819; }
 .fd-promo-label { display: inline-flex; align-items: center; gap: 6px; }
-.fd-promo-media { position: relative; width: 104px; height: 100px; overflow: hidden; border-radius: 12px; background: #e8d4bf; }
+.fd-promo-media { position: relative; display: block; width: 78px; height: 66px; overflow: hidden; padding: 0; border: 0; border-radius: 10px; background: #e8d4bf; cursor: pointer; }
 .fd-promo-media img, .fd-promo-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fd-promo-preview, .fd-promo-play, .fd-promo-bell, .fd-promo-close, .fd-promo-pages button, .fd-promo-dialog-close {
+.fd-promo-bell, .fd-promo-close, .fd-promo-dialog-close {
   display: grid;
   place-items: center;
   cursor: pointer;
   border: 0;
   color: #59321c;
 }
-.fd-promo-preview, .fd-promo-play { position: absolute; bottom: 3px; width: 23px; height: 23px; border-radius: 6px; background: #fffaf0e8; }
-.fd-promo-preview { right: 3px; }
-.fd-promo-play { left: 3px; }
 .fd-promo-copy { min-width: 0; }
-.fd-promo-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 4px 0; color: #694832; font-size: 12px; line-height: 1.35; }
-.fd-promo-top, .fd-promo-actions, .fd-promo-pages { display: flex; align-items: center; }
+.fd-promo-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; margin: 3px 0 5px; color: #694832; font-size: 11px; line-height: 1.3; }
+.fd-promo-top, .fd-promo-actions { display: flex; align-items: center; }
 .fd-promo-top, .fd-promo-actions { justify-content: space-between; gap: 4px; }
-.fd-promo-label { font-size: 10px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: #795137; }
-.fd-promo-copy strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 16px; line-height: 1.2; font-weight: 750; color: #392317; }
-.fd-promo-actions { flex-wrap: wrap; }
-.fd-promo-actions > button { display: inline-flex; align-items: center; gap: 3px; min-height: 25px; color: #8d320b; font-size: 12px; font-weight: 750; text-decoration: underline; text-underline-offset: 2px; }
-.fd-promo-pages { gap: 1px; font-size: 10px; color: #6e4a32; }
-.fd-promo-pages button, .fd-promo-bell, .fd-promo-close { width: 26px; height: 26px; border-radius: 50%; background: #f2e4d4; }
-.fd-promo-bell { width: 29px; height: 29px; background: #fae2bb; color: #873309; }
+.fd-promo-label { font-size: 9px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: #795137; }
+.fd-promo-copy strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 1.15; font-weight: 750; color: #392317; }
+.fd-promo-actions { flex-wrap: nowrap; }
+.fd-promo-actions > button { display: inline-flex; align-items: center; gap: 5px; min-height: 27px; padding: 2px 9px; border: 1px solid #b85a24; border-radius: 999px; background: transparent; color: #7e2e0b; font-size: 11px; font-weight: 750; text-decoration: none; white-space: nowrap; }
+.fd-promo-pages { font-size: 10px; color: #755844; }
+.fd-promo-bell, .fd-promo-close { width: 25px; height: 25px; border-radius: 50%; background: #f2e4d4; }
+.fd-promo-bell { width: 27px; height: 27px; background: #fae2bb; color: #873309; }
 .fd-promo-close { background: #f4e7d9; }
 .fd-promo button:hover, .fd-promo-dialog button:hover, .fd-promo-notifications button:hover { filter: brightness(.95); }
 .fd-promo button:focus-visible, .fd-promo-dialog :is(a,button):focus-visible, .fd-promo-notifications button:focus-visible { outline: 3px solid #a04416; outline-offset: 2px; }
@@ -71,7 +68,9 @@
 .fd-promo-notifications h2 { margin: 12px 0 8px; }
 .fd-promo-notifications p[role=status] { margin: 12px 0 0; font-size: 14px; }
 @media (max-width: 767px) {
-  .fd-promo { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .fd-promo { right: 10px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); width: min(278px, calc(100vw - 20px)); grid-template-columns: 72px minmax(0,1fr); padding: 7px 9px 8px; }
+  .fd-promo-media { width: 72px; height: 60px; }
+  .fd-promo-copy strong { font-size: 13px; }
   .fd-promo-dialog-header, .fd-promo-dialog-body { padding: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {

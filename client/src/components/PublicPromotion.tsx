@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bell, Expand, Pause, Play, Volume2, X } from "lucide-react";
+import { ArrowRight, Bell, Volume2, X } from "lucide-react";
 import { useDesignLanguage } from "@/components/language";
+import { toast } from "sonner";
 import "../pages/promotion.css";
 
 export type Promotion = { id: string; title: string; description?: string; image?: string; items?: string; bookingValue?: string; category?: string; active?: boolean; sortOrder?: number };
@@ -77,7 +78,6 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
   const [index, setIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [playing, setPlaying] = useState(true);
-  const [playBlocked, setPlayBlocked] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLVideoElement>(null);
@@ -87,14 +87,43 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
   useEffect(() => {
     if (adverts) return;
     const controller = new AbortController();
-    fetch("/api/content", { signal: controller.signal }).then(r => r.ok ? r.json() : null).then(data => {
+    const loadAds = () => fetch("/api/content", { signal: controller.signal }).then(r => r.ok ? r.json() : null).then(data => {
       if (!Array.isArray(data?.items)) return;
       setRemoteAds(data.items.filter((a: Promotion) => a.category === "advert" && a.active).sort((a: Promotion,b: Promotion)=>(a.sortOrder || 0)-(b.sortOrder || 0)));
     }).catch(()=>{});
-    return ()=>controller.abort();
-  }, [adverts]);
+    void loadAds();
+    const events = new EventSource("/api/site-events");
+    const onSiteUpdate = (event: Event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent).data) as { type?: string; title?: string; message?: string; frTitle?: string; frMessage?: string; url?: string };
+        if (payload.type !== "advert") return;
+        void loadAds();
+        const french = language === "fr";
+        toast.message(french ? payload.frTitle || payload.title || "Nouvelle offre FixMyDoor" : payload.title || "A new FixMyDoor offer is live", {
+          description: french ? payload.frMessage || payload.message : payload.message,
+          action: {
+            label: french ? "Voir l’offre" : "View offer",
+            onClick: () => window.location.assign(payload.url || "/#fixmydoor-promotion"),
+          },
+        });
+      } catch {
+        // Ignore malformed server events and keep the live advert visible.
+      }
+    };
+    events.addEventListener("site-update", onSiteUpdate);
+    return () => {
+      controller.abort();
+      events.removeEventListener("site-update", onSiteUpdate);
+      events.close();
+    };
+  }, [adverts, language]);
   useEffect(() => {
     if (signature) setDismissed(sessionStorage.getItem("fixmydoor-compact-promo") === signature);
+  }, [signature]);
+  useEffect(() => {
+    if (ads.length < 2) return;
+    const timer = window.setInterval(() => setIndex(i => (i + 1) % ads.length), 7000);
+    return () => window.clearInterval(timer);
   }, [signature]);
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -110,7 +139,7 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
       if (playing && !expanded && document.visibilityState === "visible") {
         video.muted = true;
         video.playsInline = true;
-        void video.play().then(() => setPlayBlocked(false)).catch(() => setPlayBlocked(true));
+        void video.play().catch(() => {});
       } else video.pause();
     };
     update();
@@ -124,13 +153,12 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
   if (!ads.length || dismissed) return null;
   const ad = ads[index] || ads[0];
   const video = videoMedia(ad.image);
-  const next = (step: number) => setIndex(i=>(i+step+ads.length)%ads.length);
   const dismiss = () => { sessionStorage.setItem("fixmydoor-compact-promo",signature); setDismissed(true); };
   const open = (button: HTMLButtonElement) => { trigger.current = button; setExpanded(true); dialog.current?.showModal(); };
   const booking = "/request-a-repair?service="+encodeURIComponent(ad.bookingValue || "consultation");
   const documentUrl = documentMedia(ad.items) ? ad.items : undefined;
   return <>
-    <aside className="fd-promo" aria-label={local("FixMyDoor promotion","Promotion FixMyDoor")}>
+    <aside id="fixmydoor-promotion" className="fd-promo" aria-label={local("FixMyDoor promotion","Promotion FixMyDoor")}>
       <div className="fd-promo-heading">
         <span className="fd-promo-label"><span className="fd-promo-dot" />{local("Sponsored","Commandité")}</span>
         <div className="fd-promo-tools">
@@ -138,27 +166,16 @@ export default function PublicPromotion({ adverts }: { adverts?: Promotion[] }) 
           <button type="button" className="fd-promo-close" onClick={dismiss} aria-label={local("Dismiss promotion","Fermer la promotion")}><X size={16}/></button>
         </div>
       </div>
-      <div className="fd-promo-media">
+      <button type="button" className="fd-promo-media" onClick={e=>open(e.currentTarget)} aria-label={local("View promotion details","Voir les détails de la promotion")}>
         {video ? <video key={ad.image} ref={preview} src={ad.image} muted playsInline loop autoPlay={playing} preload="auto" /> :
           ad.image && <img src={ad.image} alt="" decoding="async"/>}
-        <button type="button" className="fd-promo-preview" onClick={e=>open(e.currentTarget)} aria-label={local("Enlarge promotion","Agrandir la promotion")}><Expand size={15}/></button>
-        {video && <button type="button" className="fd-promo-play" onClick={()=>{
-          if (playBlocked && preview.current) {
-            setPlaying(true);
-            void preview.current.play().then(()=>setPlayBlocked(false)).catch(()=>setPlayBlocked(true));
-          } else setPlaying(v=>!v);
-        }} aria-label={playing && !playBlocked ? local("Pause video","Mettre la vidéo en pause") : local("Play video","Lire la vidéo")}>{playing && !playBlocked ? <Pause size={13}/> : <Play size={13}/>}</button>}
-      </div>
+      </button>
       <div className="fd-promo-copy">
         <strong title={ad.title}>{ad.title}</strong>
         {ad.description && <p className="fd-promo-description">{ad.description}</p>}
         <div className="fd-promo-actions">
           <button type="button" onClick={e=>open(e.currentTarget)}>{local("View offer","Voir l’offre")} <ArrowRight size={13}/></button>
-          {ads.length>1 && <div className="fd-promo-pages">
-            <button type="button" onClick={()=>next(-1)} aria-label={local("Previous promotion","Promotion précédente")}><ArrowLeft size={14}/></button>
-            <span>{index+1}/{ads.length}</span>
-            <button type="button" onClick={()=>next(1)} aria-label={local("Next promotion","Promotion suivante")}><ArrowRight size={14}/></button>
-          </div>}
+          {ads.length>1 && <span className="fd-promo-pages" aria-label={local("Promotion number","Promotion numéro")}>{index+1}/{ads.length}</span>}
         </div>
       </div>
     </aside>
