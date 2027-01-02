@@ -145,3 +145,52 @@
   object-fit: contain;
 }
 .fd-payment-dialog .fd-payment-close { z-index: 2; }
+
+/* Restore the original logo-only footer treatment while keeping each mark tappable. */
+.fd-public-footer .fd-payment-brands,
+.fd-public-footer section .fd-payment-brands {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 276px);
+  align-items: center;
+}
+.fd-public-footer .fd-payment-brands button {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 2px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+}
+.fd-public-footer .fd-payment-brands button:hover {
+  transform: translateY(-2px);
+  box-shadow: none;
+}
+.fd-public-footer .fd-payment-brands button img,
+.fd-public-footer section .fd-payment-brands button img {
+  display: block;
+  width: 100%;
+  max-width: 58px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  object-fit: contain;
+}
+.fd-public-footer .fd-payment-brands button:first-child img {
+  width: 100%;
+  max-width: 70px;
+  height: 36px;
+  padding: 0;
+}
+@media (max-width: 520px) {
+  .fd-public-footer .fd-payment-brands,
+  .fd-public-footer section .fd-payment-brands {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, 210px);
+    gap: 8px 10px;
+  }
+}

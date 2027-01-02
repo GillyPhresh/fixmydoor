@@ -27,7 +27,7 @@ export default function PaymentOptions() {
     <div className="fd-payment-brands" role="group" aria-label={local("Payment options", "Options de paiement")}>
       {brands.map(brand => <button type="button" key={brand.id} onClick={e => open(brand, e.currentTarget)}
         aria-label={local("Payment options with ", "Options de paiement avec ") + brand.name}>
-        <img src={"/payment-brands/" + brand.id + ".svg"} alt="" width={brand.id === "stripe" ? 54 : 44} height={28}/>
+        <img src={"/payment-brands/" + brand.id + ".svg"} alt="" width={brand.id === "stripe" ? 70 : 56} height={36}/>
       </button>)}
     </div>
     {createPortal(<dialog className="fd-payment-dialog" ref={dialog} onClose={()=>trigger.current?.focus()}
