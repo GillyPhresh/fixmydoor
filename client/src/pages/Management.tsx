@@ -44,6 +44,7 @@ import "./operations.css";
 const Operations = lazy(() => import("./Operations"));
 const RewardDesk=lazy(()=>import("../components/Rewards").then(m=>({default:m.RewardDesk})));
 const Payouts=lazy(()=>import("../components/Payouts"));
+const ServicePrices=lazy(()=>import("../components/ServicePrices"));
 const Recovery = lazy(()=>import("./Recovery"));
 const PaymentReview = lazy(()=>import("./PaymentReview"));
 const AccountReview = lazy(()=>import("./AccountReview"));
@@ -65,6 +66,7 @@ const links = [
   ["Quotations", "/admin/commercial#quotes", FileText],
   ["Benefit requests","/admin?tab=rewards",Star],
   ["Earnings & payouts","/admin?tab=earnings",BriefcaseBusiness],
+  ["Service prices","/admin?tab=service-prices",Receipt],
   ["Payment recovery","/admin?tab=recovery",Receipt],
   ["Payment review","/admin?tab=payments",Receipt],
   ["Invoices", "/admin/commercial#invoices", Receipt],
@@ -413,6 +415,7 @@ export default function Management({ children }: { children?: ReactNode }) {
         </form>
       </main>
     );
+  const canViewServicePrices = ["CEO", "CTO"].includes(user.title.trim().toUpperCase());
   const path = location.pathname,
     tab = new URLSearchParams(location.search).get("tab");
   const params = new URLSearchParams(location.search);
@@ -424,7 +427,8 @@ export default function Management({ children }: { children?: ReactNode }) {
       : tab==="recovery" && params.get("settings")==="1" ? "/admin?tab=recovery&settings=1"
       : tab==="overview" && params.get("action")==="password" ? "/admin?tab=overview&action=password"
       : path + (tab ? "?tab=" + tab : "");
-  const items = links.map(([label, href, Icon]) => (
+  const visibleLinks = links.filter(([label]) => label !== "Service prices" || canViewServicePrices);
+  const items = visibleLinks.map(([label, href, Icon]) => (
     <a key={href} href={href} aria-current={url === href ? "page" : undefined} onClick={()=>{drawer.current?.close();setFilter("")}}>
       <Icon size={19} />
       {label}
@@ -432,7 +436,7 @@ export default function Management({ children }: { children?: ReactNode }) {
   ));
   const groups: Record<string,string[]> = {
     Operations:["Home","Requests","Visit planner","Bookings","Dispatch","Consultations","Reminders","Work queue"],
-    "Clients & billing":["Customers","Properties","Quotations","Quote pipeline","Invoices","Payment review","Payment recovery","Benefit requests","Earnings & payouts"],
+    "Clients & billing":["Customers","Properties","Quotations","Quote pipeline","Invoices","Payment review","Payment recovery","Benefit requests","Earnings & payouts","Service prices"],
     "Team & coverage":["Applications","Service areas","Account review","Portal access"],
     Communication:["Booking alerts","Service desk","SMS","Opportunities","Reviews"],
     Business:["Business centre","Executive insights","Service overview","Website"],
@@ -440,7 +444,7 @@ export default function Management({ children }: { children?: ReactNode }) {
   };
   const sections=Object.entries(groups).flatMap(([heading,names])=>{
     const entries=names.filter(name=>(heading+" "+name).toLowerCase().includes(filter.trim().toLowerCase()));
-    return entries.length ? [<small key={heading}>{heading}</small>,...entries.map(name=>items[links.findIndex(([label])=>label===name)])] : [];
+    return entries.length ? [<small key={heading}>{heading}</small>,...entries.map(name=>items[visibleLinks.findIndex(([label])=>label===name)])] : [];
   });
   const nav = (
     <>
@@ -526,7 +530,7 @@ export default function Management({ children }: { children?: ReactNode }) {
       </header>
       <div className="mg-body">
         <Suspense key={section} fallback={<div role="status" className="p-6">Loading…</div>}>
-        {path==="/admin"&&tab==="rewards"?<RewardDesk/>:path==="/admin"&&tab==="earnings"?<Payouts/>:path==="/admin"&&tab==="recovery"?<Recovery/>:path==="/admin"&&tab==="payments"?<PaymentReview/>:path==="/admin"&&tab==="accounts"?<AccountReview/>:path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="pipeline"?<WorkQueue pipeline/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
+        {path==="/admin"&&tab==="service-prices"?(canViewServicePrices?<ServicePrices/>:<p role="alert" className="m-4 rounded-xl border p-4">This section is available to the CEO and CTO.</p>):path==="/admin"&&tab==="rewards"?<RewardDesk/>:path==="/admin"&&tab==="earnings"?<Payouts/>:path==="/admin"&&tab==="recovery"?<Recovery/>:path==="/admin"&&tab==="payments"?<PaymentReview/>:path==="/admin"&&tab==="accounts"?<AccountReview/>:path==="/admin"&&tab==="visits"?<Visits/>:path==="/admin"&&tab==="pipeline"?<WorkQueue pipeline/>:path==="/admin"&&tab==="queue"?<WorkQueue/>:path==="/admin"&&tab==="desk"?<Desk/>:path==="/admin"&&tab==="business"?<Operations/>:path==="/admin/notify"||tab==="alerts"?<BookingAlerts/>:path==="/admin"&&new URLSearchParams(location.search).get("booking")?<RequestActions id={new URLSearchParams(location.search).get("booking")!}/>:children ??
           (path === "/admin/commercial" ? (
             <Commercial />
           ) : tab || path === "/admin/notify" ? (
