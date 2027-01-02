@@ -164,6 +164,7 @@ export function PublicHeader() {
     ["/services/commercial", local("Commercial", "Entreprises")],
     ["/services/recurring", local("Maintenance plans", "Entretien")],
     ["/technician-application", local("Apply for work", "Postuler")],
+    ["/ghana-branch", local("Ghana Branch", "Succursale du Ghana")],
     ["/about", local("About", "À propos")],
     ["/contact", "Contact"],
   ];
@@ -271,6 +272,7 @@ export function PublicFooter() {
           <a href="/technician-application">
             {local("Apply as a technician", "Postuler comme technicien")}
           </a>
+          <a href="/ghana-branch">{local("Ghana Branch", "Succursale du Ghana")}</a>
           <a href="/portal/login">
             {local("Account sign in", "Espace client")}
           </a>
