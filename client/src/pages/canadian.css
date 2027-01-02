@@ -1731,10 +1731,11 @@ dl.fd-review div {
 .fd-front .fd-footer-grid {padding-block:20px;font-size:13px}
 .fd-catalog .fd-directory {margin-block:0}
 @media(min-width:1050px){
-  .fd-public .fd-header-inner {gap:12px;min-height:58px}
-  .fd-public .fd-header-inner nav {gap:clamp(10px,1.25vw,24px)}
-  .fd-public .fd-header-inner nav a {font-size:clamp(12px,1.02vw,16px);white-space:nowrap}
-  .fd-public .fd-header-inner :is(.fd-hot,.fd-sign,.fd-lang) {font-size:13px;min-height:36px;padding:7px 12px}
+  .fd-public .fd-header-inner {gap:clamp(8px,.85vw,12px);min-height:58px}
+  .fd-public .fd-header-inner nav {gap:clamp(6px,.72vw,24px);min-width:0}
+  .fd-public .fd-header-inner nav a {font-size:clamp(12px,.9vw,16px);white-space:nowrap;letter-spacing:-.02em}
+  .fd-public .fd-header-inner :is(.fd-hot,.fd-sign,.fd-lang) {font-size:13px;min-height:36px;padding:7px clamp(8px,.85vw,12px);white-space:nowrap;flex:0 0 auto}
+  .fd-public .fd-header-inner .fd-sign {padding-inline:9px}
 }
 @media(min-width:992px) and (max-width:1150px) {
   .fd-front .fd-benefits {grid-template-columns:repeat(2,minmax(0,1fr))}
